@@ -10,5 +10,8 @@
 #include <commons/log.h>
 #include <netdb.h>
 
+bool handshake(int fd_conexion);
+
+int crearConexionCliente(char* ip, char* port);
 
 #endif
