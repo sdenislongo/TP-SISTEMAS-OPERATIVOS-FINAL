@@ -1,0 +1,29 @@
+[33mcommit 75c19b2c895c81f806fbc52d2d50173f0b4389bf[m[33m ([m[1;36mHEAD -> [m[1;32mkernel-scheduler-conexiones[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Sun Apr 12 22:36:09 2026 +0000
+
+    updated utils
+
+[33mcommit 005f81d90727f0eaf7d2c734e5b267feea1e47f6[m
+Author: Valen <vcuchallo@frba.utn.edu.com>
+Date:   Sun Apr 12 22:09:45 2026 +0000
+
+    Cambie nombre de los utils
+
+[33mcommit 926933a82a48d3a5719f8b05bb8b51cd66328ba4[m
+Author: Valen <vcuchallo@frba.utn.edu.com>
+Date:   Sun Apr 12 22:08:52 2026 +0000
+
+    Cambie nombre de los utils
+
+[33mcommit 1e74892b7ce71c77f32b2f1aa50c406f3af64774[m
+Author: Karlene.20 <kescobar@frba.utn.edu.ar>
+Date:   Sun Apr 12 00:45:07 2026 -0300
+
+    Agrego Configs
+
+[33mcommit f61da48bae04f4596fb350c66067aa4e17f552fe[m
+Author: Sistemas Operativos - UTN.BA <inscripciones.utnso@gmail.com>
+Date:   Tue Apr 7 11:54:21 2026 -0300
+
+    Initial commit
