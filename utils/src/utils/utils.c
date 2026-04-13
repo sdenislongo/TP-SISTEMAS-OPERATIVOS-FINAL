@@ -1,18 +1,5 @@
 #include <utils/utils.h>
 
-t_log* iniciar_logger(void)
-{
-	t_log* nuevo_logger;
-
-	return nuevo_logger;
-}
-
-t_config* iniciar_config(void)
-{
-	t_config* nuevo_config;
-
-	return nuevo_config;
-}
 
 
 bool handshake_cliente(int socket_cliente){
@@ -27,7 +14,7 @@ bool handshake_cliente(int socket_cliente){
 
     if (result == 0){
         return true
-    }   
+    }
     else{
         return false
     }
