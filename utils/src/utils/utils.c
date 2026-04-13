@@ -13,10 +13,10 @@ bool handshake_cliente(int socket_cliente){
     bytes = recv(socket_cliente, &result, sizeof(int32_t), MSG_WAITALL);
 
     if (result == 0){
-        return true
+        return true;
     }
     else{
-        return false
+        return false;
     }
 }
 
@@ -48,7 +48,7 @@ int iniciar_cliente(char* ip, char* port){
 
     err = getaddrinfo(ip, port, &hints, &server_info);
 
-    int socket_cliente = socket(server_info->ai_family, serverinfo->ai_socktype, server_info->ai_protocol);
+    int socket_cliente = socket(server_info->ai_family, server_info->ai_socktype, server_info->ai_protocol);
 
     err = connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen);
 

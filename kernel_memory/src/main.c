@@ -1,5 +1,5 @@
-#include <utils/utils.h>
-#include <pthread.h>
+#include "main.h"
+
 
 int main(int argc, char* argv[]) {
     saludar("kernel_memory");
@@ -16,8 +16,12 @@ int main(int argc, char* argv[]) {
     while(1){
         int socket_cliente = esperar_cliente(socket_servidor);
         // Por cada cliente crear un hilo
+
+        int* socket_puntero = malloc(sizeof(int));
+        *socket_puntero = socket_cliente;
+
         pthread_t hilo;
-        pthread_create(&hilo, NULL, atender_cliente, (void*) &socket_cliente);
+        pthread_create(&hilo, NULL, atender_cliente, (void*) socket_puntero);
         pthread_detach(hilo);
     }
 
@@ -26,4 +30,30 @@ int main(int argc, char* argv[]) {
     config_destroy(config);
 
     return 0;
+}
+
+
+void* atender_cliente(void* socket_recibido) {
+    int socket_cliente = *(int*)socket_recibido;
+    free(socket_recibido);
+    
+    int32_t tipo_modulo;
+    recv(socket_cliente, &tipo_modulo, sizeof(int32_t), MSG_WAITALL);
+
+    if (tipo_modulo == KERNEL_SCHEDULER) {
+        log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", socket_cliente);
+    } else if (tipo_modulo == CPU) {
+        int32_t id_cpu;
+        recv(socket_cliente, &id_cpu, sizeof(int32_t), MSG_WAITALL);
+        log_info(logger, "## CPU %d Conectada", id_cpu);
+    } else if (tipo_modulo == MEMORY_STICK) {
+        int32_t tamanio;
+        recv(socket_cliente, &tamanio, sizeof(int32_t), MSG_WAITALL);
+        log_info(logger, "## Memory Stick de %d bytes Conectada", tamanio);
+    } else if (tipo_modulo == SWAP) {
+        log_info(logger, "## SWAP Conectado");
+    }
+
+    close(socket_cliente);
+    return NULL;
 }

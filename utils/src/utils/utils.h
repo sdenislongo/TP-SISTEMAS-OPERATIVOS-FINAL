@@ -1,8 +1,8 @@
 #ifndef UTILS
 #define UTILS
 
-#include <stdlib.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include <signal.h>
@@ -10,6 +10,12 @@
 #include <commons/log.h>
 #include <commons/config.h>
 #include <netdb.h>
+
+// Codigos de identificacion de modulos
+#define KERNEL_SCHEDULER 1
+#define CPU 2
+#define MEMORY_STICK 3
+#define SWAP 4
 
 bool handshake_cliente(int socket_cliente);
 
