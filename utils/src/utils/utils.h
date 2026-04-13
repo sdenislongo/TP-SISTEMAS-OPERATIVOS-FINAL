@@ -11,7 +11,9 @@
 #include <commons/config.h>
 #include <netdb.h>
 
-bool handshake(int fd_conexion);
+bool handshake_cliente(int socket_cliente);
+
+void handshake_servidor(int socket_servidor);
 
 int iniciar_cliente(char* ip, char* port);
 

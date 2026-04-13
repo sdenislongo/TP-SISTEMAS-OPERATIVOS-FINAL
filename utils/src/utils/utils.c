@@ -15,21 +15,37 @@ t_config* iniciar_config(void)
 }
 
 
-bool handshake(int fd_conexion){
+bool handshake_cliente(int socket_cliente){
 
     size_t bytes;
 
     int32_t handshake = 1;
     int32_t result;
 
-    bytes = send(fd_conexion, &handshake, sizeof(int32_t), 0);
-    bytes = recv(fd_conexion, &result, sizeof(int32_t), MSG_WAITALL);
+    bytes = send(socket_cliente, &handshake, sizeof(int32_t), 0);
+    bytes = recv(socket_cliente, &result, sizeof(int32_t), MSG_WAITALL);
 
     if (result == 0){
         return true
     }   
     else{
         return false
+    }
+}
+
+void handshake_servidor(int socket_servidor){
+
+    size_t bytes;
+
+    int32_t handshake;
+    int32_t resultOk = 0;
+    int32_t resultError = -1;
+
+    bytes = recv(socket_servidor, &handshake, sizeof(int32_t), MSG_WAITALL);
+    if (handshake == 1) {
+        bytes = send(socket_servidor, &resultOk, sizeof(int32_t), 0);
+    } else {
+        bytes = send(socket_servidor, &resultError, sizeof(int32_t), 0);
     }
 }
 
@@ -61,7 +77,7 @@ int iniciar_servidor(char* puerto)
 
     int socket_servidor;
 
-    struct addrinfo hints, *servinfo, *p;
+    struct addrinfo hints, *servinfo;
 
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_INET;
