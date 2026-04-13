@@ -2,7 +2,7 @@
 
 
 int main(int argc, char* argv[]) {
-    saludar("kernel_memory");
+    //saludar("kernel_memory");
 
     //Iniciamos el logger
     logger = log_create("kernel_memory.log", "KERNEL_MEMORY", true, LOG_LEVEL_DEBUG);
