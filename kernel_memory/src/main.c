@@ -1,5 +1,6 @@
 #include "main.h"
 
+t_log* logger;
 
 int main(int argc, char* argv[]) {
     //saludar("kernel_memory");
