@@ -21,4 +21,6 @@ int iniciar_servidor(char* puerto);
 
 int esperar_cliente(int socket_servidor);
 
+extern t_log* logger;
+
 #endif
