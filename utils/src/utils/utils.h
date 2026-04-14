@@ -25,9 +25,9 @@ typedef enum {
     HANDSHAKE_FAIL, //7
 } op_code
 
-bool handshake_cliente(int socket_cliente);
+bool handshake_cliente(int socket_cliente, op_code codigo_modulo);
 
-void handshake_servidor(int socket_servidor);
+int handshake_servidor(int socket_servidor);
 
 int iniciar_cliente(char* ip, char* port);
 
