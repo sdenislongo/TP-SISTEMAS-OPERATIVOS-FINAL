@@ -6,7 +6,7 @@ t_log* logger = log_create("cpu.log", "cpu", true, config_get_string_value(confi
 
 int main(int argc, char* argv[]) {
 
-    int conexion_kernel_memory = iniciar_cliente("127.0.0.1", "4001");
+    int conexion_kernel_memory = iniciar_cliente(config_get_string_value(config_cpu, "IP_KERNEL_MEMORY"), config_get_string_value(config_cpu, "PUERTO_KERNEL_MEMORY"));
 
     if (handshake_cliente(conexion_kernel_memory) == true){
         log_info(logger, "Conexion con Kernel Memory exitosa")
@@ -14,7 +14,7 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Error de conexion con Kernel Memory")
     }
 
-    int conexion_kernel_scheduler = iniciar_cliente("127.0.0.1", "4002");
+    int conexion_kernel_scheduler = iniciar_cliente(config_get_string_value(config_cpu, "IP_KERNEL_SCHEDULER"), config_get_string_value(config_cpu, "PUERTO_KERNEL_SCHEDULER"));
 
     if (handshake_cliente(conexion_kernel_scheduler) == true){
         log_info(logger, "Conexion con Kernel Scheduler exitosa")
@@ -22,7 +22,7 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Error de conexion con Kernel Scheduler")
     }
 
-    int conexion_memory_stick = iniciar_cliente("127.0.0.1", "4003");
+    int conexion_memory_stick = iniciar_cliente(config_get_string_value(config_cpu, "IP_MEMORY_STICK"), config_get_string_value(config_cpu, "PUERTO_MEMORY_STICK"));
 
     if (handshake_cliente(conexion_kernel_scheduler) == true){
         log_info(logger, "Conexion con Memory Stick exitosa")
