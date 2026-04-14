@@ -30,5 +30,12 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Error de conexion con Memory Stick")
     }
 
+    log_destroy(logger);
+    config_destroy(config_cpu);
+
+    close(conexion_kernel_memory);
+    close(conexion_kernel_scheduler);
+    close(conexion_memory_stick);
+
     return 0;
 }
