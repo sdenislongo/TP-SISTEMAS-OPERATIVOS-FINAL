@@ -38,19 +38,19 @@ void* atender_cliente(void* socket_recibido) {
     int socket_cliente = *(int*)socket_recibido;
     free(socket_recibido);
     
-    int32_t tipo_modulo = handshake_servidor(socket_cliente)
+    int32_t tipo_modulo = handshake_servidor(socket_cliente);
 
     if (tipo_modulo == KERNEL_SCHEDULER) {
         log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", socket_cliente);
-    } else if (tipo_modulo == CPU) {
+    } else if (tipo_modulo == ID_CPU) {
         int32_t id_cpu;
         recv(socket_cliente, &id_cpu, sizeof(int32_t), MSG_WAITALL);
         log_info(logger, "## CPU %d Conectada", id_cpu);
-    } else if (tipo_modulo == MEMORY_STICK) {
+    } else if (tipo_modulo == ID_MEMORY_STICK) {
         int32_t tamanio;
         recv(socket_cliente, &tamanio, sizeof(int32_t), MSG_WAITALL);
         log_info(logger, "## Memory Stick de %d bytes Conectada", tamanio);
-    } else if (tipo_modulo == SWAP) {
+    } else if (tipo_modulo == ID_SWAP) {
         log_info(logger, "## SWAP Conectado");
     }
 
