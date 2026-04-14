@@ -11,6 +11,7 @@
 #include <commons/config.h>
 #include <netdb.h>
 #include <errno.h>
+#include <pthread.h>
 
 // Codigos de identificacion de modulos
 typedef enum {
@@ -20,7 +21,8 @@ typedef enum {
     CPU, //3
     IO, //4
     SWAP, //5
-    HANDSHAKE_OK, //6
+    HANDSHAKE_OK, //6, si se agregan más cosas a este enum, haganlo antes del handshake
+    HANDSHAKE_FAIL, //7
 } op_code
 
 bool handshake_cliente(int socket_cliente);

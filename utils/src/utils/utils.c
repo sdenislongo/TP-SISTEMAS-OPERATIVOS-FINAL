@@ -2,37 +2,36 @@
 
 
 
-bool handshake_cliente(int socket_cliente){
+bool handshake_cliente(int socket_cliente, op_code codigo_modulo){
 
     size_t bytes; //Falta añadir los casos de error en 
 
-    int32_t handshake = 1;
     int32_t result;
 
-    bytes = send(socket_cliente, &handshake, sizeof(int32_t), 0);
+    bytes = send(socket_cliente, &codigo_modulo, sizeof(int32_t), 0);
     bytes = recv(socket_cliente, &result, sizeof(int32_t), MSG_WAITALL);
 
-    if (result == 0){
+    if (result == HANDSHAKE_OK){
         return true;
     }
-    else{
+    else{ //Podríamos añadir caso de error ya que el handshake manda HANDSHAKE_FAIL
         return false;
     }
 }
 
-void handshake_servidor(int socket_servidor){
+int handshake_servidor(int socket_servidor){
 
     size_t bytes; //Falta añadir casos de error
 
     int32_t handshake;
-    int32_t resultOk = 0;
-    int32_t resultError = -1;
 
     bytes = recv(socket_servidor, &handshake, sizeof(int32_t), MSG_WAITALL);
-    if (handshake == 1) {
-        bytes = send(socket_servidor, &resultOk, sizeof(int32_t), 0);
+    if (handshake >= KERNEL_MEMORY && < HANDSHAKE_OK) {
+        bytes = send(socket_servidor, HANDSHAKE_OK, sizeof(int32_t), 0);
+        return handshake;
     } else {
-        bytes = send(socket_servidor, &resultError, sizeof(int32_t), 0);
+        bytes = send(socket_servidor, HANDSHAKE_FAIL, sizeof(int32_t), 0);
+        return -1;
     }
 }
 

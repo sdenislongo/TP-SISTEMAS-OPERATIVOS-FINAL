@@ -6,29 +6,29 @@ t_log* logger = log_create("cpu.log", "cpu", true, config_get_string_value(confi
 
 int main(int argc, char* argv[]) {
 
-int conexion_kernel_memory = iniciar_cliente("127.0.0.1", "4001");
+    int conexion_kernel_memory = iniciar_cliente("127.0.0.1", "4001");
 
-if (handshake_cliente(conexion_kernel_memory) == true){
-    printf("joya memory");
-} else{
-    printf("no joya memory");
-}
+    if (handshake_cliente(conexion_kernel_memory) == true){
+        log_info(logger, "Conexion con Kernel Memory exitosa")
+    } else{
+        log_error(logger, "Error de conexion con Kernel Memory")
+    }
 
-int conexion_kernel_scheduler = iniciar_cliente("127.0.0.1", "4002");
+    int conexion_kernel_scheduler = iniciar_cliente("127.0.0.1", "4002");
 
-if (handshake_cliente(conexion_kernel_scheduler) == true){
-    printf("joya scheduler");
-} else{
-    printf("no joya scheduler");
-}
+    if (handshake_cliente(conexion_kernel_scheduler) == true){
+        log_info(logger, "Conexion con Kernel Scheduler exitosa")
+    } else{
+        log_error(logger, "Error de conexion con Kernel Scheduler")
+    }
 
-int conexion_memory_stick = iniciar_cliente("127.0.0.1", "4003");
+    int conexion_memory_stick = iniciar_cliente("127.0.0.1", "4003");
 
-if (handshake_cliente(conexion_kernel_scheduler) == true){
-    printf("joya stick");
-} else{
-    printf("no joya stick");
-}
+    if (handshake_cliente(conexion_kernel_scheduler) == true){
+        log_info(logger, "Conexion con Memory Stick exitosa")
+    } else{
+        log_error(logger, "Error de conexion con Memory Stick")
+    }
 
-return 0;
+    return 0;
 }

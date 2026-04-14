@@ -38,8 +38,7 @@ void* atender_cliente(void* socket_recibido) {
     int socket_cliente = *(int*)socket_recibido;
     free(socket_recibido);
     
-    int32_t tipo_modulo;
-    recv(socket_cliente, &tipo_modulo, sizeof(int32_t), MSG_WAITALL);
+    int32_t tipo_modulo = handshake_servidor(socket_cliente)
 
     if (tipo_modulo == KERNEL_SCHEDULER) {
         log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", socket_cliente);
