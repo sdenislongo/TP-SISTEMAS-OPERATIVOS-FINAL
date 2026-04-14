@@ -13,10 +13,15 @@
 #include <errno.h>
 
 // Codigos de identificacion de modulos
-#define KERNEL_SCHEDULER 1
-#define CPU 2
-#define MEMORY_STICK 3
-#define SWAP 4
+typedef enum {
+    KERNEL_MEMORY, //0
+    KERNEL_SCHEDULER, //1
+    MEMORY_STICK, //2
+    CPU, //3
+    IO, //4
+    SWAP, //5
+    HANDSHAKE_OK, //6
+} op_code
 
 bool handshake_cliente(int socket_cliente);
 
