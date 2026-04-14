@@ -1,6 +1,6 @@
 #include <utils/utils.h>
 
-
+t_log* logger;
 
 bool handshake_cliente(int socket_cliente, op_code codigo_modulo){
 
@@ -49,27 +49,27 @@ int iniciar_cliente(char* ip, char* port){
 
     err = getaddrinfo(ip, port, &hints, &server_info);
     if(err!=0){
-        //log_error(logger, "getaddrinfo falló para %s:%s → %s", ip, port, gai_strerror(err));
+        log_error(logger, "getaddrinfo falló para %s:%s → %s", ip, port, gai_strerror(err));
         return -1;
     }
     
     int socket_cliente = socket(server_info->ai_family, server_info->ai_socktype, server_info->ai_protocol);
     if (socket_cliente < 0) {
-        //log_error(logger, "No se pudo crear el socket → %s", strerror(errno));
+        log_error(logger, "No se pudo crear el socket → %s", strerror(errno));
         freeaddrinfo(server_info);
         return -1;
     }
 
     err = connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen);
     if (err != 0) {
-        //log_error(logger, "No se pudo conectar a %s:%s → %s", ip, port, strerror(errno));
+        log_error(logger, "No se pudo conectar a %s:%s → %s", ip, port, strerror(errno));
         close(socket_cliente);
         freeaddrinfo(server_info);
         return -1;
     }
 
     freeaddrinfo(server_info);
-    //log_trace(logger, "Listo para enviar al servidor");
+    log_trace(logger, "Listo para enviar al servidor");
 
     return socket_cliente;
 };

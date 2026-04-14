@@ -1,12 +1,10 @@
 #include <utils/utils.h>
 
-t_log* logger;
-
 int main(int argc, char* argv[]) {
 
     t_config* config_cpu = config_create("cpu.config");
 
-    t_log* logger = log_create("cpu.log", "cpu", true, mapear_nivel_de_log(config_get_string_value(config_cpu, "LOG_LEVEL")));
+    logger = log_create("cpu.log", "cpu", true, mapear_nivel_de_log(config_get_string_value(config_cpu, "LOG_LEVEL")));
 
     int conexion_kernel_memory = iniciar_cliente(config_get_string_value(config_cpu, "IP_KERNEL_MEMORY"), config_get_string_value(config_cpu, "PUERTO_KERNEL_MEMORY"));
 
