@@ -14,7 +14,7 @@ int main(int argc, char* argv[]) {
         abort();
     }
 
-    bool handshake_exito = handshake_cliente(socket_io_cliente);
+    bool handshake_exito = handshake_cliente(socket_io_cliente, IO);
 
     if (handshake_exito){
         log_info(logger, "Conexión y handshake exitoso");

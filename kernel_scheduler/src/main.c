@@ -12,7 +12,7 @@ int main(int argc, char* argv[]) {
         abort();
     }
 
-    bool handshake_exito = handshake_cliente(socket_ks_cliente);
+    bool handshake_exito = handshake_cliente(socket_ks_cliente, KERNEL_SCHEDULER);
 
     if (handshake_exito){
         log_info(logger, "Conexión y handshake exitoso");
