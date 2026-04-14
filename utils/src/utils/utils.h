@@ -1,8 +1,8 @@
 #ifndef UTILS
 #define UTILS
 
-#include <stdlib.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include <signal.h>
@@ -10,6 +10,18 @@
 #include <commons/log.h>
 #include <commons/config.h>
 #include <netdb.h>
+#include <errno.h>
+
+// Codigos de identificacion de modulos
+typedef enum {
+    KERNEL_MEMORY, //0
+    KERNEL_SCHEDULER, //1
+    MEMORY_STICK, //2
+    CPU, //3
+    IO, //4
+    SWAP, //5
+    HANDSHAKE_OK, //6
+} op_code
 
 bool handshake_cliente(int socket_cliente);
 
