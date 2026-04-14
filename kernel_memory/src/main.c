@@ -1,7 +1,5 @@
 #include "main.h"
 
-t_log* logger;
-
 int main(int argc, char* argv[]) {
     //saludar("kernel_memory");
 
@@ -40,7 +38,7 @@ void* atender_cliente(void* socket_recibido) {
     
     int32_t tipo_modulo = handshake_servidor(socket_cliente);
 
-    if (tipo_modulo == KERNEL_SCHEDULER) {
+    if (tipo_modulo == ID_KERNEL_SCHEDULER) {
         log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", socket_cliente);
     } else if (tipo_modulo == ID_CPU) {
         int32_t id_cpu;

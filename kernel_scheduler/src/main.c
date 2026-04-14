@@ -1,4 +1,4 @@
-#include main.h
+#include <main.h>
 
 int main(int argc, char* argv[]) {
     t_config* config = config_create("kernelScheduler.config");
@@ -6,13 +6,14 @@ int main(int argc, char* argv[]) {
 
     char* puerto = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
     char* ip = config_get_string_value(config, "IP_KERNEL_MEMORY");
+    char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
 
     int socket_ks_cliente = iniciar_cliente(ip, puerto);
     if (socket_ks_cliente==-1){
         abort();
     }
 
-    bool handshake_exito = handshake_cliente(socket_ks_cliente, KERNEL_SCHEDULER);
+    bool handshake_exito = handshake_cliente(socket_ks_cliente, ID_KERNEL_SCHEDULER);
 
     if (handshake_exito){
         log_info(logger, "Conexión y handshake exitoso");
@@ -22,7 +23,7 @@ int main(int argc, char* argv[]) {
     }
 
 
-    int socket_servidor = iniciar_servidor(puerto);
+    int socket_servidor = iniciar_servidor(puerto_escucha);
 
     while(1){
         int socket_cliente = esperar_cliente(socket_servidor);
@@ -51,12 +52,12 @@ void* atender_cliente(void* socket_recibido) {
     int socket_cliente = *(int*)socket_recibido;
     free(socket_recibido);
     
-    int32_t tipo_modulo;
+    int32_t tipo_modulo = handshake_servidor(socket_cliente);
     recv(socket_cliente, &tipo_modulo, sizeof(int32_t), MSG_WAITALL);
 
-    if (tipo_modulo == IO) {
+    if (tipo_modulo == ID_IO) {
         log_info(logger, "## IO Conectado - FD del socket: %d", socket_cliente);
-    } else if (tipo_modulo == CPU) {
+    } else if (tipo_modulo == ID_CPU) {
         int32_t id_cpu;
         recv(socket_cliente, &id_cpu, sizeof(int32_t), MSG_WAITALL);
         log_info(logger, "## CPU %d Conectada", id_cpu);

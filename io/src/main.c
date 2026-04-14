@@ -1,6 +1,4 @@
 #include <utils/utils.h>
-t_log* logger;
-
 
 int main(int argc, char* argv[]) {
     t_config* config = config_create("io.config");
@@ -14,7 +12,7 @@ int main(int argc, char* argv[]) {
         abort();
     }
 
-    bool handshake_exito = handshake_cliente(socket_io_cliente, IO);
+    bool handshake_exito = handshake_cliente(socket_io_cliente, ID_IO);
 
     if (handshake_exito){
         log_info(logger, "Conexión y handshake exitoso");
