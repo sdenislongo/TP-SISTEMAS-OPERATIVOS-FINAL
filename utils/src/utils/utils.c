@@ -4,7 +4,7 @@
 
 bool handshake_cliente(int socket_cliente){
 
-    size_t bytes;
+    size_t bytes; //Falta añadir los casos de error en 
 
     int32_t handshake = 1;
     int32_t result;
@@ -22,7 +22,7 @@ bool handshake_cliente(int socket_cliente){
 
 void handshake_servidor(int socket_servidor){
 
-    size_t bytes;
+    size_t bytes; //Falta añadir casos de error
 
     int32_t handshake;
     int32_t resultOk = 0;
@@ -47,13 +47,27 @@ int iniciar_cliente(char* ip, char* port){
     hints.ai_socktype = SOCK_STREAM;
 
     err = getaddrinfo(ip, port, &hints, &server_info);
-
+    if(err!=0){
+        log_error(logger, "getaddrinfo falló para %s:%s → %s", ip, port, gai_strerror(err));
+        return -1;
+    }
+    
     int socket_cliente = socket(server_info->ai_family, server_info->ai_socktype, server_info->ai_protocol);
+    if (socket_cliente < 0) {
+        log_error(logger, "No se pudo crear el socket → %s", strerror(errno));
+        freeaddrinfo(server_info);
+        return -1;
+    }
 
     err = connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen);
+    if (err != 0) {
+        log_error(logger, "No se pudo conectar a %s:%s → %s", ip, port, strerror(errno));
+        close(socket_cliente);
+        freeaddrinfo(server_info);
+        return -1;
+    }
 
     freeaddrinfo(server_info);
-
     log_trace(logger, "Listo para enviar al servidor");
 
     return socket_cliente;

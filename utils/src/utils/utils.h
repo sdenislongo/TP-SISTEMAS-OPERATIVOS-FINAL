@@ -10,6 +10,7 @@
 #include <commons/log.h>
 #include <commons/config.h>
 #include <netdb.h>
+#include <errno.h>
 
 // Codigos de identificacion de modulos
 #define KERNEL_SCHEDULER 1
