@@ -1,0 +1,202 @@
+[33mcommit b753d87df6cb910ce88258a2aadbe76e3338c2cd[m[33m ([m[1;36mHEAD -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: Valen <vcuchallo@frba.utn.edu.com>
+Date:   Tue Apr 14 21:55:42 2026 +0000
+
+    Conexiones funcionales entre KM, KS, CPU, IO
+
+[33mcommit 04a6397c434421820e99388483d55401d23cef7d[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Tue Apr 14 21:28:59 2026 +0000
+
+    logger fixeado
+
+[33mcommit ead614078719ac5eb0193089f6f05d33ef34817c[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Tue Apr 14 21:15:26 2026 +0000
+
+    fixeo a cpu y utils para que compilen TODO:arreglar logger dentro de las funciones del utils
+
+[33mcommit b0c2696e3a20bac48fbfbec2c0d492c56f516f8e[m
+Merge: 38b98f2 eb386e3
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Tue Apr 14 20:27:15 2026 +0000
+
+    Merge branch 'main' of https://github.com/sisoputnfrba/tp-2026-1c-CdeCompila
+
+[33mcommit 38b98f2d4ec42ab6fa3b2015330814bf2e7e9e1e[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Tue Apr 14 20:26:06 2026 +0000
+
+    destruir el logger, la config y cerrar las conexiones de la cpu
+
+[33mcommit 7ae0d01a90d950ba797240bb6f34ed486545854c[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Tue Apr 14 20:24:03 2026 +0000
+
+    rewrite a cpu para que saque las ips y los puertos del archivo config
+
+[33mcommit eb386e37950314b9a87376411e827854c657f0cc[m
+Author: Valen <vcuchallo@frba.utn.edu.com>
+Date:   Tue Apr 14 20:08:55 2026 +0000
+
+    Kernel Connections
+
+[33mcommit fe3cf052dc78a078d1dc89e96317825c0ed21474[m
+Author: Valen <vcuchallo@frba.utn.edu.com>
+Date:   Tue Apr 14 19:59:18 2026 +0000
+
+    Conexiones hechas en el Kernel Scheduler
+
+[33mcommit a5fb55c2d71b076253397f13b784e87d31e4ca7b[m[33m ([m[1;31morigin/cpu[m[33m)[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Tue Apr 14 20:00:29 2026 +0000
+
+    utils.h fix
+
+[33mcommit 049a9924f3d1a960c6207a03f0270719dc0fe17e[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Tue Apr 14 19:59:12 2026 +0000
+
+    reescritura de los handshakes y conexiones de kernel memory, conexiones CPU
+
+[33mcommit 91de57b5b36eff5400567e0e09e0f46c83fef072[m
+Merge: 4a7df9b c7b9756
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Tue Apr 14 19:10:11 2026 +0000
+
+    Merge remote-tracking branch 'origin/main' into cpu
+
+[33mcommit c7b9756627862034d504862b393ae2ca77af88a9[m
+Author: Valen <vcuchallo@frba.utn.edu.com>
+Date:   Tue Apr 14 18:56:59 2026 +0000
+
+    Definicion de enums con codigos de verificacion por modulo
+
+[33mcommit b2b9a432b8fcba7df99004bae1a245e6b298e329[m
+Author: Valen <vcuchallo@frba.utn.edu.com>
+Date:   Tue Apr 14 01:16:17 2026 +0000
+
+    Casos de error en iniciar_conexion y conexion de IO
+
+[33mcommit 99122a03afca2d5e55ebe61144169ede8a82c057[m
+Author: Valen <vcuchallo@frba.utn.edu.com>
+Date:   Tue Apr 14 00:22:15 2026 +0000
+
+    Correcciones minimas
+
+[33mcommit 055d17f5fbe4dd2b7b41e960f29492f6851191e3[m
+Author: Santiago Denis Longo <sdenislongorba.utn.edu.ar>
+Date:   Mon Apr 13 23:34:24 2026 +0000
+
+    añadi el puerto al config del memory
+
+[33mcommit 3788f14b61bd2ceaca8426f0ebf5a8d3797d7dc1[m
+Author: Santiago Denis Longo <sdenislongorba.utn.edu.ar>
+Date:   Mon Apr 13 23:30:27 2026 +0000
+
+    Retoque un par de boludeces
+
+[33mcommit a8a313a6c15d0d170bb58620be48a13b81db6c0f[m
+Author: Santiago Denis Longo <sdenislongorba.utn.edu.ar>
+Date:   Mon Apr 13 23:28:11 2026 +0000
+
+    saque la funcion saludar kernel memory
+
+[33mcommit 221d269d749fa36cefff729bcc65a422e47f3042[m
+Author: Santiago Denis Longo <sdenislongorba.utn.edu.ar>
+Date:   Mon Apr 13 23:24:52 2026 +0000
+
+    Conexiones del kernel memory
+
+[33mcommit 7c8ee5ea00bb6a895e6199d4e73aa4b0462a07c2[m
+Author: Santiago Denis Longo <sdenislongorba.utn.edu.ar>
+Date:   Mon Apr 13 02:43:15 2026 +0000
+
+    conexiones kernel memory, falta todavia
+
+[33mcommit 4a7df9bdbb3aabe18c3a57d61f4b13c5afbce11b[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Mon Apr 13 02:35:19 2026 +0000
+
+    updated cpu branch with main
+
+[33mcommit 7d915c3227615eaac01fd44ac08dc16b764e9744[m
+Merge: 30850b4 8d925cf
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Mon Apr 13 02:32:40 2026 +0000
+
+    Merge branch 'main' of https://github.com/sisoputnfrba/tp-2026-1c-CdeCompila into cpu
+
+[33mcommit 30850b40d7821a44674017c1fda87723df85c918[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Mon Apr 13 02:11:35 2026 +0000
+
+    conexiones de cpu a kernel memory, kernel scheduler y memory sticks
+
+[33mcommit 8d925cf636f6cb0142af21c4d4bfd392adb49949[m
+Author: Santiago Denis Longo <sdenislongorba.utn.edu.ar>
+Date:   Mon Apr 13 01:08:28 2026 +0000
+
+    agregue extern log en utils.h
+
+[33mcommit 492b8e892b81bad6340a92671550938247d08f29[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Mon Apr 13 00:32:16 2026 +0000
+
+    handshake cliente y handshake servidor
+
+[33mcommit ca2d650a734cf7b5f818ef015666c916052ca072[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Mon Apr 13 00:11:35 2026 +0000
+
+    iniciar_servidor, esperar_cliente
+
+[33mcommit f5855391d76cbe71dd1083d0bb330ab17364b16d[m
+Merge: 4e2624e b541567
+Author: Valen <vcuchallo@frba.utn.edu.com>
+Date:   Sun Apr 12 23:35:43 2026 +0000
+
+    Merge remote-tracking branch 'origin/cpu'
+    :wq
+
+[33mcommit b54156739e7a4be692c7dbd4a232e5afd6c94608[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Sun Apr 12 23:28:56 2026 +0000
+
+    funcion handshake y crearConexionCliente
+
+[33mcommit 4e2624e8a172a485c8f3e5ae5ea06b3096ac58eb[m[33m ([m[1;31morigin/kernel-scheduler-conexiones[m[33m, [m[1;32mkernel-scheduler-conexiones[m[33m)[m
+Author: Valen <vcuchallo@frba.utn.edu.com>
+Date:   Sun Apr 12 23:15:53 2026 +0000
+
+    Agregado de IPs en el config del kernel scheduler
+
+[33mcommit 75c19b2c895c81f806fbc52d2d50173f0b4389bf[m
+Author: Ale <amartinezvergara@frba.utn.edu.ar>
+Date:   Sun Apr 12 22:36:09 2026 +0000
+
+    updated utils
+
+[33mcommit 005f81d90727f0eaf7d2c734e5b267feea1e47f6[m
+Author: Valen <vcuchallo@frba.utn.edu.com>
+Date:   Sun Apr 12 22:09:45 2026 +0000
+
+    Cambie nombre de los utils
+
+[33mcommit 926933a82a48d3a5719f8b05bb8b51cd66328ba4[m
+Author: Valen <vcuchallo@frba.utn.edu.com>
+Date:   Sun Apr 12 22:08:52 2026 +0000
+
+    Cambie nombre de los utils
+
+[33mcommit 1e74892b7ce71c77f32b2f1aa50c406f3af64774[m
+Author: Karlene.20 <kescobar@frba.utn.edu.ar>
+Date:   Sun Apr 12 00:45:07 2026 -0300
+
+    Agrego Configs
+
+[33mcommit f61da48bae04f4596fb350c66067aa4e17f552fe[m
+Author: Sistemas Operativos - UTN.BA <inscripciones.utnso@gmail.com>
+Date:   Tue Apr 7 11:54:21 2026 -0300
+
+    Initial commit

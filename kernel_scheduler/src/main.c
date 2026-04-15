@@ -56,7 +56,9 @@ void* atender_cliente(void* socket_recibido) {
     recv(socket_cliente, &tipo_modulo, sizeof(int32_t), MSG_WAITALL);
 
     if (tipo_modulo == ID_IO) {
-        log_info(logger, "## IO Conectado - FD del socket: %d", socket_cliente);
+        int32_t id_io;
+        recv(socket_cliente, &id_io, sizeof(int32_t), MSG_WAITALL);
+        log_info(logger, "## IO %d Conectado", id_io);
     } else if (tipo_modulo == ID_CPU) {
         int32_t id_cpu;
         recv(socket_cliente, &id_cpu, sizeof(int32_t), MSG_WAITALL);
@@ -67,3 +69,4 @@ void* atender_cliente(void* socket_recibido) {
     close(socket_cliente);
     return NULL;
 }
+

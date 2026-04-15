@@ -4,10 +4,10 @@ int main(int argc, char* argv[]) {
     t_config* config = config_create("io.config");
     logger = log_create("io.log", "IO", true, LOG_LEVEL_INFO);
 
-    char* puerto_kernel_memory = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
-    char* ip_kernel_memory = config_get_string_value(config, "IP_KERNEL_MEMORY");
+    char* puerto_k_s = config_get_string_value(config, "PUERTO_KERNEL_SCHEDULER");
+    char* ip_k_s = config_get_string_value(config, "IP_KERNEL_SCHEDULER");
 
-    int socket_io_cliente = iniciar_cliente(ip_kernel_memory, puerto_kernel_memory);
+    int socket_io_cliente = iniciar_cliente(ip_k_s, puerto_k_s);
     if (socket_io_cliente==-1){
         abort();
     }
