@@ -13,6 +13,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <stdbool.h>
+#include <commons/collections/list.h>
 
 extern t_log* logger;
 

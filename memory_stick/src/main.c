@@ -1,4 +1,7 @@
 #include <utils/utils.h>
+#include "main.h"
+
+
 
 int main(int argc, char* argv[]) {
     // Validar argumentos
@@ -9,49 +12,27 @@ int main(int argc, char* argv[]) {
     
     //cambiamos el segundo argumento a un numero entero para usarlo como tamanio de memoria
     int tamanio = atoi(argv[2]);
-
-    //leemos el archivo de configuracion
-    t_config* config = iniciar_config(argv[1]);
-
-    //Lee el log level del config
-    char* log_level_str = config_get_string_value(config, "LOG_LEVEL");
-    t_log_level log_level = mapear_nivel_de_log(log_level_str);
-
-    logger = iniciar_logger("memory_stick.log", log_level);
-
-    log_info(logger, "Iniciando Memory Stick...");
-
-    //Leemos los datos de conexion del config
-    char* ip_kernel_memory = config_get_string_value(config, "IP_KERNEL_MEMORY");
-    char* puerto_kernel_memory = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
-    char* puerto = config_get_string_value(config, "PUERTO");
-
     //Validamos que venga un tamanio de memoria correcto 
     if(tamanio <= 0){
-        log_error(logger, "El tamanio debe ser un numero mayor a 0 \n");
+        fprintf(stderr, "El tamanio debe ser un numero mayor a 0\n");
         return EXIT_FAILURE;
     }   
 
+    // Inicializar configuración y logs
+    inicializar_configuracion(argv[1]);
+    inicializar_logs();
+    
+    log_info(logger, "Iniciando Memory Stick con tamanio: %d bytes", tamanio);
+
     // Reservar memoria
-    void* memoria = malloc(tamanio);
-
-    if (memoria == NULL) {
-        log_error(logger, "No se pudo reservar memoria para el Memory Stick");
-        config_destroy(config);
-        log_destroy(logger);
-        return EXIT_FAILURE;
-    }
-
-    //Lo inicializamos con ceros
-    memset(memoria, 0, tamanio);
-    log_info(logger, "Memoria reservada correctamente. Tamanio: %d bytes", tamanio);
+    void* memoria = inicializar_memory_stick(tamanio);
 
     //Se conecta con el kernel_memory
     int socket_kernel_memory = iniciar_cliente(ip_kernel_memory, puerto_kernel_memory);
     if (socket_kernel_memory == -1) {
         log_error(logger, "No se pudo conectar con Kernel Memory");
         free(memoria);
-        config_destroy(config);
+        config_destroy(memory_config);
         log_destroy(logger);
         return EXIT_FAILURE;
     }
@@ -61,25 +42,29 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Fallo handshake con Kernel Memory");
         liberar_conexion(socket_kernel_memory);
         free(memoria);
+        config_destroy(memory_config);
+        log_destroy(logger);
         return EXIT_FAILURE;
     }
     
     //log obligatorio 
     log_info(logger, "## Conectado a Kernel Memory");
 
-    //creamos un paquete con el tamanio del memory stick y se lo enviamos a kernel_memory
-    t_paquete* paquete_tamanio = crear_paquete(OP_TAMANIO_MEMORY_STICK);
-    //guardas el valor de tamanio [4][1024] lo que ocupa
-    agregar_a_paquete(paquete_tamanio, &tamanio, sizeof(int));
-    //serializa el paquete y lo manda por el socket al kernel_memory
-    enviar_paquete(paquete_tamanio, socket_kernel_memory);
-    //libera el paquete
-    eliminar_paquete(paquete_tamanio);
-
+    // Enviar tamaño a Kernel Memory
+    enviar_tamanio_memory_stick(socket_kernel_memory, tamanio);
+    
     log_info(logger, "Tamanio enviado a Kernel Memory");
 
     //ahora va a actuar como servidor para las cpus
-    int socket_servidor = iniciar_servidor(puerto) ;
+    int socket_servidor = iniciar_servidor(puerto);
+    if (socket_servidor == -1) {
+        log_error(logger, "No se pudo iniciar el servidor para CPUs");
+        liberar_conexion(socket_kernel_memory);
+        free(memoria);
+        config_destroy(memory_config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
 
     log_info(logger, "Esperando conexiones de CPU...");
 
@@ -92,6 +77,7 @@ int main(int argc, char* argv[]) {
             continue;
         }
 
+        // Crear hilo para atender CPU
         pthread_t hilo_cpu;
         int* socket_hilo = malloc(sizeof(int));
         *socket_hilo = socket_cpu;
@@ -99,6 +85,7 @@ int main(int argc, char* argv[]) {
         pthread_create(&hilo_cpu, NULL, atender_cpu, socket_hilo);
         pthread_detach(hilo_cpu);
     }
+    
     return 0;
 }
 
@@ -124,4 +111,54 @@ void* atender_cpu(void* socket_recibido) {
 
     liberar_conexion(socket_cpu);
     return NULL;
+}
+
+void inicializar_configuracion(char* path_config) {
+    memory_config = iniciar_config(path_config);
+
+    if(!memory_config){ 
+        printf("ERROR AL ABRIR EL ARCHIVO DE CONFIG\n");
+        exit(EXIT_FAILURE);
+    }
+
+    //Lee el log level del config
+    log_level_str = config_get_string_value(memory_config, "LOG_LEVEL");
+    
+    //Leemos los datos de conexion del config
+    ip_kernel_memory = config_get_string_value(memory_config, "IP_KERNEL_MEMORY");
+    puerto_kernel_memory = config_get_string_value(memory_config, "PUERTO_KERNEL_MEMORY");
+    puerto = config_get_string_value(memory_config, "PUERTO");
+
+}
+
+void inicializar_logs() {
+    logger = iniciar_logger("memory_stick.log", log_level_str);
+
+    if (!logger) {
+        printf("No se pudo crear el logger\n");
+        exit(EXIT_FAILURE);
+    }
+}
+//inicializar_memory_stick(tamanio);
+void* inicializar_memory_stick(int tamanio) {
+    void* memoria = malloc(tamanio);
+
+    if (memoria == NULL) {
+        log_error(logger, "No se pudo reservar memoria para el Memory Stick");
+        exit(EXIT_FAILURE);
+    }
+
+    memset(memoria, 0, tamanio);
+    log_info(logger, "Memoria reservada correctamente. Tamanio: %d bytes", tamanio);
+
+    return memoria;
+}
+
+void enviar_tamanio_memory_stick(int socket_kernel_memory, int tamanio) {
+    t_paquete* paquete = crear_paquete();
+    agregar_a_paquete(paquete, &tamanio, sizeof(int));
+    enviar_paquete(paquete, socket_kernel_memory);
+    eliminar_paquete(paquete);
+
+    log_info(logger, "Tamanio enviado a Kernel Memory: %d", tamanio);
 }
