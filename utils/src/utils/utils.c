@@ -122,3 +122,156 @@ t_log_level mapear_nivel_de_log(const char* logstring){
     if (strcmp(logstring, "ERROR") == 0) return LOG_LEVEL_ERROR;
     else return -1;
 };
+
+t_paquete *crear_paquete(void)
+{
+	t_paquete *paquete = malloc(sizeof(t_paquete));
+	paquete->codigo_operacion = PAQUETE;
+	crear_buffer(paquete);
+	return paquete;
+}
+
+void crear_buffer(t_paquete *paquete)
+{
+	paquete->buffer = malloc(sizeof(t_buffer));
+	paquete->buffer->size = 0;
+	paquete->buffer->stream = NULL;
+}
+
+void agregar_a_paquete(t_paquete *paquete, void *valor, int tamanio)
+{
+	paquete->buffer->stream = realloc(paquete->buffer->stream, paquete->buffer->size + tamanio + sizeof(int));
+
+	memcpy(paquete->buffer->stream + paquete->buffer->size, &tamanio, sizeof(int));
+	memcpy(paquete->buffer->stream + paquete->buffer->size + sizeof(int), valor, tamanio);
+
+	paquete->buffer->size += tamanio + sizeof(int);
+}
+
+void *serializar_paquete(t_paquete *paquete, int bytes)
+{
+	void *magic = malloc(bytes);
+	int desplazamiento = 0;
+
+	memcpy(magic + desplazamiento, &(paquete->codigo_operacion), sizeof(int));
+	desplazamiento += sizeof(int);
+	memcpy(magic + desplazamiento, &(paquete->buffer->size), sizeof(int));
+	desplazamiento += sizeof(int);
+	memcpy(magic + desplazamiento, paquete->buffer->stream, paquete->buffer->size);
+	desplazamiento += paquete->buffer->size;
+
+	return magic;
+}
+
+void enviar_paquete(t_paquete *paquete, int socket_cliente)
+{
+	int bytes = paquete->buffer->size + 2 * sizeof(int);
+	void *a_enviar = serializar_paquete(paquete, bytes);
+
+	send(socket_cliente, a_enviar, bytes, 0);
+
+	free(a_enviar);
+}
+
+void eliminar_paquete(t_paquete *paquete)
+{
+	free(paquete->buffer->stream);
+	free(paquete->buffer);
+	free(paquete);
+}
+
+/*---------------------------------------Funciones Server---------------------------- */
+int recibir_operacion(int socket_cliente)
+{
+	int cod_op;
+	int bytes_recibidos = recv(socket_cliente, &cod_op, sizeof(int), MSG_WAITALL);
+
+	if (bytes_recibidos > 0)
+		return cod_op;
+	else
+	{
+		close(socket_cliente);
+		return -1;
+	}
+}
+
+/*-------------------------------Funciones Generales-----------------------------------*/
+t_log* iniciar_logger(char* archivo_log, t_log_level level)
+{
+	t_log* nuevo_logger;
+	//t_log * 	log_create (char *file, char *process_name, bool is_active_console, t_log_level level)
+	nuevo_logger = log_create(archivo_log, "LOGGER", true, level);	
+	
+	if(nuevo_logger == NULL)
+	{
+		printf("Error no se pudo crear el logger\n");
+		exit(EXIT_FAILURE);
+	}
+	return nuevo_logger;
+}
+
+t_config* iniciar_config(char *nombreconfig)
+{
+	t_config* nuevo_config;
+
+	nuevo_config = config_create(nombreconfig);
+
+	if (nuevo_config == NULL)
+	{
+		printf("Error no se pudo leer el config\n");
+		exit(EXIT_FAILURE);
+	}
+
+	return nuevo_config;
+}
+
+void liberar_conexion(int socket_cliente)
+{
+	close(socket_cliente);
+}
+
+void *recibir_buffer(int *size, int socket_cliente)
+{
+	void *buffer;
+
+	recv(socket_cliente, size, sizeof(int), MSG_WAITALL);
+	buffer = malloc(*size);
+	recv(socket_cliente, buffer, *size, MSG_WAITALL);
+
+	return buffer;
+}
+
+t_paquete *recibir_paquete(int socket_cliente)
+{
+	t_paquete *paquete = malloc(sizeof(t_paquete));
+	if (!paquete)
+		return NULL;
+
+	// Recibir el código de operación
+	if (recv(socket_cliente, &(paquete->codigo_operacion), sizeof(op_code), 0) <= 0)
+	{
+		free(paquete);
+		return NULL;
+	}
+
+	// Recibir el tamaño del buffer
+	paquete->buffer = malloc(sizeof(t_buffer));
+	if (recv(socket_cliente, &(paquete->buffer->size), sizeof(int), 0) <= 0)
+	{
+		free(paquete->buffer);
+		free(paquete);
+		return NULL;
+	}
+
+	// Reservar y recibir el stream
+	paquete->buffer->stream = malloc(paquete->buffer->size);
+	if (recv(socket_cliente, paquete->buffer->stream, paquete->buffer->size, 0) <= 0)
+	{
+		free(paquete->buffer->stream);
+		free(paquete->buffer);
+		free(paquete);
+		return NULL;
+	}
+
+	return paquete;
+}

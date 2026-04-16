@@ -37,8 +37,6 @@ int main(int argc, char* argv[]) {
         pthread_detach(hilo);
     }
 
-
-
     close(socket_ks_cliente); //Cierro la conexion
 
     log_destroy(logger);
