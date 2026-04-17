@@ -2,7 +2,10 @@
 
 int main(int argc, char* argv[]) {
     t_config* config = config_create("io.config");
-    logger = log_create("io.log", "IO", true, LOG_LEVEL_INFO);
+    
+    char* nivel_log = config_get_string_value(config, "LOG_LEVEL");
+    
+    logger = log_create("io.log", "IO", true, log_level_from_string(nivel_log));
 
     char* puerto_k_s = config_get_string_value(config, "PUERTO_KERNEL_SCHEDULER");
     char* ip_k_s = config_get_string_value(config, "IP_KERNEL_SCHEDULER");
