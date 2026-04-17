@@ -1,7 +1,5 @@
 #include <utils/utils.h>
 
-t_log* logger;
-
 bool handshake_cliente(int socket_cliente, op_code codigo_modulo){
 
     size_t bytes; //Falta añadir los casos de error en 
@@ -187,11 +185,11 @@ int recibir_operacion(int socket_cliente)
 }
 
 /*-------------------------------Funciones Generales-----------------------------------*/
-t_log* iniciar_logger(char* archivo_log, t_log_level level)
+t_log* iniciar_logger(char* archivo_log, char* nombre_proceso, t_log_level level)
 {
 	t_log* nuevo_logger;
 	//t_log * 	log_create (char *file, char *process_name, bool is_active_console, t_log_level level)
-	nuevo_logger = log_create(archivo_log, "LOGGER", true, level);	
+	nuevo_logger = log_create(archivo_log, nombre_proceso, true, level);	
 	
 	if(nuevo_logger == NULL)
 	{

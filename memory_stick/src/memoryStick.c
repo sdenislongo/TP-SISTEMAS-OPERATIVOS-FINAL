@@ -130,7 +130,7 @@ void inicializar_configuracion(char* path_config) {
 }
 
 void inicializar_logs() {
-    logger = iniciar_logger("memory_stick.log", log_level_str);
+    logger = iniciar_logger("memory_stick.log", "MEMORY_STICK", log_level_from_string(log_level_str));
 
     if (!logger) {
         printf("No se pudo crear el logger\n");
