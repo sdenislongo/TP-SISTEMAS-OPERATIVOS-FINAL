@@ -1,4 +1,4 @@
-#include <main.h>
+#include "kernelScheduler.h"
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {
