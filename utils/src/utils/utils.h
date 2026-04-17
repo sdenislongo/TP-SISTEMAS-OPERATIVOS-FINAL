@@ -15,8 +15,6 @@
 #include <stdbool.h>
 #include <commons/collections/list.h>
 
-extern t_log* logger;
-
 /*------------------------ENUMS--------------------------- */
 // Codigos de identificacion de modulos
 typedef enum {

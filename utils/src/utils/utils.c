@@ -1,7 +1,5 @@
 #include <utils/utils.h>
 
-t_log* logger;
-
 bool handshake_cliente(int socket_cliente, op_code codigo_modulo){
 
     size_t bytes; //Falta añadir los casos de error en 
