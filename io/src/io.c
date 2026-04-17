@@ -1,5 +1,6 @@
 #include "io.h"
 
+t_log* logger;
 t_config* config;
 char* nivel_log;
 char* puerto_k_s;
