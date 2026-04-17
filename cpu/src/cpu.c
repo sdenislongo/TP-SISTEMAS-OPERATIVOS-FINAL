@@ -36,6 +36,7 @@ int main(int argc, char* argv[]) {
 
     if (handshake_cliente(conexion_memory_stick, ID_CPU) == true){
         log_info(logger, "Conexion con Memory Stick exitosa");
+        send(conexion_memory_stick, &numero_cpu, sizeof(int32_t), 0);
     } else{
         log_error(logger, "Error de conexion con Memory Stick");
     }
