@@ -1,5 +1,5 @@
 #include <utils/utils.h>
-#include "main.h"
+#include "memoryStick.h"
 
 int main(int argc, char* argv[]) {
     // Validar argumentos
@@ -112,7 +112,7 @@ void* atender_cpu(void* socket_recibido) {
 }
 
 void inicializar_configuracion(char* path_config) {
-    t_config* memory_config = iniciar_config(path_config);
+    memory_config = iniciar_config(path_config);
 
     if(!memory_config){ 
         printf("ERROR AL ABRIR EL ARCHIVO DE CONFIG\n");
@@ -120,23 +120,24 @@ void inicializar_configuracion(char* path_config) {
     }
 
     //Lee el log level del config
-    char* log_level_str = config_get_string_value(memory_config, "LOG_LEVEL");
+    log_level_str = config_get_string_value(memory_config, "LOG_LEVEL");
     
     //Leemos los datos de conexion del config
-    char* ip_kernel_memory = config_get_string_value(memory_config, "IP_KERNEL_MEMORY");
-    char* puerto_kernel_memory = config_get_string_value(memory_config, "PUERTO_KERNEL_MEMORY");
-    char* puerto = config_get_string_value(memory_config, "PUERTO");
+    ip_kernel_memory = config_get_string_value(memory_config, "IP_KERNEL_MEMORY");
+    puerto_kernel_memory = config_get_string_value(memory_config, "PUERTO_KERNEL_MEMORY");
+    puerto = config_get_string_value(memory_config, "PUERTO");
 
 }
 
 void inicializar_logs() {
-    t_log* logger = iniciar_logger("memory_stick.log", log_level_str);
+    logger = iniciar_logger("memory_stick.log", log_level_str);
 
     if (!logger) {
         printf("No se pudo crear el logger\n");
         exit(EXIT_FAILURE);
     }
 }
+
 //inicializar_memory_stick(tamanio);
 void* inicializar_memory_stick(int tamanio) {
     void* memoria = malloc(tamanio);
