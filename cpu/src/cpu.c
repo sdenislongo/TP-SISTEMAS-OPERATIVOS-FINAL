@@ -32,13 +32,9 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Error de conexion con Kernel Memory");
     }
 
-    printf("%d", numero_cpu);
-
-
-
     int conexion_memory_stick = iniciar_cliente(config_get_string_value(config_cpu, "IP_MEMORY_STICK"), config_get_string_value(config_cpu, "PUERTO_MEMORY_STICK"));
 
-    if (handshake_cliente(conexion_kernel_scheduler, ID_CPU) == true){
+    if (handshake_cliente(conexion_memory_stick, ID_CPU) == true){
         log_info(logger, "Conexion con Memory Stick exitosa");
     } else{
         log_error(logger, "Error de conexion con Memory Stick");
