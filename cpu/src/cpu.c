@@ -9,7 +9,7 @@ int main(int argc, char* argv[]) {
     char logname[20];
     snprintf (logname, sizeof(logname), "cpu%s.log", argv[2]);
 
-    logger = iniciar_logger(logname, log_level_from_string(config_get_string_value(config_cpu, "LOG_LEVEL")));
+    logger = iniciar_logger(logname, "CPU", log_level_from_string(config_get_string_value(config_cpu, "LOG_LEVEL")));
 
     int32_t numero_cpu = atoi(argv[2]);
 
@@ -17,7 +17,7 @@ int main(int argc, char* argv[]) {
 
     if (handshake_cliente(conexion_kernel_scheduler, ID_CPU) == true){
         log_info(logger, "Conexion con Kernel Scheduler exitosa");
-        size_t bytes = send(conexion_kernel_scheduler, &numero_cpu, sizeof(int32_t), 0);
+        send(conexion_kernel_scheduler, &numero_cpu, sizeof(int32_t), 0);
     } else{
         log_error(logger, "Error de conexion con Kernel Scheduler");
     }
@@ -27,7 +27,7 @@ int main(int argc, char* argv[]) {
 
     if (handshake_cliente(conexion_kernel_memory, ID_CPU) == true){
         log_info(logger, "Conexion con Kernel Memory exitosa");
-        size_t bytes = send(conexion_kernel_memory, &numero_cpu, sizeof(int32_t), 0);
+        send(conexion_kernel_memory, &numero_cpu, sizeof(int32_t), 0);
     } else{
         log_error(logger, "Error de conexion con Kernel Memory");
     }
