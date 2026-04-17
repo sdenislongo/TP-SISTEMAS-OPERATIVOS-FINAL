@@ -56,8 +56,6 @@ int esperar_cliente(int socket_servidor);
 
 void liberar_conexion(int socket_cliente);
 
-t_log_level mapear_nivel_de_log(const char* logstring);
-
 t_log* iniciar_logger(char* archivo_log, t_log_level level);
 
 t_config* iniciar_config(char *nombreconfig);

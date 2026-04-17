@@ -114,16 +114,6 @@ int esperar_cliente(int socket_servidor)
     return socket_cliente;
 };
 
-//ESTO HAY QUE SACARLO YA QUE EXISTE LA LIBRERIA DE COMMONS PARA MAPEAR log_level_from_string(LOG_LEVEL)
-t_log_level mapear_nivel_de_log(const char* logstring){
-    if (strcmp(logstring, "INFO") == 0) return LOG_LEVEL_INFO;
-    if (strcmp(logstring, "WARNING") == 0) return LOG_LEVEL_WARNING;
-    if (strcmp(logstring, "DEBUG") == 0) return LOG_LEVEL_DEBUG;
-    if (strcmp(logstring, "TRACE") == 0) return LOG_LEVEL_TRACE;
-    if (strcmp(logstring, "ERROR") == 0) return LOG_LEVEL_ERROR;
-    else return -1;
-};
-
 t_paquete *crear_paquete(void)
 {
 	t_paquete *paquete = malloc(sizeof(t_paquete));
