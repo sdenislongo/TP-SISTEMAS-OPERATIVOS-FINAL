@@ -95,7 +95,10 @@ void* atender_cpu(void* socket_recibido) {
 
     switch (modulo) {
         case ID_CPU:
-            log_info(logger, "## CPU Conectada");
+            // Recibir el ID de CPU
+            int id_cpu;
+            recv(socket_cpu, &id_cpu, sizeof(int), MSG_WAITALL);
+            log_info(logger, "## CPU %d Conectada", id_cpu);
             break;
 
         case -1:
