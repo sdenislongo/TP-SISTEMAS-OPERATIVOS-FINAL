@@ -1,15 +1,31 @@
 #include "kernelMemory.h"
 
 int main(int argc, char* argv[]) {
+    //saludar("kernel_memory");
+    if (argc < 2) {
+        printf("Uso: ./bin/kernel_memory [Archivo Config]\n");
+        return EXIT_FAILURE;
+    }
+
+    //Iniciamos el logger
+    logger = log_create("kernel_memory.log", "KERNEL_MEMORY", true, LOG_LEVEL_DEBUG);
+      if (logger == NULL) {
+        printf("No se pudo crear el logger\n");
+        return EXIT_FAILURE;
+    }
 
     t_config* config = config_create(argv[1]);
-    char* nivel_log = config_get_string_value(config, "LOG_LEVEL");
-    logger = log_create("kernel_memory.log", "KERNEL_MEMORY", true, log_level_from_string(nivel_log) );
+    if (config == NULL) {
+        log_error(logger, "No se pudo leer el archivo de configuración");
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
 
     char* puerto = config_get_string_value(config, "PUERTO");
 
-
     int socket_servidor = iniciar_servidor(puerto);
+
+    log_info(logger, "Kernel Memory escuchando en puerto %s", puerto);
 
     while(1){
         int socket_cliente = esperar_cliente(socket_servidor);
@@ -23,7 +39,7 @@ int main(int argc, char* argv[]) {
         pthread_detach(hilo);
     }
 
-
+    close(socket_servidor);
     log_destroy(logger);
     config_destroy(config);
 
