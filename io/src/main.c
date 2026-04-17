@@ -1,5 +1,7 @@
 #include <utils/utils.h>
 
+t_log* logger;
+
 int main(int argc, char* argv[]) {
     t_config* config = config_create("io.config");
     

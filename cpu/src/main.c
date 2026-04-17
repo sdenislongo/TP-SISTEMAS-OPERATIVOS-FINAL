@@ -1,5 +1,7 @@
 #include <utils/utils.h>
 
+t_log* logger;
+
 int main(int argc, char* argv[]) {
 
     t_config* config_cpu = iniciar_config("cpu.config");
