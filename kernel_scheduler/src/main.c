@@ -2,7 +2,10 @@
 
 int main(int argc, char* argv[]) {
     t_config* config = config_create("kernelScheduler.config");
-    logger = log_create("kernel_scheduler.log", "KERNEL_SCHEDULER", true, LOG_LEVEL_INFO);
+    char* nivel_log = config_get_string_value(config, "LOG_LEVEL");
+
+   
+    logger = log_create("kernel_scheduler.log", "KERNEL_SCHEDULER", true, log_level_from_string(nivel_log));
 
     char* puerto = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
     char* ip = config_get_string_value(config, "IP_KERNEL_MEMORY");

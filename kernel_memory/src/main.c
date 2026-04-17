@@ -6,7 +6,7 @@ int main(int argc, char* argv[]) {
     //Iniciamos el logger
     logger = log_create("kernel_memory.log", "KERNEL_MEMORY", true, LOG_LEVEL_DEBUG);
 
-    t_config* config = config_create("kernelMemory.config");
+    t_config* config = config_create(argv[1]);
     char* puerto = config_get_string_value(config, "PUERTO");
 
 
