@@ -24,6 +24,9 @@ int main(int argc, char* argv[]) {
     char* puerto = config_get_string_value(config, "PUERTO");
 
     int socket_servidor = iniciar_servidor(puerto);
+    if (socket_servidor == -1) {
+        log_error(logger, "No se pudo iniciar el servidor del Kernel Scheduler");
+       }
 
     log_info(logger, "Kernel Memory escuchando en puerto %s", puerto);
 
