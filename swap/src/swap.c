@@ -9,13 +9,12 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
 	}
 
+	iniciar_swap_config(argv[1]); //t_config* swap_config = config_create("swap.config");
+
     logger = iniciar_swap_logger(log_level_str);
 	log_info (logger, "SWAP iniciado correctamente");
 
-
-	iniciar_config(argv [1]); //t_config* swap_config = config_create("swap.config");
-
-	int conexion_kernel_memory = crear_conexion (ip_kernel_memory, puerto_kernel_memory);
+	int conexion_kernel_memory = iniciar_cliente(ip_kernel_memory, puerto_kernel_memory);
 
 	if (conexion_kernel_memory == -1) {
 		perror("No se pudo conectar con la KernelMemory");
