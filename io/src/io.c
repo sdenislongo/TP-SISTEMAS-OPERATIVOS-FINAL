@@ -43,10 +43,9 @@ int main(int argc, char* argv[]) {
     }
 
 // --------------------- Detectar y ejecutar procesos por IO ------------------------------
-
     if(strcmp(tipo_io,"STDIN") == 0){
         atender_stdin();
-    }    
+    }   
     else if (strcmp(tipo_io,"STDOUT") == 0){
         atender_stdout();
     }  
@@ -55,13 +54,8 @@ int main(int argc, char* argv[]) {
     }
     else{
         log_error(logger, "Tipo de IO, no aceptado");
-        return EXIT_FAILURE;
+    return EXIT_FAILURE;
     }
-
-
-
-
-
 
 
 
@@ -97,9 +91,30 @@ void inicializar_logger(){
     }
 }
 
-void atender_stdin(){
 
+void atender_stdin(int* size_entrada, int socket){
+    void* buffer_a_enviar = malloc(size_entrada);
+    
+    char* leido = readline("> ");
+    if (leido!=NULL){
+        int longitud_escrito = strlen(leido);
+        if (longitud_escrito>=size_entrada){
+        memcpy(buffer_a_enviar, leido, size_entrada);
+        }
+        else{
+            memcpy(buffer_a_enviar, leido, longitud_escrito);
+        }
+        enviar_paquete(buffer_a_enviar, socket);
+        log_info(logger, "Se ha envíado el paquete con lo envíado por teclado");
+    }
+    else{
+        log_error(logger, "Lo envíado por teclado no ha llegado correctamente");
+    }
+
+    free(leido);
+    free(buffer_a_enviar);
 };
+
 void atender_stdout(){
 
 };
