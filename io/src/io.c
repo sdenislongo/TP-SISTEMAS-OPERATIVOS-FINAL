@@ -43,18 +43,37 @@ int main(int argc, char* argv[]) {
     }
 
 // --------------------- Detectar y ejecutar procesos por IO ------------------------------
-    if(strcmp(tipo_io,"STDIN") == 0){
-        atender_stdin();
-    }   
-    else if (strcmp(tipo_io,"STDOUT") == 0){
-        atender_stdout();
-    }  
-    else if (strcmp(tipo_io,"SLEEP") == 0){
-        atender_sleep();
-    }
-    else{
-        log_error(logger, "Tipo de IO, no aceptado");
-    return EXIT_FAILURE;
+    
+    while(1){
+        
+        if(strcmp(tipo_io,"STDIN") == 0){
+            t_paquete* paquete_IO = recibir_paquete(socket_io_cliente);
+            
+
+            //Deserializar paquete de datos de IO STDIN
+            t_datos_stdin* datos = malloc(sizeof(t_datos_stdin));
+            void* stream paquete_IO->buffer->stream;
+            memcpy(&(datos->pid), stream, sizeof(uint32_t));
+            stream += sizeof(uint32_t);
+            memcpy(&(datos->cantidad_caracteres), stream, sizeof(uint32_t));
+            stream += sizeof(uint32_t);
+            //----------------------------
+
+            atender_stdin(datos->cantidad_caracteres, datos->pid, socket_io_cliente);
+
+            free(datos);
+            free(paquete_IO);
+        }   
+        else if (strcmp(tipo_io,"STDOUT") == 0){
+            atender_stdout();
+        }  
+        else if (strcmp(tipo_io,"SLEEP") == 0){
+            atender_sleep();
+        }
+        else{
+            log_error(logger, "Tipo de IO, no aceptado");
+            return EXIT_FAILURE;
+        }
     }
 
 
@@ -92,14 +111,14 @@ void inicializar_logger(){
 }
 
 
-void atender_stdin(int* size_entrada, int socket){
-    void* buffer_a_enviar = malloc(size_entrada);
-    
+void atender_stdin(uint32_t cantidad_caracteres, uint32_t pid, int socket){
+    void* buffer_a_enviar = malloc(cantidad_caracteres * sizeof(char));
+    log_info(logger, "## PID: %u - Ingrese %u caracteres:", pid, cantidad_caracteres);
     char* leido = readline("> ");
     if (leido!=NULL){
         int longitud_escrito = strlen(leido);
-        if (longitud_escrito>=size_entrada){
-        memcpy(buffer_a_enviar, leido, size_entrada);
+        if (longitud_escrito>=cantidad_caracteres){
+            memcpy(buffer_a_enviar, leido, cantidad_caracteres);
         }
         else{
             memcpy(buffer_a_enviar, leido, longitud_escrito);
@@ -121,3 +140,18 @@ void atender_stdout(){
 void atender_sleep(){
 
 };
+
+void *serializar_paquete_stdin_io(t_paquete *paquete, int bytes)
+{
+	void *magic = malloc(bytes);
+	int desplazamiento = 0;
+
+	memcpy(magic + desplazamiento, &(paquete->codigo_operacion), sizeof(int));
+	desplazamiento += sizeof(int);
+	memcpy(magic + desplazamiento, &(paquete->buffer->size), sizeof(int));
+	desplazamiento += sizeof(int);
+	memcpy(magic + desplazamiento, paquete->buffer->stream, paquete->buffer->size);
+	desplazamiento += paquete->buffer->size;
+
+	return magic;
+}

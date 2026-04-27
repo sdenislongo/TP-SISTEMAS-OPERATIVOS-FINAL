@@ -30,11 +30,13 @@ typedef enum {
     HANDSHAKE_FAIL, //7
     MENSAJE,
     PAQUETE,
+    DATA_IO,
 } op_code;
 
 /*---------------------STRUCTS--------------------------- */
 typedef struct {
-    int size;
+    uint32_t size;
+    uint32_t offset; // Desplazamiento dentro del payload
     void* stream;
 } t_buffer;
 
@@ -42,6 +44,14 @@ typedef struct {
     op_code codigo_operacion;
     t_buffer* buffer;
 } t_paquete;
+
+// Esto es para el STDIN, esto es lo que debe envíar el Kernel Scheduler al IO -----
+typedef struct {
+    uint32_t pid;
+    uint32_t cantidad_caracteres;
+}t_datos_stdin;
+
+// --------------------------------------------------------------------------------
 
 /*------------------------FUNCTIONS--------------------------- */
 bool handshake_cliente(int socket_cliente, op_code codigo_modulo);
@@ -60,9 +70,9 @@ t_log* iniciar_logger(char* archivo_log, char* nombre_proceso, t_log_level level
 
 t_config* iniciar_config(char *nombreconfig);
 
-t_paquete* crear_paquete(void);
-
 void crear_buffer(t_paquete* paquete);
+
+t_paquete* crear_paquete(void);
 
 void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
 
