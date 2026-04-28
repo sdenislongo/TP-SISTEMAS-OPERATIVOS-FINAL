@@ -1,6 +1,11 @@
-#include <utils/utils.h>
+#include <registrosEInstrucciones.h>
 
 t_log* logger;
+
+
+
+
+
 
 int main(int argc, char* argv[]) {
 
