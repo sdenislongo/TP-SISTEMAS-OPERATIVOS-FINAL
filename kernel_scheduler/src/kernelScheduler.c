@@ -18,7 +18,7 @@ int main(int argc, char* argv[]) {
     char* nivel_log = config_get_string_value(config, "LOG_LEVEL");
 
     logger = log_create("kernel_scheduler.log", "KERNEL_SCHEDULER", true, log_level_from_string(nivel_log));
-
+    
     //para saber que path de proceso inicial 
     log_info(logger, "Path del proceso inicial: %s", path_proceso_inicial);
 
