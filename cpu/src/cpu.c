@@ -4,23 +4,21 @@ t_log* logger;
 
 t_registros* registros; 
 
+void desempaquetar_registros(t_paquete* paquete){
+    printf("placeholder");
+}
+
+void fetch(int conexion_kernel_memory){
+    t_paquete *elfetch = crear_paquete(FETCH_INSTRUCCION);
+    agregar_a_paquete(elfetch, (void*)&(registros->PC), sizeof(registros->PC));
+    enviar_paquete(elfetch, conexion_kernel_memory);
+    eliminar_paquete(elfetch);
+    t_paquete* instrucciones = recibir_paquete(conexion_kernel_memory);
+    desempaquetar_registros(instrucciones);
+}
 
 
 int main(int argc, char* argv[]) {
-
-    registros = calloc(1, sizeof(t_registros));
-
-
-    int valor = 5;
-
-    printf("%u", registros->AX);
-
-    set((void*)&(registros->AX), (void*)&(valor), sizeof(registros->AX));
-
-    printf("%u", registros->AX);
-
-
-    return 0;
 
 
     t_config* config_cpu = iniciar_config(argv[1]);
