@@ -112,10 +112,10 @@ int esperar_cliente(int socket_servidor)
     return socket_cliente;
 };
 
-t_paquete *crear_paquete(void)
+t_paquete *crear_paquete(op_code tipo)
 {
 	t_paquete *paquete = malloc(sizeof(t_paquete));
-	paquete->codigo_operacion = PAQUETE;
+	paquete->codigo_operacion = tipo;
 	crear_buffer(paquete);
 	return paquete;
 }
