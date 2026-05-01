@@ -113,7 +113,7 @@ t_config* iniciar_config(char *nombreconfig);
 
 void crear_buffer(t_paquete* paquete);
 
-t_paquete* crear_paquete(void);
+t_paquete* crear_paquete(op_code tipo);
 
 void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
 
