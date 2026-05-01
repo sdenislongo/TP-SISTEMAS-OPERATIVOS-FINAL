@@ -14,6 +14,7 @@
 #include <pthread.h>
 #include <stdbool.h>
 #include <commons/collections/list.h>
+#include <readline/readline.h>
 
 extern t_log* logger;
 
@@ -31,6 +32,21 @@ typedef enum {
     MENSAJE,
     PAQUETE,
     DATA_IO,
+    // Operaciones KS -> KM
+    CREAR_PROCESO,
+    // Operaciones CPU -> KM
+    FETCH_INSTRUCCION,
+    PEDIR_CONTEXTO,
+    GUARDAR_CONTEXTO,
+    // Operaciones genéricas de memoria
+    LEER_MEMORIA,
+    ESCRIBIR_MEMORIA,
+    ESPACIO_LIBRE,
+    // Respuestas KM
+    MEMORIA_OK,
+    INSTRUCCION_RESP,
+    CONTEXTO_RESP,
+    IO_FINALIZADA,
 } op_code;
 
 /*---------------------STRUCTS--------------------------- */
@@ -50,6 +66,31 @@ typedef struct {
     uint32_t pid;
     uint32_t cantidad_caracteres;
 }t_datos_stdin;
+
+typedef struct {
+    uint32_t pid;
+    size_t tamanio;
+    char* cadena;
+}t_datos_stdout;
+
+typedef struct {
+    uint32_t pid;
+    uint32_t milisegundos;
+}t_datos_sleep;
+
+typedef struct{
+    uint32_t PC;
+    uint8_t AX;
+    uint8_t BX;
+    uint8_t CX;
+    uint8_t DX;
+    uint32_t EAX;
+    uint32_t EBX;
+    uint32_t ECX;
+    uint32_t EDX;
+    uint32_t SI;
+    uint32_t DI;
+}t_registros;
 
 // --------------------------------------------------------------------------------
 

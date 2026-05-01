@@ -142,10 +142,10 @@ void *serializar_paquete(t_paquete *paquete, int bytes)
 	void *magic = malloc(bytes);
 	int desplazamiento = 0;
 
-	memcpy(magic + desplazamiento, &(paquete->codigo_operacion), sizeof(int));
-	desplazamiento += sizeof(int);
-	memcpy(magic + desplazamiento, &(paquete->buffer->size), sizeof(int));
-	desplazamiento += sizeof(int);
+	memcpy(magic + desplazamiento, &(paquete->codigo_operacion), sizeof(op_code));
+	desplazamiento += sizeof(op_code);
+	memcpy(magic + desplazamiento, &(paquete->buffer->size), sizeof(uint32_t));
+	desplazamiento += sizeof(uint32_t);
 	memcpy(magic + desplazamiento, paquete->buffer->stream, paquete->buffer->size);
 	desplazamiento += paquete->buffer->size;
 
@@ -246,7 +246,7 @@ t_paquete *recibir_paquete(int socket_cliente)
 
 	// Recibir el tamaño del buffer
 	paquete->buffer = malloc(sizeof(t_buffer));
-	if (recv(socket_cliente, &(paquete->buffer->size), sizeof(int), 0) <= 0)
+	if (recv(socket_cliente, &(paquete->buffer->size), sizeof(uint32_t), 0) <= 0)
 	{
 		free(paquete->buffer);
 		free(paquete);
