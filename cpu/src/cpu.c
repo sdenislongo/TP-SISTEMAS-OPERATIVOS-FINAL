@@ -2,12 +2,26 @@
 
 t_log* logger;
 
-
-
+t_registros* registros; 
 
 
 
 int main(int argc, char* argv[]) {
+
+    registros = calloc(1, sizeof(t_registros));
+
+
+    int valor = 5;
+
+    printf("%u", registros->AX);
+
+    set((void*)&(registros->AX), (void*)&(valor), sizeof(registros->AX));
+
+    printf("%u", registros->AX);
+
+
+    return 0;
+
 
     t_config* config_cpu = iniciar_config(argv[1]);
     

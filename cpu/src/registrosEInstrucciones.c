@@ -1,19 +1,14 @@
 #include <registrosEInstrucciones.h>
 
-uint32_t PC;
-uint8_t AX;
-uint8_t BX;
-uint8_t CX;
-uint8_t DX;
-uint32_t EAX;
-uint32_t EBX;
-uint32_t ECX;
-uint32_t EDX;
-uint32_t SI;
-uint32_t DI;
-
-void set(size_t *reg, size_t valor){
-    *reg = valor;
+void set(void *reg, const void* valor, size_t size){
+    switch(size){
+        case 1:
+            *(uint8_t*)reg = *(uint8_t*)valor;
+            break;
+        case 4:
+            *(uint32_t*)reg = *(uint32_t*)valor;
+            break;
+    }
 }
 
 void sum(size_t *reg_destino, size_t *reg_origen){
