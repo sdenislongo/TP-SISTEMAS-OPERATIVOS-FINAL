@@ -1,7 +1,7 @@
 #include <registrosEInstrucciones.h>
 
 t_log* logger;
-
+uint32_t PID;
 t_registros* registros; 
 
 void desempaquetar_registros(t_paquete* paquete){
@@ -14,6 +14,7 @@ void desempaquetar_instruccion(t_paquete* paquete){
 
 void fetch(int conexion_kernel_memory){
     t_paquete *elfetch = crear_paquete(FETCH_INSTRUCCION);
+    agregar_a_paquete(elfetch, (void*)&(PID), sizeof(PID));
     agregar_a_paquete(elfetch, (void*)&(registros->PC), sizeof(registros->PC));
     enviar_paquete(elfetch, conexion_kernel_memory);
     eliminar_paquete(elfetch);
@@ -39,6 +40,10 @@ void guardar_contexto(int conexion_kernel_memory){
 }
 
 void pedir_contexto(int conexion_kernel_memory){
+    t_paquete *elpid = crear_paquete(PEDIR_CONTEXTO);
+    agregar_a_paquete(elpid, (void*)&(PID), sizeof(PID);
+    enviar_paquete(elpid, conexion_kernel_memory);
+    eliminar_paquete(elpid);
     t_paquete* losregistros = recibir_paquete(conexion_kernel_memory);
     desempaquetar_registros(losregistros);
 }
