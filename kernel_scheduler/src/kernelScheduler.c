@@ -72,6 +72,7 @@ int main(int argc, char* argv[]) {
     close(socket_servidor); //Cierro el socket del servidor
     log_destroy(logger);
     config_destroy(config);
+    queue_destroy_and_destroy_elements(cola_new, free);
     //Destruyo logger y config
     return 0;
 }

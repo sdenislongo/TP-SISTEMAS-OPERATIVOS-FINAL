@@ -14,6 +14,7 @@
 #include <pthread.h>
 #include <stdbool.h>
 #include <commons/collections/list.h>
+#include <commons/collections/queue.h>
 #include <readline/readline.h>
 
 extern t_log* logger;
