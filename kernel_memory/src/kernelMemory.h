@@ -3,7 +3,46 @@
 
 #include <utils/utils.h>
 
-void* atender_cliente(void* arg);
 t_log* logger;
+char*   path_pseudocodigos;
+int     instruction_delay_ms;
+
+t_list*         lista_procesos;
+pthread_mutex_t mutex_procesos;
+
+
+typedef struct {
+    int          PID;
+    t_registros registros;
+    t_list*       tabla_segmentos;  // lista de t_segmento
+    t_list*       instrucciones;    // lista de strings (char*)
+} t_proceso_km;
+
+// Prototipos
+void* atender_cliente(void* arg);
+void  atender_kernel_scheduler(int socket_cliente);
+void  atender_cpu(int socket_cliente, int32_t id_cpu);
+void  atender_memory_stick(int socket_cliente);
+void  atender_swap(int socket_cliente);
+
+
+// Operaciones
+void op_crear_proceso(int socket_cliente, t_paquete* paquete);
+void op_fetch_instruccion(int socket_cliente, t_paquete* paquete);
+void op_pedir_contexto(int socket_cliente, t_paquete* paquete);
+void op_guardar_contexto(int socket_cliente, t_paquete* paquete);
+void op_leer_memoria(int socket_cliente, t_paquete* paquete);
+void op_escribir_memoria(int socket_cliente, t_paquete* paquete);
+void op_espacio_libre(int socket_cliente, t_paquete* paquete);
+
+
+
+// Helpers
+t_proceso_km* buscar_proceso(int pid);
+t_list*        cargar_instrucciones(const char* path);
+void          liberar_proceso(t_proceso_km* p);
+void          serializar_registros(t_paquete* paquete, t_registros* regs);
+t_registros deserializar_registros(t_paquete* paquete, int* offset);
+
 
 #endif

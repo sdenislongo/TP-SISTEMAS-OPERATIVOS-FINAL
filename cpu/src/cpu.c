@@ -1,20 +1,51 @@
 #include <registrosEInstrucciones.h>
 
 t_log* logger;
-
+uint32_t PID;
 t_registros* registros; 
 
 void desempaquetar_registros(t_paquete* paquete){
     printf("placeholder");
 }
 
+void desempaquetar_instruccion(t_paquete* paquete){
+    printf("placeholder");
+}
+
 void fetch(int conexion_kernel_memory){
     t_paquete *elfetch = crear_paquete(FETCH_INSTRUCCION);
+    agregar_a_paquete(elfetch, (void*)&(PID), sizeof(PID));
     agregar_a_paquete(elfetch, (void*)&(registros->PC), sizeof(registros->PC));
     enviar_paquete(elfetch, conexion_kernel_memory);
     eliminar_paquete(elfetch);
-    t_paquete* instrucciones = recibir_paquete(conexion_kernel_memory);
-    desempaquetar_registros(instrucciones);
+    t_paquete* instruccion = recibir_paquete(conexion_kernel_memory);
+    desempaquetar_intruccion(instruccion);
+}
+
+void guardar_contexto(int conexion_kernel_memory){
+    t_paquete *elcontexto = crear_paquete(GUARDAR_CONTEXTO);
+    agregar_a_paquete(elcontexto, (void*)&(registros->PC), sizeof(registros->PC));
+    agregar_a_paquete(elcontexto, (void*)&(registros->AX), sizeof(registros->AX));
+    agregar_a_paquete(elcontexto, (void*)&(registros->BX), sizeof(registros->BX));
+    agregar_a_paquete(elcontexto, (void*)&(registros->CX), sizeof(registros->CX));
+    agregar_a_paquete(elcontexto, (void*)&(registros->DX), sizeof(registros->DX));
+    agregar_a_paquete(elcontexto, (void*)&(registros->EAX), sizeof(registros->EAX));
+    agregar_a_paquete(elcontexto, (void*)&(registros->EBX), sizeof(registros->EBX));
+    agregar_a_paquete(elcontexto, (void*)&(registros->ECX), sizeof(registros->ECX));
+    agregar_a_paquete(elcontexto, (void*)&(registros->EDX), sizeof(registros->EDX));
+    agregar_a_paquete(elcontexto, (void*)&(registros->SI), sizeof(registros->SI));
+    agregar_a_paquete(elcontexto, (void*)&(registros->DI), sizeof(registros->DI));
+    enviar_paquete(elcontexto, conexion_kernel_memory);
+    eliminar_paquete(elcontexto);
+}
+
+void pedir_contexto(int conexion_kernel_memory){
+    t_paquete *elpid = crear_paquete(PEDIR_CONTEXTO);
+    agregar_a_paquete(elpid, (void*)&(PID), sizeof(PID);
+    enviar_paquete(elpid, conexion_kernel_memory);
+    eliminar_paquete(elpid);
+    t_paquete* losregistros = recibir_paquete(conexion_kernel_memory);
+    desempaquetar_registros(losregistros);
 }
 
 
