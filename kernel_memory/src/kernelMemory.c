@@ -158,16 +158,16 @@ void op_crear_proceso(int socket_cliente, t_paquete* paquete) {
     int offset = 0;
 
     // Leer PID
-    int tam;
-    memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
-    int pid;
+    size_t tam;
+    memcpy(&tam, paquete->buffer->stream + offset, sizeof(size_t));
+    offset += sizeof(size_t);
+    uint32_t pid;
     memcpy(&pid, paquete->buffer->stream + offset, tam);
     offset += tam;
 
     // Leer path relativo
-    memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
+    memcpy(&tam, paquete->buffer->stream + offset, sizeof(size_t));
+    offset += sizeof(size_t);
     char* path_relativo = malloc(tam + 1);
     memcpy(path_relativo, paquete->buffer->stream + offset, tam);
     offset += tam;

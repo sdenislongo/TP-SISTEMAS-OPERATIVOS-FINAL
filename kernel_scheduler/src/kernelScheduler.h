@@ -8,16 +8,11 @@
 
 extern t_log* logger;
 extern uint32_t contador_procesos;
+t_queue* cola_new;
 
 
 void* atender_cliente(void* arg);
-typedef struct {
-    uint32_t PID;
-    uint16_t prioridad;
-    estado_proceso estado;
-    int socket_cpu; // Es -1 si no tiene
-    uint32_t PC;
-}t_pcb;
+void crear_proceso(char* archivo_de_instrucciones, uint16_t prioridad, int socket);
 
 typedef enum{
     NEW,
@@ -28,6 +23,15 @@ typedef enum{
     SUSP_BLOCK,
     SUSP_READY
 }estado_proceso;
+typedef struct {
+    uint32_t PID;
+    uint16_t prioridad;
+    estado_proceso estado;
+    int socket_cpu; // Es -1 si no tiene
+    uint32_t PC;
+    char* path_proceso;
+    uint32_t tamanio_path;
+}t_pcb;
 
 
 #endif

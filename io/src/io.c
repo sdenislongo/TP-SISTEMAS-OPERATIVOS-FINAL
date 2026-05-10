@@ -54,16 +54,23 @@ int main(int argc, char* argv[]) {
         }
 
         void* stream = paquete_IO->buffer->stream;
+        size_t* tam = malloc(sizeof(size_t));
 
         if(strcmp(tipo_io,"STDIN") == 0){
 
             //Deserializar paquete de datos de IO STDIN
             t_datos_stdin* datos = malloc(sizeof(t_datos_stdin));
-            
+
+            memcpy(tam, stream, sizeof(size_t));
+            stream += sizeof(size_t);
             memcpy(&(datos->pid), stream, sizeof(uint32_t));
             stream += sizeof(uint32_t);
+
+            memcpy(tam, stream, sizeof(size_t));
+            stream += sizeof(size_t);
             memcpy(&(datos->cantidad_caracteres), stream, sizeof(uint32_t));
             stream += sizeof(uint32_t);
+
             //----------------------------
 
             atender_stdin(datos->pid, datos->cantidad_caracteres, socket_io_cliente);
@@ -72,8 +79,12 @@ int main(int argc, char* argv[]) {
         }   
         else if (strcmp(tipo_io,"STDOUT") == 0){
             t_datos_stdout* datos = malloc(sizeof(t_datos_stdout));
+            
+            memcpy(tam, stream, sizeof(size_t));
+            stream += sizeof(size_t);
             memcpy(&(datos->pid), stream, sizeof(uint32_t));
             stream += sizeof(uint32_t);
+
             memcpy(&(datos->tamanio), stream, sizeof(size_t));
             stream += sizeof(size_t);
             memcpy(&(datos->cadena), stream, datos->tamanio);
@@ -85,8 +96,15 @@ int main(int argc, char* argv[]) {
         }  
         else if (strcmp(tipo_io,"SLEEP") == 0){
             t_datos_sleep* datos = malloc(sizeof(t_datos_stdout));
+            
+
+            memcpy(tam, stream, sizeof(size_t));
+            stream += sizeof(size_t);
             memcpy(&(datos->pid), stream, sizeof(uint32_t));
             stream += sizeof(uint32_t);
+
+            memcpy(tam, stream, sizeof(size_t));
+            stream += sizeof(size_t);
             memcpy(&(datos->milisegundos), stream, sizeof(uint32_t));
             stream += sizeof(uint32_t);
             
@@ -99,6 +117,7 @@ int main(int argc, char* argv[]) {
             return EXIT_FAILURE;
         }
 
+        free(tam);
         eliminar_paquete(paquete_IO);
     }
 
