@@ -4,19 +4,21 @@
 #include <utils/utils.h>
 #include <pthread.h>
 
-void* atender_cliente(void* arg);
-t_log* logger;
+// Variables globales
 
+extern t_log* logger;
+extern uint32_t contador_procesos;
+
+
+void* atender_cliente(void* arg);
 typedef struct {
     uint32_t PID;
-    t_pcb PCB;
     uint16_t prioridad;
     estado_proceso estado;
-}t_proceso;
-
-typedef struct{
-    
+    int socket_cpu; // Es -1 si no tiene
+    uint32_t PC;
 }t_pcb;
+
 typedef enum{
     NEW,
     READY,
