@@ -51,6 +51,9 @@ int main(int argc, char* argv[]) {
         log_error(logger, "No se pudo iniciar el servidor del Kernel Scheduler");
        }
 
+    cola_new = queue_create();
+    cola_ready = queue_create();
+
     while(1){
         int socket_cliente = esperar_cliente(socket_servidor);
         // Por cada cliente crear un hilo

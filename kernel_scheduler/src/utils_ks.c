@@ -2,11 +2,12 @@
 
 t_log* logger;
 uint32_t contador_procesos = 0;
-t_queue* cola_new = queue_create();
+t_queue* cola_new;
+t_queue* cola_ready;
 
 
 
-void crear_proceso(char* archivo_de_instrucciones, uint16_t prioridad, int socket){
+void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket){
     t_pcb* proceso = malloc(sizeof(t_pcb));
 
     proceso->PID = contador_procesos++;
@@ -31,7 +32,7 @@ char* recibir_path_archivo(int socket){
     memcpy(&tamanio, paquete->buffer->stream + paquete->buffer->offset, sizeof(size_t));
     paquete->buffer->offset += sizeof(size_t);
 
-    char* path = malloc(sizeof(char) * tamanio);str
+    char* path = malloc(sizeof(char) * tamanio);
 
 	memcpy(path,paquete->buffer->stream + paquete->buffer->offset, tamanio);
     paquete->buffer->offset += tamanio;
@@ -41,11 +42,19 @@ char* recibir_path_archivo(int socket){
     return path;
 }
 
-void enviar_proceso_nuevo(t_pcb* proceso, int socket){
+void enviar_proceso_nuevo(t_pcb* proceso, int socket){ // Esto se llama en la funcion de crear proceso
     t_paquete* paquete = crear_paquete(CREAR_PROCESO);
-    agregar_a_paquete(paquete, proceso->PID, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
     agregar_a_paquete(paquete, proceso->path_proceso, proceso->tamanio_path);
     enviar_paquete(paquete, socket);
+    eliminar_paquete(paquete);
+}
+
+void pasar_new_ready(){
+    t_pcb* proceso = queue_pop(cola_new);
+    proceso->estado = READY;
+    log_info(logger, "## (%d) Pasa del estado NEW al estado READY");
+    queue_push(cola_ready, proceso);
 }
 
 void bloquear_proceso(uint32_t tiempo_espera){
@@ -93,11 +102,12 @@ void* atender_cliente(void* socket_recibido) {
             int32_t id_io;
             recv(socket_cliente, &id_io, sizeof(int32_t), MSG_WAITALL);
             log_info(logger, "## IO %d Conectado", id_io);
+            atender_IO();
         case ID_CPU:
             int32_t id_cpu;
             recv(socket_cliente, &id_cpu, sizeof(int32_t), MSG_WAITALL);
             log_info(logger, "## CPU %d Conectada", id_cpu);
-            atenderCPU();
+            atender_CPU();
         case -1:
             log_warning(logger, "Handshake inválido");
             close(socket_cliente);
@@ -108,6 +118,12 @@ void* atender_cliente(void* socket_recibido) {
     return NULL;
 }
 
-void atenderCPU();
+void atender_CPU(){
+
+}
+
+void atender_IO(){
+
+}
 
 
