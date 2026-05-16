@@ -5,6 +5,7 @@ uint32_t contador_procesos = 0;
 t_queue* cola_new = queue_create();
 
 
+
 void crear_proceso(char* archivo_de_instrucciones, uint16_t prioridad, int socket){
     t_pcb* proceso = malloc(sizeof(t_pcb));
 
@@ -21,6 +22,30 @@ void crear_proceso(char* archivo_de_instrucciones, uint16_t prioridad, int socke
     queue_push(cola_new, proceso);
     log_info(logger, "## (%u) Se crea el proceso - Estado: NEW", proceso->PID);
 
+}
+
+char* recibir_path_archivo(int socket){
+    t_paquete* paquete = recibir_paquete(socket);
+    size_t tamanio;
+    
+    memcpy(&tamanio, paquete->buffer->stream + paquete->buffer->offset, sizeof(size_t));
+    paquete->buffer->offset += sizeof(size_t);
+
+    char* path = malloc(sizeof(char) * tamanio);str
+
+	memcpy(path,paquete->buffer->stream + paquete->buffer->offset, tamanio);
+    paquete->buffer->offset += tamanio;
+
+    free(paquete);
+
+    return path;
+}
+
+void enviar_proceso_nuevo(t_pcb* proceso, int socket){
+    t_paquete* paquete = crear_paquete(CREAR_PROCESO);
+    agregar_a_paquete(paquete, proceso->PID, sizeof(uint32_t));
+    agregar_a_paquete(paquete, proceso->path_proceso, proceso->tamanio_path);
+    enviar_paquete(paquete, socket);
 }
 
 void bloquear_proceso(uint32_t tiempo_espera){
@@ -72,6 +97,7 @@ void* atender_cliente(void* socket_recibido) {
             int32_t id_cpu;
             recv(socket_cliente, &id_cpu, sizeof(int32_t), MSG_WAITALL);
             log_info(logger, "## CPU %d Conectada", id_cpu);
+            atenderCPU();
         case -1:
             log_warning(logger, "Handshake inválido");
             close(socket_cliente);
@@ -82,9 +108,6 @@ void* atender_cliente(void* socket_recibido) {
     return NULL;
 }
 
-void enviar_proceso_nuevo(t_pcb* proceso, int socket){
-    t_paquete* paquete = crear_paquete(CREAR_PROCESO);
-    agregar_a_paquete(paquete, proceso->PID, sizeof(uint32_t));
-    agregar_a_paquete(paquete, proceso->path_proceso, proceso->tamanio_path);
-    enviar_paquete(paquete, socket);
-}
+void atenderCPU();
+
+

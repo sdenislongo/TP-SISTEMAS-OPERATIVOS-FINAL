@@ -12,6 +12,7 @@ t_queue* cola_new;
 
 
 void* atender_cliente(void* arg);
+void atenderCPU();
 void crear_proceso(char* archivo_de_instrucciones, uint16_t prioridad, int socket);
 
 typedef enum{
@@ -30,7 +31,7 @@ typedef struct {
     int socket_cpu; // Es -1 si no tiene
     uint32_t PC;
     char* path_proceso;
-    uint32_t tamanio_path;
+    size_t tamanio_path;
 }t_pcb;
 
 

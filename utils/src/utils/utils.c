@@ -127,15 +127,15 @@ void crear_buffer(t_paquete *paquete)
 	paquete->buffer->stream = NULL;
 }
 
-void agregar_a_paquete(t_paquete *paquete, void *valor, int tamanio)
+void agregar_a_paquete(t_paquete *paquete, void *valor, size_t tamanio)
 {
-	paquete->buffer->stream = realloc(paquete->buffer->stream, paquete->buffer->size + tamanio + sizeof(int));
+	paquete->buffer->stream = realloc(paquete->buffer->stream, paquete->buffer->size + tamanio + sizeof(size_t));
 
-	memcpy(paquete->buffer->stream + paquete->buffer->size, &tamanio, sizeof(int));
-	memcpy(paquete->buffer->stream + paquete->buffer->size + sizeof(int), valor, tamanio);
+	memcpy(paquete->buffer->stream + paquete->buffer->size, &tamanio, sizeof(size_t));
+	memcpy(paquete->buffer->stream + paquete->buffer->size + sizeof(size_t), valor, tamanio);
 
-	paquete->buffer->size += tamanio + sizeof(int);
-}
+	paquete->buffer->size += tamanio + sizeof(size_t);
+}  // Tengo miedo, me olvide como funciona esto y no se como deserializar
 
 void *serializar_paquete(t_paquete *paquete, int bytes)
 {
