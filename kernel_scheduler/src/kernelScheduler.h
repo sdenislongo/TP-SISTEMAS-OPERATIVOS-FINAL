@@ -16,7 +16,7 @@ extern t_list* lista_block; // Utilizo una lista, para saber cual proceso termin
 void* atender_cliente(void* arg);
 void atenderCPU();
 void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket);
-
+void pasar_new_ready();
 typedef enum{
     NEW,
     READY,

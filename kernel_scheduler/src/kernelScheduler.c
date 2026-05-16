@@ -53,6 +53,8 @@ int main(int argc, char* argv[]) {
 
     cola_new = queue_create();
     cola_ready = queue_create();
+    lista_block = list_create();
+    lista_exec = list_create();
 
     while(1){
         int socket_cliente = esperar_cliente(socket_servidor);
