@@ -5,22 +5,19 @@ int main(int argc, char* argv[]) {
         printf("Uso: ./bin/kernel_scheduler [Archivo Config] [Path Proceso Inicial]\n");
         return EXIT_FAILURE;
     }
-
     char* path_config = argv[1];
     char* path_proceso_inicial = argv[2];
-
     t_config* config = config_create(path_config);
         if (config == NULL) {
         printf("No se pudo cargar el archivo de configuración\n");
         return EXIT_FAILURE;
     }   
-    
     char* nivel_log = config_get_string_value(config, "LOG_LEVEL");
-
     logger = log_create("kernel_scheduler.log", "KERNEL_SCHEDULER", true, log_level_from_string(nivel_log));
-    
     //para saber que path de proceso inicial 
     log_info(logger, "Path del proceso inicial: %s", path_proceso_inicial);
+
+// Handshake entre kernel scheduler y kernel memory ------------------------------------------------
 
     char* puerto = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
     char* ip = config_get_string_value(config, "IP_KERNEL_MEMORY");
@@ -51,10 +48,15 @@ int main(int argc, char* argv[]) {
         log_error(logger, "No se pudo iniciar el servidor del Kernel Scheduler");
        }
 
+// Inicio de Kernel Scheduler -----------------------------------------------------------------------
+
     cola_new = queue_create();
     cola_ready = queue_create();
     lista_block = list_create();
     lista_exec = list_create();
+
+    crear_proceso(path_proceso_inicial, 0, socket_ks_cliente);
+    pasar_new_ready();
 
     while(1){
         int socket_cliente = esperar_cliente(socket_servidor);

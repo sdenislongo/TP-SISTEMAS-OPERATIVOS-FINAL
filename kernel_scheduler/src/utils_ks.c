@@ -5,7 +5,7 @@ uint32_t contador_procesos = 0;
 t_queue* cola_new;
 t_queue* cola_ready;
 
-
+// Funciones para procesos (planificadores) -------------------------------------------------
 
 void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket){
     t_pcb* proceso = malloc(sizeof(t_pcb));
@@ -25,6 +25,9 @@ void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socke
 
 }
 
+
+/* Creo que esta funcion no sirve xD
+
 char* recibir_path_archivo(int socket){
     t_paquete* paquete = recibir_paquete(socket);
     size_t tamanio;
@@ -42,19 +45,31 @@ char* recibir_path_archivo(int socket){
     return path;
 }
 
-void enviar_proceso_nuevo(t_pcb* proceso, int socket){ // Esto se llama en la funcion de crear proceso
-    t_paquete* paquete = crear_paquete(CREAR_PROCESO);
-    agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
-    agregar_a_paquete(paquete, proceso->path_proceso, proceso->tamanio_path);
-    enviar_paquete(paquete, socket);
-    eliminar_paquete(paquete);
-}
+*/ 
 
 void pasar_new_ready(){
     t_pcb* proceso = queue_pop(cola_new);
+    
     proceso->estado = READY;
+
     log_info(logger, "## (%d) Pasa del estado NEW al estado READY");
     queue_push(cola_ready, proceso);
+}
+
+void ejecutar_proceso(int socket){
+    t_pcb* proceso = queue_pop(cola_ready);
+
+    t_paquete* paquete = crear_paquete(EXEC_PROCESO);
+
+    agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
+    enviar_paquete(paquete, socket);
+    eliminar_paquete(paquete);
+    list_add(lista_exec, proceso);
+
+    log_info(logger, "## (%d) Pasa del estado READY al estado EXEC", proceso->PID);
+    proceso->estado = EXEC;
+    proceso->socket_cpu = socket; // Se le asigna el socket donde esta ejecutando el proceso
+
 }
 
 void bloquear_proceso(uint32_t tiempo_espera){
@@ -62,7 +77,15 @@ void bloquear_proceso(uint32_t tiempo_espera){
 }
 
 
+// Funciones auxiliares para otras --------------------------------------------------------
 
+void enviar_proceso_nuevo(t_pcb* proceso, int socket){ // Esto se llama en la funcion de crear proceso
+    t_paquete* paquete = crear_paquete(CREAR_PROCESO);
+    agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
+    agregar_a_paquete(paquete, proceso->path_proceso, proceso->tamanio_path);
+    enviar_paquete(paquete, socket);
+    eliminar_paquete(paquete);
+}
 
 
 
