@@ -1,13 +1,11 @@
 #ifndef MAIN_H
 #define MAIN_H
 
-#include <utils/utils.h>
-#include <pthread.h>
-
 // Variables globales
 
 extern t_log* logger;
 extern uint32_t contador_procesos;
+
 extern t_queue* cola_new;
 extern t_queue* cola_ready; // Utilizo cola, ya que solo usare FIFO y RR (FIFO con timer)
 extern t_list* lista_exec; // Utilizo lista para saber cual es el que debo sacar segun la CPU

@@ -39,6 +39,8 @@ typedef enum {
     FETCH_INSTRUCCION,
     PEDIR_CONTEXTO,
     GUARDAR_CONTEXTO,
+    // Operaciones CPU -> KS
+    EXEC_PROCESO,
     // Operaciones genéricas de memoria
     LEER_MEMORIA,
     ESCRIBIR_MEMORIA,

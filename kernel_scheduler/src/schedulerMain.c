@@ -1,4 +1,6 @@
 #include "kernelScheduler.h"
+#include <utils/utils.h>
+#include <pthread.h>
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {

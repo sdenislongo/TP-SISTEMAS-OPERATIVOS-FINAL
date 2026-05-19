@@ -1,3 +1,5 @@
+#include <utils/utils.h>
+#include <pthread.h>
 #include "kernelScheduler.h"
 
 t_log* logger;
@@ -25,28 +27,6 @@ void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socke
 
 }
 
-
-/* Creo que esta funcion no sirve xD
-
-char* recibir_path_archivo(int socket){
-    t_paquete* paquete = recibir_paquete(socket);
-    size_t tamanio;
-    
-    memcpy(&tamanio, paquete->buffer->stream + paquete->buffer->offset, sizeof(size_t));
-    paquete->buffer->offset += sizeof(size_t);
-
-    char* path = malloc(sizeof(char) * tamanio);
-
-	memcpy(path,paquete->buffer->stream + paquete->buffer->offset, tamanio);
-    paquete->buffer->offset += tamanio;
-
-    free(paquete);
-
-    return path;
-}
-
-*/ 
-
 void pasar_new_ready(){
     t_pcb* proceso = queue_pop(cola_new);
     
@@ -72,10 +52,6 @@ void ejecutar_proceso(int socket){
 
 }
 
-void bloquear_proceso(uint32_t tiempo_espera){
-    
-}
-
 
 // Funciones auxiliares para otras --------------------------------------------------------
 
@@ -92,61 +68,5 @@ void enviar_proceso_nuevo(t_pcb* proceso, int socket){ // Esto se llama en la fu
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-void* atender_cliente(void* socket_recibido) {
-    int socket_cliente = *(int*)socket_recibido;
-    free(socket_recibido);
-    
-    int32_t tipo_modulo = handshake_servidor(socket_cliente);
-
-    switch (tipo_modulo){
-        case ID_IO:
-            int32_t id_io;
-            recv(socket_cliente, &id_io, sizeof(int32_t), MSG_WAITALL);
-            log_info(logger, "## IO %d Conectado", id_io);
-            atender_IO();
-        case ID_CPU:
-            int32_t id_cpu;
-            recv(socket_cliente, &id_cpu, sizeof(int32_t), MSG_WAITALL);
-            log_info(logger, "## CPU %d Conectada", id_cpu);
-            atender_CPU();
-        case -1:
-            log_warning(logger, "Handshake inválido");
-            close(socket_cliente);
-            return NULL;
-
-    }
-    close(socket_cliente);
-    return NULL;
-}
-
-void atender_CPU(){
-
-}
-
-void atender_IO(){
-
-}
 
 
