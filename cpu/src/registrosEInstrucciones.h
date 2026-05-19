@@ -5,28 +5,10 @@
 #include <stdint.h>
 
 extern t_registros registros;
-typedef enum{
-    NOOP,
-    SET,
-    MOV_IN,
-    MOV_OUT,
-    SUM,
-    SUB,
-    JNZ,
-    COPY_MEM,
-    MUTEX_CREATE,
-    MUTEX_LOCK,
-    MUTEX_UNLOCK,
-    MEM_ALLOC,
-    MEM_FREE,
-    SLEEP,
-    STDOUT,
-    STDIN,
-    INIT_PROC,
-    EXIT,
-}inst_op_code;
 typedef struct{
-
+    op_code opcode; //puede ser uno de mis opcodes o el de la syscall 
+    char* valor1;
+    char* valor2;
 }t_instruccion;
 
 void set(void *reg, const void* valor, size_t size);

@@ -1,28 +1,56 @@
 #include <registrosEInstrucciones.h>
 
 t_log* logger;
-
+uint32_t PID;
 t_registros* registros; 
 
 void desempaquetar_registros(t_paquete* paquete){
-    printf("placeholder");
+    void* stream = paquete->buffer->stream;
+    memcpy(&(registros->PC), stream, sizeof(registros->PC));
+    stream += sizeof(registros->PC);
+    memcpy(&(registros->AX), stream, sizeof(registros->AX));
+    stream += sizeof(registros->AX);
+    memcpy(&(registros->BX), stream, sizeof(registros->BX));
+    stream += sizeof(registros->BX);
+    memcpy(&(registros->CX), stream, sizeof(registros->CX));
+    stream += sizeof(registros->CX);
+    memcpy(&(registros->DX), stream, sizeof(registros->DX));
+    stream += sizeof(registros->DX);
+    memcpy(&(registros->EAX), stream, sizeof(registros->EAX));
+    stream += sizeof(registros->EAX);
+    memcpy(&(registros->EBX), stream, sizeof(registros->EBX));
+    stream += sizeof(registros->EBX);
+    memcpy(&(registros->ECX), stream, sizeof(registros->ECX));
+    stream += sizeof(registros->ECX);
+    memcpy(&(registros->EDX), stream, sizeof(registros->EDX));
+    stream += sizeof(registros->EDX);
+    memcpy(&(registros->SI), stream, sizeof(registros->SI));
+    stream += sizeof(registros->SI);
+    memcpy(&(registros->DI), stream, sizeof(registros->DI));
 }
 
-void desempaquetar_instruccion(t_paquete* paquete){
-    printf("placeholder");
+char* desempaquetar_instruccion(t_paquete* paquete){
+    void* stream = paquete->buffer->stream;
+    char* instruccion = malloc(sizeof(paquete>buffer->size + 1);
+    memcpy(instruccion, stream, sizeof(stream));
+    return instruccion;
 }
 
-void fetch(int conexion_kernel_memory){
+char* fetch(int conexion_kernel_memory){
     t_paquete *elfetch = crear_paquete(FETCH_INSTRUCCION);
+    agregar_a_paquete(elfetch, (void*)&(PID), sizeof(PID));
     agregar_a_paquete(elfetch, (void*)&(registros->PC), sizeof(registros->PC));
     enviar_paquete(elfetch, conexion_kernel_memory);
     eliminar_paquete(elfetch);
     t_paquete* instruccion = recibir_paquete(conexion_kernel_memory);
-    desempaquetar_intruccion(instruccion);
+    char* instruccionstring = desempaquetar_intruccion(instruccion);
+    eliminar_paquete(instruccion);
+    return instruccionstring
 }
 
 void guardar_contexto(int conexion_kernel_memory){
     t_paquete *elcontexto = crear_paquete(GUARDAR_CONTEXTO);
+    agregar_a_paquete(elcontexto, (void*)&(PID), sizeof(PID));
     agregar_a_paquete(elcontexto, (void*)&(registros->PC), sizeof(registros->PC));
     agregar_a_paquete(elcontexto, (void*)&(registros->AX), sizeof(registros->AX));
     agregar_a_paquete(elcontexto, (void*)&(registros->BX), sizeof(registros->BX));
@@ -39,10 +67,35 @@ void guardar_contexto(int conexion_kernel_memory){
 }
 
 void pedir_contexto(int conexion_kernel_memory){
+    t_paquete *elpid = crear_paquete(PEDIR_CONTEXTO);
+    agregar_a_paquete(elpid, (void*)&(PID), sizeof(PID);
+    enviar_paquete(elpid, conexion_kernel_memory);
+    eliminar_paquete(elpid);
     t_paquete* losregistros = recibir_paquete(conexion_kernel_memory);
     desempaquetar_registros(losregistros);
 }
 
+void decode_opcode(t_instruccion* instruccion, char* opcodestring){
+    if (strcmp(*opcodestring, "NOOP" == 0) instruccion->opcode = NOOP;
+    else if (strcmp(*opcodestring, "SET" == 0) instruccion->opcode = SET;
+    else if (strcmp(*opcodestring, "MOV_IN" == 0) instruccion->opcode = MOV_IN;
+    else if (strcmp(*opcodestring, "MOV_OUT" == 0) instruccion->opcode = MOV_OUT;
+    else if (strcmp(*opcodestring, "SUM" == 0) instruccion->opcode = SUM;
+    else if (strcmp(*opcodestring, "SUB" == 0) instruccion->opcode = SUB;
+    else if (strcmp(*opcodestring, "JNZ" == 0) instruccion->opcode = JNZ;
+    else if (strcmp(*opcodestring, "COPY_MEM" == 0) instruccion->opcode = COPY_MEM;
+}
+
+void decode_operando();
+
+void decode(t_instruccion* instruccion, char* instruccionstring){
+    int i = 0;
+    char opcodestring[15];
+    for(;instruccionstring[i] != ' '; i++){
+        opcodestring[i] = instructionstring[i];
+    }
+    decode_opcode(instruccion, opcodestring);
+}
 
 int main(int argc, char* argv[]) {
 
