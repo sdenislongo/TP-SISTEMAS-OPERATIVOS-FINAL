@@ -30,11 +30,14 @@ void* atender_cliente(void* socket_recibido) {
 }
 
 void atender_CPU(int32_t id_cpu, int socket_cpu){
+    t_paquete* tipo_syscall = recibir_paquete(socket_cpu);
     while(1){
-        switch (syscall){
-        case EXIT;
+        switch (tipo_syscall){
+            case EXIT:
 
-        
+            case -1:
+                log_warning(logger, "CPU %d desconectada", id_cpu);
+                return NULL;
     }
     
 }
