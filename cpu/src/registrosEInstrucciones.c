@@ -11,6 +11,9 @@ void set(void *reg, const void* valor, size_t size){
     }
 }
 
+void noop(){
+    
+}
 
 void sum(void *reg_destino, void *reg_origen, size_t size_destino, size_t size_origen){
     switch(size_destino){
@@ -59,6 +62,21 @@ void sub(void *reg_destino, void *reg_origen, size_t size_destino, size_t size_o
                     break;
     }
             break;
+    }
+}
+
+void jnz(void *reg, size_t size, uint32_t instruccion){
+    switch(size){
+        case 1:
+            if(*(uint8_t*) reg == 0){
+                registros->PC = instruccion;
+            }
+            break;
+        case 4:
+            if(*(uint32_t*) reg == 0){
+                registros->PC = instruccion;
+            }
+            break;  
     }
 }
 
