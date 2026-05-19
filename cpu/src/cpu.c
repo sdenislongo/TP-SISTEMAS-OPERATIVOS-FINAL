@@ -31,8 +31,8 @@ void desempaquetar_registros(t_paquete* paquete){
 
 char* desempaquetar_instruccion(t_paquete* paquete){
     void* stream = paquete->buffer->stream;
-    char* instruccion = malloc(sizeof(paquete>buffer->size + 1);
-    memcpy(instruccion, stream, sizeof(stream));
+    char* instruccion = malloc(sizeof(paquete>buffer->size + 1));
+    memcpy(instruccion, stream, paquete>buffer->size);
     return instruccion;
 }
 
@@ -43,9 +43,9 @@ char* fetch(int conexion_kernel_memory){
     enviar_paquete(elfetch, conexion_kernel_memory);
     eliminar_paquete(elfetch);
     t_paquete* instruccion = recibir_paquete(conexion_kernel_memory);
-    char* instruccionstring = desempaquetar_intruccion(instruccion);
+    char* instruccionstring = desempaquetar_instruccion(instruccion);
     eliminar_paquete(instruccion);
-    return instruccionstring
+    return instruccionstring;
 }
 
 void guardar_contexto(int conexion_kernel_memory){
@@ -76,14 +76,14 @@ void pedir_contexto(int conexion_kernel_memory){
 }
 
 void decode_opcode(t_instruccion* instruccion, char* opcodestring){
-    if (strcmp(*opcodestring, "NOOP" == 0) instruccion->opcode = NOOP;
-    else if (strcmp(*opcodestring, "SET" == 0) instruccion->opcode = SET;
-    else if (strcmp(*opcodestring, "MOV_IN" == 0) instruccion->opcode = MOV_IN;
-    else if (strcmp(*opcodestring, "MOV_OUT" == 0) instruccion->opcode = MOV_OUT;
-    else if (strcmp(*opcodestring, "SUM" == 0) instruccion->opcode = SUM;
-    else if (strcmp(*opcodestring, "SUB" == 0) instruccion->opcode = SUB;
-    else if (strcmp(*opcodestring, "JNZ" == 0) instruccion->opcode = JNZ;
-    else if (strcmp(*opcodestring, "COPY_MEM" == 0) instruccion->opcode = COPY_MEM;
+    if (strcmp(opcodestring, "NOOP" == 0)) instruccion->opcode = NOOP;
+    else if (strcmp(opcodestring, "SET" == 0)) instruccion->opcode = SET;
+    else if (strcmp(opcodestring, "MOV_IN" == 0)) instruccion->opcode = MOV_IN;
+    else if (strcmp(opcodestring, "MOV_OUT" == 0)) instruccion->opcode = MOV_OUT;
+    else if (strcmp(opcodestring, "SUM" == 0)) instruccion->opcode = SUM;
+    else if (strcmp(opcodestring, "SUB" == 0)) instruccion->opcode = SUB;
+    else if (strcmp(opcodestring, "JNZ" == 0)) instruccion->opcode = JNZ;
+    else if (strcmp(opcodestring, "COPY_MEM" == 0)) instruccion->opcode = COPY_MEM;
 }
 
 void decode_operando();

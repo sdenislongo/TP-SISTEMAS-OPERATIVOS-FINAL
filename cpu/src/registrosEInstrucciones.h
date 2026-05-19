@@ -4,7 +4,7 @@
 #include <utils/utils.h>
 #include <stdint.h>
 
-extern t_registros registros;
+extern t_registros* registros;
 typedef struct{
     op_code opcode; //puede ser uno de mis opcodes o el de la syscall 
     char* valor1;
