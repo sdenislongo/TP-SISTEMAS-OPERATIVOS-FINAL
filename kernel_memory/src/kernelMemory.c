@@ -221,7 +221,7 @@ void op_crear_proceso(int socket_cliente, t_paquete* paquete) {
 void op_fetch_instruccion(int socket_cliente, t_paquete* paquete) {
     
     int offset = 0;
-const void* valor, size_t size);
+
 
     // Leer PID
     int tam;
@@ -244,8 +244,8 @@ const void* valor, size_t size);
 
 
     pthread_mutex_lock(&mutex_procesos);
+    
 
-void jnz(void *reg, size_t size, uint32_t instruccion);
     t_proceso_km* proc = buscar_proceso(pid);
 
     if (!proc || pc >= (uint32_t)list_size(proc->instrucciones)) {
