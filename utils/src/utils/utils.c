@@ -127,17 +127,16 @@ void crear_buffer(t_paquete *paquete)
 	paquete->buffer->stream = NULL;
 }
 
-void agregar_a_paquete(t_paquete *paquete, void *valor, int tamanio)
+void agregar_a_paquete(t_paquete *paquete, void *valor, uint32_t tamanio)
 {
-	paquete->buffer->stream = realloc(paquete->buffer->stream, paquete->buffer->size + tamanio + sizeof(int));
+	paquete->buffer->stream = realloc(paquete->buffer->stream, paquete->buffer->size + tamanio);
 
-	memcpy(paquete->buffer->stream + paquete->buffer->size, &tamanio, sizeof(int));
-	memcpy(paquete->buffer->stream + paquete->buffer->size + sizeof(int), valor, tamanio);
+	memcpy(paquete->buffer->stream + paquete->buffer->size, valor, tamanio);
 
-	paquete->buffer->size += tamanio + sizeof(int);
+	paquete->buffer->size += tamanio;
 }
 
-void *serializar_paquete(t_paquete *paquete, int bytes)
+void *serializar_paquete(t_paquete *paquete, uint32_t bytes)
 {
 	void *magic = malloc(bytes);
 	int desplazamiento = 0;
