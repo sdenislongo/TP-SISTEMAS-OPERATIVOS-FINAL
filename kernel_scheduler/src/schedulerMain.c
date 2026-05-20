@@ -1,6 +1,17 @@
 #include "kernelScheduler.h"
-#include <utils/utils.h>
-#include <pthread.h>
+
+t_log* logger;
+
+t_queue* cola_new;
+t_queue* cola_ready; // Utilizo cola, ya que solo usare FIFO y RR (FIFO con timer)
+t_list* lista_exec; // Utilizo lista para saber cual es el que debo sacar segun la CPU
+t_list* lista_block;
+
+t_queue* cola_cpus_libres;
+sem_t sem_cpus_libres; 
+pthread_mutex_t mutex_cpus_libres;
+
+uint32_t contador_procesos = 0;
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {
@@ -56,6 +67,10 @@ int main(int argc, char* argv[]) {
     cola_ready = queue_create();
     lista_block = list_create();
     lista_exec = list_create();
+
+    cola_cpus_libres = queue_create();
+    sem_init(&sem_cpus_libres, 0, 0);
+    pthread_mutex_init(&mutex_cpus_libres, NULL);
 
     crear_proceso(path_proceso_inicial, 0, socket_ks_cliente);
     pasar_new_ready();

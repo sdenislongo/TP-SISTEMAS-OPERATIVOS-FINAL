@@ -16,6 +16,7 @@
 #include <commons/collections/list.h>
 #include <commons/collections/queue.h>
 #include <readline/readline.h>
+#include <semaphore.h>
 
 extern t_log* logger;
 
@@ -35,6 +36,7 @@ typedef enum {
     DATA_IO,
     // Operaciones KS -> KM
     CREAR_PROCESO,
+    FINALIZAR_PROCESO,
     // Operaciones CPU -> KM
     FETCH_INSTRUCCION,
     PEDIR_CONTEXTO,

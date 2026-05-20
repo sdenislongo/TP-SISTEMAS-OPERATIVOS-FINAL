@@ -1,11 +1,4 @@
-#include <utils/utils.h>
-#include <pthread.h>
 #include "kernelScheduler.h"
-
-t_log* logger;
-uint32_t contador_procesos = 0;
-t_queue* cola_new;
-t_queue* cola_ready;
 
 // Funciones para procesos (planificadores) -------------------------------------------------
 
@@ -50,6 +43,32 @@ void ejecutar_proceso(int socket){
     proceso->estado = EXEC;
     proceso->socket_cpu = socket; // Se le asigna el socket donde esta ejecutando el proceso
 
+}
+
+void finalizar_proceso(int socket, char* motivo){
+    t_pcb* proceso = buscar_proceso_en_cpu(socket);
+    list_remove_element(lista_exec, proceso);
+
+    t_paquete* paquete = crear_paquete(FINALIZAR_PROCESO);
+    agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
+    enviar_paquete(paquete, socket);
+
+    proceso->estado = EXIT;
+
+    log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso->PID, motivo);
+
+    free(proceso->path_proceso);
+    free(proceso);
+}
+
+t_pcb* buscar_proceso_en_cpu(int socket_cpu){
+    for(int i = 0; i < 	list_size(lista_exec); i++){
+        t_pcb* proceso = list_get(lista_exec,i);
+        if(proceso->socket_cpu == socket_cpu){
+            return proceso;
+        }
+    }
+    return nullptr;
 }
 
 
