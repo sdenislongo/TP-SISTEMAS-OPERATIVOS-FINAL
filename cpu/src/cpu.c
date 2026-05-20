@@ -31,9 +31,9 @@ void desempaquetar_registros(t_paquete* paquete){
 
 char* desempaquetar_instruccion(t_paquete* paquete){
     void* stream = paquete->buffer->stream;
-    char* instruccion = malloc(sizeof(paquete>buffer->size + 1));
-    memcpy(instruccion, stream, paquete>buffer->size);
-    instruccion[paquete>buffer->size] = '\0';
+    char* instruccion = malloc(sizeof(paquete->buffer->size + 1));
+    memcpy(instruccion, stream, paquete->buffer->size);
+    instruccion[paquete->buffer->size] = '\0';
     return instruccion;
 }
 
@@ -69,7 +69,7 @@ void guardar_contexto(int conexion_kernel_memory){
 
 void pedir_contexto(int conexion_kernel_memory){
     t_paquete *elpid = crear_paquete(PEDIR_CONTEXTO);
-    agregar_a_paquete(elpid, (void*)&(PID), sizeof(PID);
+    agregar_a_paquete(elpid, (void*)&(PID), sizeof(PID));
     enviar_paquete(elpid, conexion_kernel_memory);
     eliminar_paquete(elpid);
     t_paquete* losregistros = recibir_paquete(conexion_kernel_memory);
@@ -89,7 +89,7 @@ void decode_opcode(t_instruccion* instruccion, char* opcodestring){
     else if (strcmp(opcodestring, "MUTEX_LOCK") == 0) instruccion->opcode = MUTEX_LOCK;
     else if (strcmp(opcodestring, "MUTEX_UNLOCK") == 0) instruccion->opcode = MUTEX_UNLOCK;
     else if (strcmp(opcodestring, "MEM_FREE") == 0) instruccion->opcode = MEM_FREE;
-    else if (strcmp(opcodestring, "MEM_ALLOC") == 0) instruccion->opcode = ALLOC;
+    else if (strcmp(opcodestring, "MEM_ALLOC") == 0) instruccion->opcode = MEM_ALLOC;
     else if (strcmp(opcodestring, "SLEEP") == 0) instruccion->opcode = SLEEP;
     else if (strcmp(opcodestring, "STDOUT") == 0) instruccion->opcode = STDOUT;
     else if (strcmp(opcodestring, "STDIN") == 0) instruccion->opcode = STDIN;
@@ -116,7 +116,7 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
     int i = 0;
     char opcodestring[15];
     for(;instruccionstring[i] != ' '; i++){
-        opcodestring[i] = instructionstring[i];
+        opcodestring[i] = instruccionstring[i];
     }
     opcodestring[i] = '\0';
     i++;
@@ -137,7 +137,7 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
         case STDIN:
             char* operandoreg1 = malloc(sizeof(strlen(instruccionstring)));
             for(int j = 0;instruccionstring[i] != ' '; j++){
-                operando1[j] = instructionstring[i];
+                operandoreg1[j] = instruccionstring[i];
                 i++;
             }
             operandoreg1[i] = '\0';
@@ -147,30 +147,29 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
         case MEM_ALLOC:
         case MEM_FREE:
         case SLEEP:
-            uint32_t* operandonum1 = malloc(sizeod(uint32_t));
-            char* operandotemp = malloc(sizeof(strlen(instruccionstring)))
+            uint32_t* operandonum1 = malloc(sizeof(uint32_t));
+            char* operandotemp1 = malloc(sizeof(strlen(instruccionstring)));
             for(int j = 0;instruccionstring[i] != ' '; j++){
-                operandotemp[j] = instructionstring[i];
+                operandotemp1[j] = instruccionstring[i];
                 i++;
             }
-            operandotemp[i] = '\0';
+            operandotemp1[i] = '\0';
             i++;
-            *opreandonum1 = atoi(operandotemp);
-            &(instruccion->valor1) = (void*)operandonum1;
+            operandonum1 = atoi(operandotemp1);
+            instruccion->valor1 = (void*)operandonum1;
             break;
         case MUTEX_CREATE:
         case MUTEX_LOCK:
         case MUTEX_UNLOCK:
         case INIT_PROC:
-            char* operandostring1 = malloc(sizeof(strlen(instruccionstring)))
+            char* operandostring1 = malloc(sizeof(strlen(instruccionstring)));
             for(int j = 0;instruccionstring[i] != ' '; j++){
-                operandotemp[j] = instructionstring[i];
+                operandostring1[j] = instruccionstring[i];
                 i++;
             }
-            operandotemp[i] = '\0';
+            operandostring1[i] = '\0';
             i++;
-            &(instruccion->valor1) = (void*)operandostring1;
-            free(operandotemp1);
+            instruccion->valor1 = (void*)operandostring1;
             break;        
     }
     ////////////////////////////////////////////////7
@@ -191,7 +190,7 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
         case STDIN:
             char* operandoreg2 = malloc(sizeof(strlen(instruccionstring)));
             for(int j = 0;instruccionstring[i] != ' '; j++){
-                operandoreg2[j] = instructionstring[i];
+                operandoreg2[j] = instruccionstring[i];
                 i++;
             }
             operandoreg2[i] = '\0';
@@ -203,16 +202,16 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
         case SLEEP:
         case JNZ:
         case INIT_PROC:
-            uint32_t* operandonum2 = malloc(sizeod(uint32_t));
-            char* operandotemp2 = malloc(sizeof(strlen(instruccionstring)))
+            uint32_t* operandonum2 = malloc(sizeof(uint32_t));
+            char* operandotemp2 = malloc(sizeof(strlen(instruccionstring)));
             for(int j = 0;instruccionstring[i] != ' '; j++){
-                operandotemp2[j] = instructionstring[i];
+                operandotemp2[j] = instruccionstring[i];
                 i++;
             }
             operandotemp2[i] = '\0';
             i++;
-            *opreandonum2 = atoi(operandotemp2);
-            &(instruccion->valor2) = (void*)operandonum2;
+            *operandonum2 = atoi(operandotemp2);
+            instruccion->valor2 = (void*)operandonum2;
             free(operandotemp2);
             break;   
     }
