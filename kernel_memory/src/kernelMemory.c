@@ -171,20 +171,16 @@ void op_crear_proceso(int socket_cliente, t_paquete* paquete) {
     int offset = 0;
 
     // Leer PID
-    int tam;
-    memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
+
     uint32_t pid;
-    memcpy(&pid, paquete->buffer->stream + offset, tam);
-    offset += tam;
+    memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
     // Leer path relativo
-    memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
-    char* path_relativo = malloc(tam + 1);
-    memcpy(path_relativo, paquete->buffer->stream + offset, tam);
-    offset += tam;
-    path_relativo[tam] = '\0';
+    int tam_path = paquete->buffer->size - offset;
+    char* path_relativo = malloc(tam_path + 1);
+    memcpy(path_relativo, paquete->buffer->stream + offset, tam_path);
+    path_relativo[tam_path] = '\0';
 
 
     // Construir path absoluto
@@ -224,19 +220,16 @@ void op_fetch_instruccion(int socket_cliente, t_paquete* paquete) {
 
 
     // Leer PID
-    int tam;
-    memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
-    int pid;
-    memcpy(&pid, paquete->buffer->stream + offset, tam);
-    offset += tam;
+
+    uint32_t pid;
+    memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
     // Leer PC
-    memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
-    int pc;
-    memcpy(&pc, paquete->buffer->stream + offset, tam);
-    offset += tam;
+    
+    uint32_t pc;
+    memcpy(&pc, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
 
     if (instruction_delay_ms > 0)
@@ -273,12 +266,10 @@ void op_pedir_contexto(int socket_cliente, t_paquete* paquete) {
     
     int offset = 0;
 
-    int tam;
-    memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
-    int pid;
-    memcpy(&pid, paquete->buffer->stream + offset, tam);
-    offset += tam;
+    
+    uint32_t pid;
+    memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
 
     t_registros copia;
@@ -311,12 +302,10 @@ void op_guardar_contexto(int socket_cliente, t_paquete* paquete) {
     int offset = 0;
 
     // Leer PID
-    int tam;
-    memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
-    int pid;
-    memcpy(&pid, paquete->buffer->stream + offset, tam);
-    offset += tam;
+    
+    uint32_t pid;
+    memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
     // Deserializar registros
     t_registros regs = deserializar_registros(paquete, &offset);
@@ -414,13 +403,11 @@ void serializar_registros(t_paquete* paquete, t_registros* regs) {
 
 t_registros deserializar_registros(t_paquete* paquete, int* offset) {
     t_registros regs;
-    int tam;
+
 
     #define LEER_REGISTRO(campo, tipo)                                              \
-        memcpy(&tam, paquete->buffer->stream + *offset, sizeof(int));               \
-        *offset += sizeof(int);                                                     \
-        memcpy(&regs.campo, paquete->buffer->stream + *offset, tam);       \
-        *offset += tam;
+        memcpy(&regs.campo, paquete->buffer->stream + *offset, sizeof(tipo));       \
+        *offset += sizeof(tipo);
 
     LEER_REGISTRO(PC,  uint32_t)
     LEER_REGISTRO(AX,  uint8_t)

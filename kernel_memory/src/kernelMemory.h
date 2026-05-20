@@ -12,11 +12,17 @@ pthread_mutex_t mutex_procesos;
 
 
 typedef struct {
-    int          PID;
+    uint32_t          PID;
     t_registros registros;
     t_list*       tabla_segmentos;  // lista de t_segmento
     t_list*       instrucciones;    // lista de strings (char*)
 } t_proceso_km;
+
+typedef struct {
+    int      id_segmento;
+    uint32_t base;
+    uint32_t limite;
+} t_segmento;
 
 // Prototipos
 void* atender_cliente(void* arg);
