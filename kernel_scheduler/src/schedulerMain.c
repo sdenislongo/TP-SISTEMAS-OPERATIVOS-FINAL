@@ -1,6 +1,6 @@
 #include "kernelScheduler.h"
 
-t_log* logger;
+/*t_log* logger;
 
 t_queue* cola_new;
 t_queue* cola_ready; // Utilizo cola, ya que solo usare FIFO y RR (FIFO con timer)
@@ -11,15 +11,17 @@ t_queue* cola_cpus_libres;
 sem_t sem_cpus_libres; 
 pthread_mutex_t mutex_cpus_libres;
 
-uint32_t contador_procesos = 0;
+uint32_t contador_procesos = 0;*/
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {
         printf("Uso: ./bin/kernel_scheduler [Archivo Config] [Path Proceso Inicial]\n");
         return EXIT_FAILURE;
     }
+
     char* path_config = argv[1];
     char* path_proceso_inicial = argv[2];
+
     t_config* config = config_create(path_config);
         if (config == NULL) {
         printf("No se pudo cargar el archivo de configuración\n");
