@@ -30,28 +30,32 @@ void inicializar_logger(){
 
 void atender_stdin(uint32_t pid, uint32_t cantidad_caracteres, int socket){
     
-    t_paquete* paquete_a_enviar = crear_paquete();
-    crear_buffer(paquete_a_enviar);
-    
-    
+    t_paquete* paquete_a_enviar = crear_paquete(IO_FINALIZADA);
+    agregar_a_paquete(paquete_a_enviar, &pid, sizeof(uint32_t));
     
     log_info(logger, "## PID: %u - Ingrese %u caracteres:", pid, cantidad_caracteres);
-    char* leido = readline("> ");
-    if (leido!=NULL){
-        int longitud_escrito = strlen(leido);
-        if (longitud_escrito>=cantidad_caracteres){
-            agregar_a_paquete(paquete_a_enviar, leido, cantidad_caracteres);
+
+    char* leido = NULL;
+    while(leido == NULL){
+        leido = readline("> ");
+        if (leido!=NULL){
+            int longitud_escrito = strlen(leido);
+            if (longitud_escrito>=cantidad_caracteres){
+                leido[cantidad_caracteres] = '\0';
+                agregar_a_paquete(paquete_a_enviar, leido, cantidad_caracteres+1);
+            }
+            else
+            {
+                agregar_a_paquete(paquete_a_enviar, leido, longitud_escrito+1);
+            }
         }
         else{
-            agregar_a_paquete(paquete_a_enviar, leido, longitud_escrito);
-        }
-        
-        enviar_paquete(paquete_a_enviar, socket);
-        log_info(logger, "Se ha envíado el paquete con lo envíado por teclado");
-    }
-    else{
-        log_error(logger, "Lo envíado por teclado no ha llegado correctamente");
-    }
+            log_error(logger, "Lo envíado por teclado no ha llegado correctamente");
+        }   
+    }    
+
+    enviar_paquete(paquete_a_enviar, socket);
+    log_info(logger, "Se ha envíado el paquete con lo envíado por teclado");
 
     free(leido);
     eliminar_paquete(paquete_a_enviar);
@@ -63,14 +67,8 @@ void atender_stdout(uint32_t pid, char* cadena, int socket){
     printf("%s\n", cadena);
     log_info(logger, "## PID: %u - %s", pid, cadena);
 
-    t_paquete* paquete = malloc(sizeof(t_paquete));
-    paquete->codigo_operacion = IO_FINALIZADA;
-    paquete->buffer = malloc(sizeof(t_buffer));
-    paquete->buffer->size = sizeof(uint32_t);
-    paquete->buffer->stream = malloc(sizeof(uint32_t));
-
-    memcpy(paquete->buffer->stream, &pid, sizeof(uint32_t));
-    
+    t_paquete* paquete = crear_paquete(IO_FINALIZADA);
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     enviar_paquete(paquete, socket);
     eliminar_paquete(paquete);
 
@@ -80,16 +78,11 @@ void atender_stdout(uint32_t pid, char* cadena, int socket){
 
 void atender_sleep(uint32_t pid, uint32_t milisegundos, int socket){
     useconds_t microsec = milisegundos * 1000;
-    usleep(microsec);
     log_info(logger, "## PID: %u - Haciendo sleep por %u milisegundos", pid, milisegundos);
+    usleep(microsec);
 
-    t_paquete* paquete = malloc(sizeof(t_paquete));
-    paquete->codigo_operacion = IO_FINALIZADA;
-    paquete->buffer = malloc(sizeof(t_buffer));
-    paquete->buffer->size = sizeof(uint32_t);
-    paquete->buffer->stream = malloc(sizeof(uint32_t));
-
-    memcpy(paquete->buffer->stream, &pid, sizeof(uint32_t));
+    t_paquete* paquete = crear_paquete(IO_FINALIZADA);
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     
     enviar_paquete(paquete, socket);
     eliminar_paquete(paquete);
@@ -97,17 +90,3 @@ void atender_sleep(uint32_t pid, uint32_t milisegundos, int socket){
 };
 
 //-------------------------------------------------------------------------------------
-
-void *serializar_paquete_stdin_io(t_paquete *paquete, int bytes){
-	void *magic = malloc(bytes);
-	int desplazamiento = 0;
-
-	memcpy(magic + desplazamiento, &(paquete->codigo_operacion), sizeof(int));
-	desplazamiento += sizeof(int);
-	memcpy(magic + desplazamiento, &(paquete->buffer->size), sizeof(int));
-	desplazamiento += sizeof(int);
-	memcpy(magic + desplazamiento, paquete->buffer->stream, paquete->buffer->size);
-	desplazamiento += paquete->buffer->size;
-
-	return magic;
-};
