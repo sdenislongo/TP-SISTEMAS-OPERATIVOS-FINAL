@@ -156,11 +156,11 @@ void atender_sleep(uint32_t milisegundos){
 
 }
 
-void atender_stdout(uint32_t tamanio_a_leer, char* direccion_logica){
+void atender_stdout(int socket, uint32_t tamanio_a_leer, char* direccion_logica){
 
 }
 
-void atender_stdin(uint32_t tamanio_a_leer, char* direccion_logica){
+void atender_stdin(int socket, uint32_t tamanio_a_leer, char* direccion_logica){
     
 }
 

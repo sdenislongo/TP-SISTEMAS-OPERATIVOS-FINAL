@@ -25,13 +25,13 @@ void pasar_new_ready();
 void finalizar_proceso(int socket, char* motivo);
 
 void agregar_cpu_libre(int socket_cpu);
-
+t_pcb* buscar_proceso_en_cpu(int socket_cpu);
 
 void atender_exit(int socket_cpu);
 void atender_iniciar_proceso(char* path_instrucciones, uint32_t prioridad);
 void atender_sleep(uint32_t milisegundos);
-void atender_stdout(uint32_t tamanio_a_leer, char* direccion_logica);
-void atender_stdin(uint32_t tamanio_a_leer, char* direccion_logica);
+void atender_stdout(int socket, uint32_t tamanio_a_leer, char* direccion_logica);
+void atender_stdin(int socket, uint32_t tamanio_a_leer, char* direccion_logica);
 void atender_mem_alloc(uint32_t id_segmento, size_t tamanio);
 void atender_mem_free(uint32_t id_segmento);
 void atender_creacion_mutex(char* nombre_mutex);
@@ -53,7 +53,6 @@ typedef struct {
     uint16_t prioridad;
     estado_proceso estado;
     int socket_cpu; // Es -1 si no tiene
-    uint32_t PC;
     char* path_proceso;
     size_t tamanio_path;
 }t_pcb;
