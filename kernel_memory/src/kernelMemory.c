@@ -33,6 +33,9 @@ int main(int argc, char* argv[]) {
     int socket_servidor = iniciar_servidor(puerto);
     if (socket_servidor == -1) {
         log_error(logger, "No se pudo iniciar el servidor del Kernel Scheduler");
+        config_destroy(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
     }
 
     log_info(logger, "Kernel Memory escuchando en puerto %s", puerto);
@@ -138,16 +141,26 @@ void atender_cpu(int socket_cliente, int32_t id_cpu) {
 }
 
 void atender_memory_stick(int socket_cliente) {
-    t_paquete* paquete = recibir_paquete(socket_cliente);
-    if (paquete) eliminar_paquete(paquete);
-    log_warning(logger, "Memory Stick desconectado");
+    while (1) {
+        t_paquete* paquete = recibir_paquete(socket_cliente);
+        if (!paquete) {
+            log_warning(logger, "Memory Stick desconectado");
+            break;
+        }
+        eliminar_paquete(paquete);
+    }
     close(socket_cliente);
 }
 
 void atender_swap(int socket_cliente) {
-    t_paquete* paquete = recibir_paquete(socket_cliente);
-    if (paquete) eliminar_paquete(paquete);
-    log_warning(logger, "SWAP desconectado");
+   while (1) {
+        t_paquete* paquete = recibir_paquete(socket_cliente);
+        if (!paquete) {
+            log_warning(logger, "SWAP desconectado");
+            break;
+        }
+        eliminar_paquete(paquete);
+    }
     close(socket_cliente);
 }
 
@@ -158,16 +171,16 @@ void op_crear_proceso(int socket_cliente, t_paquete* paquete) {
     int offset = 0;
 
     // Leer PID
-    size_t tam;
-    memcpy(&tam, paquete->buffer->stream + offset, sizeof(size_t));
-    offset += sizeof(size_t);
+    int tam;
+    memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
     uint32_t pid;
     memcpy(&pid, paquete->buffer->stream + offset, tam);
     offset += tam;
 
     // Leer path relativo
-    memcpy(&tam, paquete->buffer->stream + offset, sizeof(size_t));
-    offset += sizeof(size_t);
+    memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
+    offset += sizeof(int);
     char* path_relativo = malloc(tam + 1);
     memcpy(path_relativo, paquete->buffer->stream + offset, tam);
     offset += tam;
@@ -220,7 +233,7 @@ void op_fetch_instruccion(int socket_cliente, t_paquete* paquete) {
     // Leer PC
     memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
     offset += sizeof(int);
-    uint32_t pc;
+    int pc;
     memcpy(&pc, paquete->buffer->stream + offset, tam);
     offset += tam;
 
