@@ -1,21 +1,34 @@
 #ifndef MAIN_H
 #define MAIN_H
 
-// Variables globales
+#include utils/utils.h
+#include procesos.h
+#include planificador.h 
 
+// ------------------Variables globales-----------------------
+extern t_config* config;
 extern t_log* logger;
-extern uint32_t contador_procesos;
 
-extern t_queue* cola_new;
-extern t_queue* cola_ready; // Utilizo cola, ya que solo usare FIFO y RR (FIFO con timer)
-extern t_list* lista_exec; // Utilizo lista para saber cual es el que debo sacar segun la CPU
-extern t_list* lista_block; // Utilizo una lista, para saber cual proceso termino de esperar su evento en la CPU
+extern char* path_config;
+extern char* path_proceso_inicial;
+
+extern int socket_ks_cliente;
+extern int socket_servidor;
+
+//------------------Funciones-----------------------
+void validarArgumentos(int argc, char* argv[]);
+
+void inicializarScheduler(void);
+
+void conexionKernelMemory(void);
+
+void iniciarServidorScheduler(void);
 
 void* atender_cliente(void* arg);
-void atenderCPU();
-void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket);
-void pasar_new_ready();
 
+
+
+void crear_proceso(char* path, uint32_t tamanio_path, int socket);
 
 
 #endif
