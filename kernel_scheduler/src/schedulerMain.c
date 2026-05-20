@@ -32,7 +32,7 @@ int main(int argc, char* argv[]) {
     //para saber que path de proceso inicial 
     log_info(logger, "Path del proceso inicial: %s", path_proceso_inicial);
 
-// Handshake entre kernel scheduler y kernel memory ------------------------------------------------
+//--------------------Handshake entre kernel scheduler y kernel memory ------------------------------------------------
 
     char* puerto = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
     char* ip = config_get_string_value(config, "IP_KERNEL_MEMORY");
@@ -63,7 +63,7 @@ int main(int argc, char* argv[]) {
         log_error(logger, "No se pudo iniciar el servidor del Kernel Scheduler");
        }
 
-// Inicio de Kernel Scheduler -----------------------------------------------------------------------
+// ------------Inicio de Kernel Scheduler -----------------------------------------------------------------------
 
     cola_new = queue_create();
     cola_ready = queue_create();
