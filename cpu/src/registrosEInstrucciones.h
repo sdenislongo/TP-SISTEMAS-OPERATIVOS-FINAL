@@ -4,11 +4,11 @@
 #include <utils/utils.h>
 #include <stdint.h>
 
-extern t_registros registros;
+extern t_registros* registros;
 typedef struct{
     op_code opcode; //puede ser uno de mis opcodes o el de la syscall 
-    char* valor1;
-    char* valor2;
+    void* valor1;
+    void* valor2;
 }t_instruccion;
 
 void set(void *reg, const void* valor, size_t size);
