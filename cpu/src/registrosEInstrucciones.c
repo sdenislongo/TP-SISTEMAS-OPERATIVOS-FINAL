@@ -23,7 +23,7 @@ void sum(void *reg_destino, void *reg_origen, size_t size_destino, size_t size_o
                     *(uint8_t*)reg_destino = *(uint8_t*)reg_destino + *(uint8_t*)reg_origen;
                     break;
                 case 4:
-                    *(uint8_t*)reg_destino = *(uint8_t*)reg_destino - *(uint32_t*)reg_origen; //podría explotar
+                    *(uint8_t*)reg_destino = *(uint8_t*)reg_destino + *(uint32_t*)reg_origen; //podría explotar
                     break;
     }
             break;
@@ -68,12 +68,12 @@ void sub(void *reg_destino, void *reg_origen, size_t size_destino, size_t size_o
 void jnz(void *reg, size_t size, uint32_t instruccion){
     switch(size){
         case 1:
-            if(*(uint8_t*) reg == 0){
+            if(*(uint8_t*) reg != 0){
                 registros->PC = instruccion;
             }
             break;
         case 4:
-            if(*(uint32_t*) reg == 0){
+            if(*(uint32_t*) reg != 0){
                 registros->PC = instruccion;
             }
             break;  

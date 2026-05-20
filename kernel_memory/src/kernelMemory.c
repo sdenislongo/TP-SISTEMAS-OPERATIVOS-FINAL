@@ -208,29 +208,13 @@ void op_crear_proceso(int socket_cliente, t_paquete* paquete) {
 void op_fetch_instruccion(int socket_cliente, t_paquete* paquete) {
     
     int offset = 0;
+const void* valor, size_t size);
 
-    // Leer PID
-    int tam;
-    memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
-    int pid;
-    memcpy(&pid, paquete->buffer->stream + offset, tam);
-    offset += tam;
+void sum(void *reg_destino, void *reg_origen, size_t size_destino, size_t size_origen);
 
-    // Leer PC
-    memcpy(&tam, paquete->buffer->stream + offset, sizeof(int));
-    offset += sizeof(int);
-    uint32_t pc;
-    memcpy(&pc, paquete->buffer->stream + offset, tam);
-    offset += tam;
+void sub(void *reg_destino, void *reg_origen, size_t size_destino, size_t size_origen);
 
-
-    if (instruction_delay_ms > 0)
-        usleep(instruction_delay_ms * 1000);
-
-
-    pthread_mutex_lock(&mutex_procesos);
-
+void jnz(void *reg, size_t size, uint32_t instruccion);
     t_proceso_km* proc = buscar_proceso(pid);
 
     if (!proc || pc >= (uint32_t)list_size(proc->instrucciones)) {
