@@ -72,7 +72,7 @@ void finalizar_nuevoPCB(int socket, char* motivo){
     t_pcb* nuevoPCB = buscar_nuevoPCB_en_cpu(socket);
     list_remove_element(lista_exec, nuevoPCB);
 
-    t_paquete* paquete = crear_paquete(FINALIZAR_nuevoPCB);
+    t_paquete* paquete = crear_paquete(FINALIZAR_NUEVO_PCB);
     agregar_a_paquete(paquete, &(nuevoPCB->PID), sizeof(uint32_t));
     enviar_paquete(paquete, socket);
 

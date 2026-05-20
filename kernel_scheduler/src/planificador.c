@@ -25,10 +25,20 @@ void ejecutar_proceso(int socket_cpu_donde_ejecuta){
 
     log_info(logger, "## (%d) Pasa del estado READY al estado EXEC", proceso->PID);
     proceso->estado = EXEC;
-    proceso->socket_cpu = socket; // Se le asigna el socket donde esta ejecutando el proceso
+    proceso->socket_cpu = socket_cpu_donde_ejecuta; // Se le asigna el socket donde esta ejecutando el proceso
 
 }
 
+pasar_exec_block(int socket_cpu){
+    t_pcb* proceso_a_bloquear = buscar_PCB_ejecutando_en_cpu(socket_cpu);
+    list_remove_element(lista_exec, proceso_a_bloquear);
+
+    log_info(logger, "## (%d) Pasa del estado EXEC al estado BLOCK", proceso->PID);
+    proceso_a_bloquear->estado = BLOCK;
+    proceso_a_bloquear->socket_cpu = -1;
+    
+    list_add(lista_block, proceso_a_bloquear);
+}
 
 
 
