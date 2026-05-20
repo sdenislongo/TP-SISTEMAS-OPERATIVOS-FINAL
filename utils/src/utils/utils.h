@@ -140,9 +140,9 @@ void crear_buffer(t_paquete* paquete);
 
 t_paquete* crear_paquete(op_code tipo);
 
-void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
+void agregar_a_paquete(t_paquete* paquete, void* valor, uint32_t tamanio);
 
-void* serializar_paquete(t_paquete* paquete, int bytes);
+void* serializar_paquete(t_paquete* paquete, uint32_t bytes);
 
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
 
