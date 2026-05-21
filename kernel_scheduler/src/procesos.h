@@ -23,7 +23,10 @@ typedef enum {
     ESTADO_EXIT
 } estado_proceso;
 
-bool crear_proceso(char* path_proceso, uint16_t prioridad);
+t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad);
+void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM);
+void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM);
 
+extern uint32_t contador_procesos;
 
 #endif

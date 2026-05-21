@@ -1,8 +1,67 @@
 #include "kernelScheduler.h"
 
-// Funciones para procesos (planificadores) -------------------------------------------------
+    cola_new = queue_create();
+    cola_ready = queue_create();
+    lista_block = list_create();
+    lista_exec = list_create();
 
+void agregar_new(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede agregar a NEW un proceso NULL");
+        return;
+    }
 
+    pthread_mutex_lock(&mutex_new);
+
+    queue_push(cola_new, proceso);
+
+    log_debug(logger, "PID %u agregado a cola NEW - Tamaño cola NEW: %d",proceso->PID,queue_size(cola_new));
+
+    pthread_mutex_unlock(&mutex_new);
+
+    sem_post(&sem_new);
+}
+
+void* planificador_largo_plazo(void* arg)
+{
+    while (1) {
+        sem_wait(&sem_new);
+
+        pthread_mutex_lock(&mutex_new);
+        t_pcb* proceso = queue_pop(cola_new);
+        pthread_mutex_unlock(&mutex_new);
+
+        if (proceso == NULL) {
+            log_warning(logger, "sem_new despertó, pero cola_new estaba vacía");
+            continue;
+        }
+
+        cambiar_estado(proceso, ESTADO_READY);
+
+        agregar_ready(proceso);
+    }
+
+    return NULL;
+}
+
+agregar_ready(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede agregar a READY un proceso NULL");
+        return;
+    }
+
+    pthread_mutex_lock(&mutex_ready);
+
+    queue_push(cola_ready, proceso);
+
+    log_debug(logger, "PID %u agregado a cola READY - Tamaño cola READY: %d",proceso->PID,queue_size(cola_ready));
+
+    pthread_mutex_unlock(&mutex_ready);
+
+    sem_post(&sem_ready);
+}
 
 void pasar_new_ready(){
     t_pcb* proceso = queue_pop(cola_new);

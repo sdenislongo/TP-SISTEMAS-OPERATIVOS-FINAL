@@ -28,7 +28,8 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
 }
 
 //para crear el proceso llamando al PCB y enviarlo a KM
-void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM){
+void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM)
+{
     t_pcb* proceso = crear_pcb(archivo_de_instrucciones, prioridad);
 
     if (proceso == NULL) {
@@ -39,7 +40,7 @@ void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socke
     enviar_proceso_nuevo(proceso, socket_KM);
 
     //envio el proceso al final de la cola de new
-    queue_push(cola_new, proceso);
+    agregar_new(proceso);
 
     log_info(logger, "## (%u) Se crea el proceso - Estado: NEW", proceso->PID);
 
