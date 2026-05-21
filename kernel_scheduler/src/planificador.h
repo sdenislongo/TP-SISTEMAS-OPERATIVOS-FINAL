@@ -4,6 +4,12 @@
 #include "utils/utils.h"
 #include "schedulerMain.h"
 
+//---------STURCTS----------------
+typedef struct {
+    t_pcb* proceso;
+    t_cpu* cpu;
+} t_quantum;
+
 //----------Colas y Listas
 extern t_queue* cola_new;
 extern t_queue* cola_ready; // Utilizo cola, ya que solo usare FIFO y RR (FIFO con timer)

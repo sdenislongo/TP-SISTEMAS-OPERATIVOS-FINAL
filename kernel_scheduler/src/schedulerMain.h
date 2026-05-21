@@ -9,7 +9,7 @@
 extern t_config* config;
 extern t_log* logger;
 
-extern char* path_config;
+extern char* archivo_config;
 extern char* path_proceso_inicial;
 
 extern int socket_ks_cliente;

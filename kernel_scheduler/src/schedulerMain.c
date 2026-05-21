@@ -4,7 +4,7 @@ int main(int argc, char* argv[]) {
 
     validarArgumentos(argc, argv);
 
-    path_config = argv[1];
+    archivo_config = argv[1];
     path_proceso_inicial = argv[2];
 
     inicializarScheduler();
@@ -14,7 +14,7 @@ int main(int argc, char* argv[]) {
     iniciarServidorScheduler();
     
     inicializar_planificador();
-    
+
     iniciar_planificadores();
 
     crear_proceso(path_proceso_inicial, 0, socket_ks_cliente);
@@ -38,7 +38,7 @@ void validarArgumentos(int argc, char* argv[]) {
 //Inicializar Kernel Scheduler, creamos config, logger y mostramos el path del proceso inicial
 void inicializarScheduler() {
     
-    config = config_create(path_config);
+    config = config_create(archivo_config);
         if (config == NULL) {
         printf("No se pudo cargar el archivo de configuración\n");
         exit(EXIT_FAILURE);
@@ -101,6 +101,7 @@ char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
 
 }
 
+//Aceptamos al cliente CPU o IO, por cada cliente se crea un hilo para atenderlo
 void aceptar_cliente() {
 
   while(1){

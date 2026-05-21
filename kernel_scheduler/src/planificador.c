@@ -1,19 +1,17 @@
 #include "planificador.h"
 
-
-    /*cola_new = queue_create();
-    cola_ready = queue_create();
-    lista_block = list_create();
-    lista_exec = list_create();*/
-
 void iniciar_planificadores(void)
 {
     pthread_t hilo_largo_plazo;
+    pthread_t hilo_corto_plazo;
 
     pthread_create(&hilo_largo_plazo, NULL, planificador_largo_plazo, NULL);
     pthread_detach(hilo_largo_plazo);
 
-    log_debug(logger, "Planificador de largo plazo iniciado");
+    pthread_create(&hilo_corto_plazo, NULL, planificador_corto_plazo, NULL);
+    pthread_detach(hilo_corto_plazo);
+
+    log_debug(logger, "Planificadores de largo y corto plazo iniciados");
 }
 
 void agregar_new(t_pcb* proceso) {
@@ -84,7 +82,7 @@ void agregar_ready(t_pcb* proceso)
     sem_post(&sem_ready);
 }
 
-|/*void pasar_new_ready(){
+/*void pasar_new_ready(){
     t_pcb* proceso = queue_pop(cola_new);
     
     proceso->estado = ESTADO_READY;
@@ -93,7 +91,7 @@ void agregar_ready(t_pcb* proceso)
     queue_push(cola_ready, proceso);
 }*/
 
-void ejecutar_proceso(int socket_cpu){
+/*void ejecutar_proceso(int socket_cpu){
     t_pcb* proceso = queue_pop(cola_ready);
 
     t_paquete* paquete = crear_paquete(EXEC_PROCESO);
@@ -107,9 +105,169 @@ void ejecutar_proceso(int socket_cpu){
     proceso->estado = ESTADO_EXEC;
     proceso->socket_cpu = socket_cpu; // Se le asigna el socket donde esta ejecutando el proceso
 
+}*/
+
+void pasar_ready_a_exec(t_pcb* proceso, int socket_cpu)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede pasar READY -> EXEC: proceso NULL");
+        return;
+    }
+
+    cambiar_estado(proceso, ESTADO_EXEC);
+
+    proceso->socket_cpu = socket_cpu;
+
+    pthread_mutex_lock(&mutex_exec);
+    list_add(lista_exec, proceso);
+    pthread_mutex_unlock(&mutex_exec);
+
+    log_debug(logger,
+              "PID %u agregado a lista EXEC - Socket CPU: %d - Tamaño lista EXEC: %d",
+              proceso->PID,
+              socket_cpu,
+              list_size(lista_exec));
+
+    enviar_proceso_a_cpu(proceso, socket_cpu);
+}
+
+void* planificador_corto_plazo(void* arg)
+{
+    char* algoritmo = config_get_string_value(config_kernel, "PLANIFICATION_ALGORITHM");
+
+    log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
+
+    if (strcmp(algoritmo, "FIFO") == 0) {
+        planificar_por_fifo();
+    }
+    else if (strcmp(algoritmo, "RR") == 0) {
+        planificar_por_rr();
+    }
+    else {
+        log_error(logger, "Algoritmo de planificación no soportado: %s", algoritmo);
+    }
+
+    return NULL;
+}
+
+void planificar_FIFO(void)
+{
+    while (1) {
+        sem_wait(&sem_ready);
+        sem_wait(&sem_cpus_libres);
+
+        t_pcb* proceso = sacar_de_ready();
+
+        int socket_cpu = obtener_cpu_libre();
+
+        if (proceso == NULL) {
+            log_warning(logger, "No se pudo planificar FIFO: proceso NULL");
+            devolver_cpu_libre(socket_cpu);
+            continue;
+        }
+
+        if (socket_cpu == -1) {
+            log_warning(logger, "No se pudo planificar FIFO: no hay CPU libre");
+            agregar_ready(proceso);
+            continue;
+        }
+
+        pasar_ready_a_exec(proceso, socket_cpu);
+    }
+}
+
+t_pcb* sacar_de_ready(void)
+{
+    pthread_mutex_lock(&mutex_ready);
+    t_pcb* proceso = queue_pop(cola_ready);
+    pthread_mutex_unlock(&mutex_ready);
+
+    if (proceso == NULL) {
+        log_warning(logger, "Se intentó sacar de READY, pero cola_ready estaba vacía");
+        return NULL;
+    }
+
+    log_debug(logger, "PID %u removido de cola READY - Tamaño cola READY: %d",
+              proceso->PID,
+              queue_size(cola_ready));
+
+    return proceso;
 }
 
 
+void planificar_RR(void)
+{
+    while (1) {
+        sem_wait(&sem_ready);
+        sem_wait(&sem_cpus_libres);
+
+        t_pcb* proceso = sacar_de_ready();
+        int socket_cpu = obtener_cpu_libre();
+
+        if (proceso == NULL) {
+            log_warning(logger, "No se pudo planificar RR: proceso NULL");
+            devolver_cpu_libre(socket_cpu);
+            continue;
+        }
+
+        if (socket_cpu == -1) {
+            log_warning(logger, "No se pudo planificar RR: no hay CPU libre");
+            agregar_ready(proceso);
+            continue;
+        }
+
+        pasar_ready_a_exec(proceso, socket_cpu);
+
+        iniciar_quantum_rr(proceso);
+    }
+}
+
+void iniciar_quantum_rr(t_pcb* proceso)
+{
+    pthread_t hilo_quantum;
+
+    t_pcb* proceso_quantum = proceso;
+
+    pthread_create(&hilo_quantum, NULL, controlar_quantum_rr, proceso_quantum);
+    pthread_detach(hilo_quantum);
+
+    log_debug(logger,
+              "Quantum RR iniciado para PID %u",
+              proceso->PID);
+}
+
+void* controlar_quantum_rr(void* arg)
+{
+    t_pcb* proceso = (t_pcb*) arg;
+
+    int quantum = config_get_int_value(config_kernel, "RR_QUANTUM");
+
+    usleep(quantum * 1000);
+
+    if (proceso->estado == ESTADO_EXEC) {
+        log_info(logger, "## (%u) - Desalojado por fin de quantum", proceso->PID);
+
+        enviar_interrupcion_fin_quantum(proceso);
+    }
+
+    return NULL;
+}
+
+void enviar_interrupcion_fin_quantum(t_pcb* proceso)
+{
+    t_paquete* paquete = crear_paquete(INTERRUPCION_FIN_QUANTUM);
+
+    agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
+
+    log_debug(logger,
+              "Enviando interrupción FIN_QUANTUM a CPU - PID %u - Socket CPU %d",
+              proceso->PID,
+              proceso->socket_cpu);
+
+    enviar_paquete(paquete, proceso->socket_cpu);
+
+    eliminar_paquete(paquete);
+}
 
 
 // Funciones auxiliares para otras --------------------------------------------------------

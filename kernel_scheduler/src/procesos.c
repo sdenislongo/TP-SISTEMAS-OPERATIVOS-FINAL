@@ -4,6 +4,7 @@
 //creamos el PCB 
 t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
 {
+    //le asignamos memoria al PCB
     t_pcb* nuevoPCB = malloc(sizeof(t_pcb));
 
     if (nuevoPCB == NULL) {
@@ -11,6 +12,7 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
         return NULL;
     }
 
+    //asignamos los valores al PCB
     nuevoPCB->PID = contador_procesos++;
     nuevoPCB->prioridad = prioridad;
     nuevoPCB->estado = ESTADO_NEW;
@@ -30,6 +32,7 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
 //para crear el proceso llamando al PCB y enviarlo a KM
 void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM)
 {    
+    
     t_pcb* proceso = crear_pcb(archivo_de_instrucciones, prioridad);
 
     if (proceso == NULL) {
