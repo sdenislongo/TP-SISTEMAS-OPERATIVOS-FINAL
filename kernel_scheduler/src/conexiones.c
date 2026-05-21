@@ -1,4 +1,5 @@
 #include "kernelScheduler.h"
+#include "procesos.h"
 
 void* atender_cliente(void* socket_recibido) {
     int socket_cliente = *(int*)socket_recibido;
