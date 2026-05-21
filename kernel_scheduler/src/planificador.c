@@ -109,28 +109,6 @@ void ejecutar_proceso(int socket_cpu){
 
 }
 
-void inicializar_planificador(void)
-{
-    cola_new = queue_create();
-    cola_ready = queue_create();
-
-    lista_exec = list_create();
-    lista_block = list_create();
-
-    cola_cpus_libres = queue_create();
-
-    pthread_mutex_init(&mutex_new, NULL);
-    pthread_mutex_init(&mutex_ready, NULL);
-    pthread_mutex_init(&mutex_exec, NULL);
-    pthread_mutex_init(&mutex_block, NULL);
-    pthread_mutex_init(&mutex_cpus_libres, NULL);
-
-    sem_init(&sem_new, 0, 0);
-    sem_init(&sem_ready, 0, 0);
-    sem_init(&sem_cpus_libres, 0, 0);
-
-    log_debug(logger, "Planificador inicializado");
-}
 
 
 

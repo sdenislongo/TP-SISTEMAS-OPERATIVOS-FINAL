@@ -33,16 +33,15 @@ typedef enum {
     HANDSHAKE_FAIL, //7
     MENSAJE,
     PAQUETE,
-    DATA_IO,
-    // Operaciones KS -> KM
+    // Operaciones KS -> KM o CPU (sobre procesos)
     CREAR_PROCESO,
-    FINALIZAR_PROCESO,
+    FINALIZAR_NUEVO_PCB,
+    EXEC_PROCESO,
+    BLOCK_PROCESO,
     // Operaciones CPU -> KM
     FETCH_INSTRUCCION,
     PEDIR_CONTEXTO,
     GUARDAR_CONTEXTO,
-    // Operaciones CPU -> KS
-    EXEC_PROCESO,
     // Operaciones genéricas de memoria
     LEER_MEMORIA,
     ESCRIBIR_MEMORIA,
@@ -51,6 +50,8 @@ typedef enum {
     MEMORIA_OK,
     INSTRUCCION_RESP,
     CONTEXTO_RESP,
+    // Operaciones KS <-> IO
+    DATA_IO,
     IO_FINALIZADA,
     // Instrucciones CPU
     NOOP,

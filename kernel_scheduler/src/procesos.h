@@ -27,7 +27,7 @@ typedef struct {
     size_t tamanio_path;    // Tamaño del path del proceso
 }t_pcb;
 
-extern uint32_t contador_procesos;
+extern uint32_t contador_nuevoPCBs;
 
 t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad);
 
