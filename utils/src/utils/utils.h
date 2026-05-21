@@ -53,6 +53,7 @@ typedef enum {
     // Operaciones KS <-> IO
     DATA_IO,
     IO_FINALIZADA,
+    TIPO_IO,
     // Instrucciones CPU
     NOOP,
     SET,
@@ -74,6 +75,12 @@ typedef enum {
     INIT_PROC,
     EXIT,
 } op_code;
+
+typedef enum {
+    IO_STDIN,
+    IO_STDOUT,
+    IO_SLEEP
+} tipo_de_io; //Esto recibe el kernel scheduler por parte del modulo de IO para saber que tipo de IO maneja
 
 /*---------------------STRUCTS--------------------------- */
 typedef struct {

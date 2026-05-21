@@ -5,6 +5,7 @@ t_config* config;
 char* nivel_log;
 char* puerto_k_s;
 char* ip_k_s;
+tipo_de_io tipo_io;
 
 // ------------------------- Corroboro que se pasen los argumentos ---------------------------
 
@@ -15,8 +16,8 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    char* tipo_io = argv[2];
-
+    char* tipo_io_string = argv[2];
+    tipo_io = transformar_string_a_enum_io(tipo_io_string);
     
 //------------------------------- Inicio config y logger ------------------------------- 
 
@@ -43,6 +44,13 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
+// --------------------- Envio que tipo de IO soy al Kernel Scheduler ------------------------------
+
+    t_paquete* paquete_con_tipo_io = crear_paquete(TIPO_IO);
+    agregar_a_paquete(paquete_con_tipo_io, &tipo_io, sizeof(tipo_de_io));
+    enviar_paquete(paquete_con_tipo_io, socket_io_cliente);
+    eliminar_paquete(paquete_con_tipo_io);
+
 // --------------------- Detectar y ejecutar procesos por IO ------------------------------
     
     while(1){
@@ -56,9 +64,10 @@ int main(int argc, char* argv[]) {
 
         void* stream = paquete_IO->buffer->stream;
 
-        if(strcmp(tipo_io,"STDIN") == 0){
-
-            //Deserializar paquete de datos de IO STDIN
+        switch (tipo_io)
+        {
+        case IO_STDIN:
+             //Deserializar paquete de datos de IO STDIN
             t_datos_stdin* datos = malloc(sizeof(t_datos_stdin));
 
             memcpy(&(datos->pid), stream, sizeof(uint32_t));
@@ -72,8 +81,8 @@ int main(int argc, char* argv[]) {
             atender_stdin(datos->pid, datos->cantidad_caracteres, socket_io_cliente);
 
             free(datos);
-        }   
-        else if (strcmp(tipo_io,"STDOUT") == 0){
+            break;
+        case IO_STDOUT:
             t_datos_stdout* datos = malloc(sizeof(t_datos_stdout));
 
             memcpy(&(datos->pid), stream, sizeof(uint32_t));
@@ -90,8 +99,8 @@ int main(int argc, char* argv[]) {
 
             free(datos->cadena);
             free(datos);
-        }  
-        else if (strcmp(tipo_io,"SLEEP") == 0){
+            break;
+        case IO_SLEEP:
             t_datos_sleep* datos = malloc(sizeof(t_datos_stdout));
             
             memcpy(&(datos->pid), stream, sizeof(uint32_t));
@@ -103,11 +112,13 @@ int main(int argc, char* argv[]) {
             atender_sleep(datos->pid, datos->milisegundos, socket_io_cliente);
 
             free(datos);
-        }
-        else{
+            break;
+        
+        default:
             log_error(logger, "Tipo de IO, no aceptado");
             eliminar_paquete(paquete_IO);
             return EXIT_FAILURE;
+            
         }
 
         eliminar_paquete(paquete_IO);
