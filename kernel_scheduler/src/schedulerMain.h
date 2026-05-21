@@ -1,9 +1,9 @@
 #ifndef MAIN_H
 #define MAIN_H
 
-#include utils/utils.h
-#include procesos.h
-#include planificador.h 
+#include "utils/utils.h"
+#include "procesos.h"
+#include "planificador.h"
 
 // ------------------Variables globales-----------------------
 extern t_config* config;
@@ -24,11 +24,8 @@ void conexionKernelMemory(void);
 
 void iniciarServidorScheduler(void);
 
+void aceptar_cliente(void);
+
 void* atender_cliente(void* arg);
-
-
-
-void crear_proceso(char* path, uint32_t tamanio_path, int socket);
-
 
 #endif

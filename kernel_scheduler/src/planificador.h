@@ -1,10 +1,42 @@
 #ifndef PLANIFICADOR_H
 #define PLANIFICADOR_H
 
+#include "utils/utils.h"
+#include "schedulerMain.h"
+
+//----------Colas y Listas
 extern t_queue* cola_new;
 extern t_queue* cola_ready; // Utilizo cola, ya que solo usare FIFO y RR (FIFO con timer)
+
 extern t_list* lista_exec; // Utilizo lista para saber cual es el que debo sacar segun la CPU
 extern t_list* lista_block; // Utilizo una lista, para saber cual proceso termino de esperar su evento en la CPU
 
-void pasar_new_ready();
+//extern t_queue* cola_cpus_libres;
+
+//-----------Mutex y Semaforos---------------------
+extern pthread_mutex_t mutex_new;
+extern pthread_mutex_t mutex_ready;
+extern pthread_mutex_t mutex_exec;
+extern pthread_mutex_t mutex_block;
+//extern pthread_mutex_t mutex_cpus_libres;
+
+
+extern sem_t sem_new;
+extern sem_t sem_ready;
+//extern sem_t sem_cpus_libres;   
+
+//------------------Funciones Largo Plazo-----------------------
+void iniciar_planificadores(void);
+
+void* inicializar_planificador(void);
+
+void agregar_new(t_pcb* proceso);
+
+void agregar_ready(t_pcb* proceso);
+
+void planificador_largo_plazo(void* arg);
+
+void ejecutar_proceso(int socket_cpu);
+
+//void pasar_new_ready();
 #endif 

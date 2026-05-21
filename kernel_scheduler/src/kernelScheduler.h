@@ -38,24 +38,4 @@ void atender_creacion_mutex(char* nombre_mutex);
 void atender_lock_mutex(char* nombre_mutex);
 void atender_unlock_mutex(char* nombre_mutex);
 
-typedef enum{
-    NEW,
-    READY,
-    EXEC,
-    EXIT,
-    BLOCK,
-    SUSP_BLOCK,
-    SUSP_READY
-}estado_proceso;
-
-typedef struct {
-    uint32_t PID;
-    uint16_t prioridad;
-    estado_proceso estado;
-    int socket_cpu; // Es -1 si no tiene
-    char* path_proceso;
-    size_t tamanio_path;
-}t_pcb;
-
-
 #endif

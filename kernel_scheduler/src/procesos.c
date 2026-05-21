@@ -11,7 +11,7 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
         return NULL;
     }
 
-    nuevoPCB->PID = contador_nuevoPCBs++;
+    nuevoPCB->PID = contador_procesos++;
     nuevoPCB->prioridad = prioridad;
     nuevoPCB->estado = ESTADO_NEW;
     nuevoPCB->socket_cpu = -1;
@@ -36,7 +36,7 @@ void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socke
         return;
     }
     
-    //enviamos el proceso a KM para que lo cree allá y le asigne el PID 
+    //// Enviamos PID + path a KM para que cree el contexto del proceso
     enviar_proceso_nuevo(proceso, socket_KM);
 
     //envio el proceso al final de la cola de new
@@ -45,6 +45,22 @@ void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socke
     log_info(logger, "## (%u) Se crea el proceso - Estado: NEW", proceso->PID);
 
 }
+
+//Cambiar el Estado del proceso 
+void cambiar_estado(t_pcb* proceso, estado_proceso nuevo_estado)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede cambiar el estado de un proceso NULL");
+        return;
+    }
+
+    //tomamos el estado anterior y luego cambiamos el estado del proceso al nuevo estado
+    estado_proceso estado_anterior = proceso->estado;
+    proceso->estado = nuevo_estado;
+
+    log_info(logger,"## (%u) Pasa del estado %s al estado %s", proceso->PID, estado_to_string(estado_anterior), estado_to_string(nuevo_estado));
+}
+
 
 //Funcion enviar proceso a KM 
 void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
@@ -69,6 +85,29 @@ void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
     eliminar_paquete(paquete);
 }
 
+char* estado_to_string(estado_proceso estado)
+{
+    switch (estado) {
+        case ESTADO_NEW:
+            return "NEW";
+        case ESTADO_READY:
+            return "READY";
+        case ESTADO_EXEC:
+            return "EXEC";
+        case ESTADO_BLOCK:
+            return "BLOCK";
+        case ESTADO_SUSP_BLOCK:
+            return "SUSP. BLOCK";
+        case ESTADO_SUSP_READY:
+            return "SUSP. READY";
+        case ESTADO_EXIT:
+            return "EXIT";
+        default:
+            return "DESCONOCIDO";
+    }
+}
+
+/*
 void finalizar_nuevoPCB(int socket, char* motivo){
     t_pcb* nuevoPCB = buscar_nuevoPCB_en_cpu(socket);
     list_remove_element(lista_exec, nuevoPCB);
@@ -93,4 +132,4 @@ t_pcb* buscar_nuevoPCB_en_cpu(int socket_cpu){
         }
     }
     return NULL;
-}
+}*/

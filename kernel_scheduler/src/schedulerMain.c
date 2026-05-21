@@ -1,4 +1,4 @@
-#include "kernelScheduler.h"
+#include "schedulerMain.h"
 
 int main(int argc, char* argv[]) {
 
@@ -12,25 +12,16 @@ int main(int argc, char* argv[]) {
     conexionKernelMemory();
 
     iniciarServidorScheduler();
+    
+    inicializar_planificador();
+    
+    iniciar_planificadores();
+
+    crear_proceso(path_proceso_inicial, 0, socket_ks_cliente);
 
     log_debug(logger, "Kernel Scheduler listo para aceptar CPUs e IO");
 
-    while(1){
-        int socket_cliente = esperar_cliente(socket_servidor);
-        // Por cada cliente crear un hilo
-
-        if (socket_cliente == -1) {
-            log_warning(logger, "Error al aceptar un cliente");
-            continue;
-        }
-
-        int* socket_puntero = malloc(sizeof(int));
-        *socket_puntero = socket_cliente;
-
-        pthread_t hilo;
-        pthread_create(&hilo, NULL, atender_cliente, (void*) socket_puntero);
-        pthread_detach(hilo);
-    }
+    aceptar_cliente();
 
     return 0;
 }
@@ -91,7 +82,8 @@ void conexionKernelMemory() {
 }
 
 //lee puerto escucha, inicia el servidor y guarda el socket del servidor en una variable global
-    char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
+void iniciarServidorScheduler() {    
+char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
 
     socket_servidor = iniciar_servidor(puerto_escucha);
     
@@ -107,6 +99,27 @@ void conexionKernelMemory() {
 
     log_info(logger, "Kernel Scheduler escuchando conexiones en puerto %s", puerto_escucha);
 
+}
+
+void aceptar_cliente() {
+
+  while(1){
+        int socket_cliente = esperar_cliente(socket_servidor);
+        // Por cada cliente crear un hilo
+
+        if (socket_cliente == -1) {
+            log_warning(logger, "Error al aceptar un cliente");
+            continue;
+        }
+
+        int* socket_puntero = malloc(sizeof(int));
+
+        *socket_puntero = socket_cliente;
+
+        pthread_t hilo;
+        pthread_create(&hilo, NULL, atender_cliente, (void*)socket_puntero);
+        pthread_detach(hilo);
+    }
 }
 
 

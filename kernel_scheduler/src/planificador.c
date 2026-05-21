@@ -1,34 +1,50 @@
-#include "kernelScheduler.h"
+#include "planificador.h"
 
-    cola_new = queue_create();
+
+    /*cola_new = queue_create();
     cola_ready = queue_create();
     lista_block = list_create();
-    lista_exec = list_create();
+    lista_exec = list_create();*/
 
-void agregar_new(t_pcb* proceso)
+void iniciar_planificadores(void)
 {
+    pthread_t hilo_largo_plazo;
+
+    pthread_create(&hilo_largo_plazo, NULL, planificador_largo_plazo, NULL);
+    pthread_detach(hilo_largo_plazo);
+
+    log_debug(logger, "Planificador de largo plazo iniciado");
+}
+
+void agregar_new(t_pcb* proceso) {
     if (proceso == NULL) {
         log_error(logger, "No se puede agregar a NEW un proceso NULL");
         return;
     }
 
+    //semaforo para controlar el acceso a la cola de new 
     pthread_mutex_lock(&mutex_new);
 
+    //Agregamos el proceso a la cola de new
     queue_push(cola_new, proceso);
 
     log_debug(logger, "PID %u agregado a cola NEW - Tamaño cola NEW: %d",proceso->PID,queue_size(cola_new));
 
     pthread_mutex_unlock(&mutex_new);
 
+    // semaforo para indicar que hay un proceso en new para planificar
     sem_post(&sem_new);
 }
 
 void* planificador_largo_plazo(void* arg)
 {
     while (1) {
+        //semafaro para indicar que hay un proceso en new para planificar
         sem_wait(&sem_new);
 
+        //semaforo para controlar el acceso a la cola de new
         pthread_mutex_lock(&mutex_new);
+        //obtenemos el proceso de la cola de new
         t_pcb* proceso = queue_pop(cola_new);
         pthread_mutex_unlock(&mutex_new);
 
@@ -36,70 +52,97 @@ void* planificador_largo_plazo(void* arg)
             log_warning(logger, "sem_new despertó, pero cola_new estaba vacía");
             continue;
         }
-
+        
+        //cambiar el estado del proceso a ready
         cambiar_estado(proceso, ESTADO_READY);
 
+        //lo agregamos a la cola de ready
         agregar_ready(proceso);
     }
 
     return NULL;
 }
 
-agregar_ready(t_pcb* proceso)
+void agregar_ready(t_pcb* proceso)
 {
     if (proceso == NULL) {
         log_error(logger, "No se puede agregar a READY un proceso NULL");
         return;
     }
-
+    
+    //semaforo para controlar el acceso a la cola de ready
     pthread_mutex_lock(&mutex_ready);
 
+    //agregamos el proceso a la cola de ready
     queue_push(cola_ready, proceso);
 
     log_debug(logger, "PID %u agregado a cola READY - Tamaño cola READY: %d",proceso->PID,queue_size(cola_ready));
 
     pthread_mutex_unlock(&mutex_ready);
 
+    //semaforo para indicar que hay un proceso en ready para planificar
     sem_post(&sem_ready);
 }
 
-void pasar_new_ready(){
+|/*void pasar_new_ready(){
     t_pcb* proceso = queue_pop(cola_new);
     
-    proceso->estado = READY;
+    proceso->estado = ESTADO_READY;
 
     log_info(logger, "## (%d) Pasa del estado NEW al estado READY");
     queue_push(cola_ready, proceso);
-}
+}*/
 
-void ejecutar_proceso(int socket_cpu_donde_ejecuta){
+void ejecutar_proceso(int socket_cpu){
     t_pcb* proceso = queue_pop(cola_ready);
 
     t_paquete* paquete = crear_paquete(EXEC_PROCESO);
 
     agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
-    enviar_paquete(paquete, socket_cpu_donde_ejecuta);
+    enviar_paquete(paquete, socket_cpu);
     eliminar_paquete(paquete);
     list_add(lista_exec, proceso);
 
     log_info(logger, "## (%d) Pasa del estado READY al estado EXEC", proceso->PID);
-    proceso->estado = EXEC;
-    proceso->socket_cpu = socket; // Se le asigna el socket donde esta ejecutando el proceso
+    proceso->estado = ESTADO_EXEC;
+    proceso->socket_cpu = socket_cpu; // Se le asigna el socket donde esta ejecutando el proceso
 
 }
 
+void inicializar_planificador(void)
+{
+    cola_new = queue_create();
+    cola_ready = queue_create();
+
+    lista_exec = list_create();
+    lista_block = list_create();
+
+    cola_cpus_libres = queue_create();
+
+    pthread_mutex_init(&mutex_new, NULL);
+    pthread_mutex_init(&mutex_ready, NULL);
+    pthread_mutex_init(&mutex_exec, NULL);
+    pthread_mutex_init(&mutex_block, NULL);
+    pthread_mutex_init(&mutex_cpus_libres, NULL);
+
+    sem_init(&sem_new, 0, 0);
+    sem_init(&sem_ready, 0, 0);
+    sem_init(&sem_cpus_libres, 0, 0);
+
+    log_debug(logger, "Planificador inicializado");
+}
 
 
 
 // Funciones auxiliares para otras --------------------------------------------------------
 
-void enviar_proceso_nuevo(t_pcb* proceso, int socket_kernel_memory){ // Esto se llama en la funcion de crear proceso
+/*void enviar_proceso_nuevo(t_pcb* proceso, int socket_kernel_memory){ // Esto se llama en la funcion de crear proceso
     t_paquete* paquete = crear_paquete(CREAR_PROCESO);
     agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
     agregar_a_paquete(paquete, proceso->path_proceso, proceso->tamanio_path);
     enviar_paquete(paquete, socket_kernel_memory);
     eliminar_paquete(paquete);
-}
+}*/
 
 
 

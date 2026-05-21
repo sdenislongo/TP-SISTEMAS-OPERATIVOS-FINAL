@@ -2,16 +2,11 @@
 #define PROCESOS_H
 
 #include <stdint.h>
-#include <utils/utils.h>
-
-typedef struct {
-    uint32_t PID;           // Identificador asignado por KS
-    uint16_t prioridad;     // Prioridad usada por el planificador
-    estado_proceso estado;  // Estado actual del proceso
-    int socket_cpu;         // CPU asignada,o es -1 si no tiene
-    char* path_proceso;     // path del proceso 
-    size_t tamanio_path;    // Tamaño del path del proceso
-}t_pcb;
+#include "utils/utils.h"
+#include "schedulerMain.h"
+#include "planificador.h"
+#include <stdlib.h>
+#include <string.h>
 
 typedef enum {
     ESTADO_NEW,
@@ -23,10 +18,29 @@ typedef enum {
     ESTADO_EXIT
 } estado_proceso;
 
-t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad);
-void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM);
-void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM);
+typedef struct {
+    uint32_t PID;           // Identificador asignado por KS
+    uint16_t prioridad;     // Prioridad usada por el planificador
+    estado_proceso estado;  // Estado actual del proceso
+    int socket_cpu;         // CPU asignada,o es -1 si no tiene
+    char* path_proceso;     // path del proceso 
+    size_t tamanio_path;    // Tamaño del path del proceso
+}t_pcb;
 
 extern uint32_t contador_procesos;
+
+t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad);
+
+void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM);
+
+void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM);
+
+void cambiar_estado(t_pcb* proceso, estado_proceso nuevo_estado);
+
+char* estado_to_string(estado_proceso estado);
+
+void destruir_pcb(t_pcb* proceso);
+
+
 
 #endif
