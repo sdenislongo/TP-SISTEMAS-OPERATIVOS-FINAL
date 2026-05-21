@@ -29,7 +29,7 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
 
 //para crear el proceso llamando al PCB y enviarlo a KM
 void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM)
-{
+{    
     t_pcb* proceso = crear_pcb(archivo_de_instrucciones, prioridad);
 
     if (proceso == NULL) {
@@ -85,7 +85,7 @@ void finalizar_nuevoPCB(int socket, char* motivo){
     free(nuevoPCB);
 }
 
-t_pcb* buscar_nuevoPCB_en_cpu(int socket_cpu){
+t_pcb* buscar_PCB_ejecutando_en_cpu(int socket_cpu){
     for(int i = 0; i < 	list_size(lista_exec); i++){
         t_pcb* nuevoPCB = list_get(lista_exec,i);
         if(nuevoPCB->socket_cpu == socket_cpu){

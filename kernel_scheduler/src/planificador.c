@@ -88,7 +88,7 @@ void ejecutar_proceso(int socket_cpu_donde_ejecuta){
 
 }
 
-pasar_exec_block(int socket_cpu){
+pasar_exec_block(int socket_cpu){ // FALTA TERMINAR ESTO
     t_pcb* proceso_a_bloquear = buscar_PCB_ejecutando_en_cpu(socket_cpu);
     list_remove_element(lista_exec, proceso_a_bloquear);
 
