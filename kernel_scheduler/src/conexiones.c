@@ -133,7 +133,6 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
         
         }
     eliminar_paquete(syscall);
-    free(stream);
     }
 }
 
@@ -142,23 +141,28 @@ void atender_IO(uint32_t id_io, int socket_cliente){
 
     void* stream = tipo_io->buffer->stream;
     tipo_de_io tipo;
-    memcpy(tipo, stream, sizeof(tipo_de_io));
+    memcpy(&tipo, stream, sizeof(tipo_de_io));
     eliminar_paquete(tipo_io);
 
     switch (tipo)
     {
-    case IO_STDIN:
+    case IO_STDIN:{
         /* code */
         break;
-    case IO_STDOUT:
+    }
+        
+    case IO_STDOUT:{
         /* code */
         break;
-    case IO_SLEEP:
+    }
+    case IO_SLEEP:{
         /* code */
         break;
-    default:
+    }
+    default:{
         log_error(logger, "La IO %s no pertenece a ningun tipo de IO o no llego bien el paquete", id_io);
         break;
+    }
     }
 }
 

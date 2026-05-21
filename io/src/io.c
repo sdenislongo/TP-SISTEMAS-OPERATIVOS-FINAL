@@ -66,7 +66,7 @@ int main(int argc, char* argv[]) {
 
         switch (tipo_io)
         {
-        case IO_STDIN:
+        case IO_STDIN:{
              //Deserializar paquete de datos de IO STDIN
             t_datos_stdin* datos = malloc(sizeof(t_datos_stdin));
 
@@ -82,7 +82,8 @@ int main(int argc, char* argv[]) {
 
             free(datos);
             break;
-        case IO_STDOUT:
+        }
+        case IO_STDOUT:{
             t_datos_stdout* datos = malloc(sizeof(t_datos_stdout));
 
             memcpy(&(datos->pid), stream, sizeof(uint32_t));
@@ -100,8 +101,9 @@ int main(int argc, char* argv[]) {
             free(datos->cadena);
             free(datos);
             break;
-        case IO_SLEEP:
-            t_datos_sleep* datos = malloc(sizeof(t_datos_stdout));
+        }
+        case IO_SLEEP:{
+            t_datos_sleep* datos = malloc(sizeof(t_datos_sleep));
             
             memcpy(&(datos->pid), stream, sizeof(uint32_t));
             stream += sizeof(uint32_t);
@@ -113,12 +115,12 @@ int main(int argc, char* argv[]) {
 
             free(datos);
             break;
-        
-        default:
+        }
+        default:{
             log_error(logger, "Tipo de IO, no aceptado");
             eliminar_paquete(paquete_IO);
             return EXIT_FAILURE;
-            
+        }
         }
 
         eliminar_paquete(paquete_IO);
