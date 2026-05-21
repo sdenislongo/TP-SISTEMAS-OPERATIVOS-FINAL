@@ -27,6 +27,6 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad);
 void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM);
 void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM);
 
-extern uint32_t contador_procesos;
+extern uint32_t contador_nuevoPCBs;
 
 #endif
