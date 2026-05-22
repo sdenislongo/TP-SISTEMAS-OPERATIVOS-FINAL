@@ -148,7 +148,7 @@ void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos){
     sem_post(&sem_hay_io_en_cola);
 }
 
-void atender_stdout(int t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, char* direccion_logica){
+void atender_stdout(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, char* direccion_logica){
     t_pedido_io* pedido_stdout = malloc(sizeof(t_pedido_io));
     pedido_stdout->tipo = IO_SLEEP;
     pedido_stdout->pid = proceso_solicitante->PID;
