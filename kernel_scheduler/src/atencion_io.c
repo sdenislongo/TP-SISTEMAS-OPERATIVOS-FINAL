@@ -29,6 +29,14 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             pthread_mutex_lock(&mutex_cola_io);
             queue_pop(cola_io);
             pthread_mutex_unlock(&mutex_cola_io);
+
+            t_paquete* paquete_a_io = crear_paquete(DATA_IO);
+            agregar_a_paquete(paquete_a_io, &data_stdout->pid, sizeof(uint32_t));
+            agregar_a_paquete(paquete_a_io, &data_stdout->tamanio, sizeof(uint32_t));
+            enviar_paquete(paquete_a_io, socket_km_servidor);
+            /* Le manda al IO el tamanio a leer y la direccion logica fisica
+            (tamanio = cantidad de caracteres a escribir) */
+            eliminar_paquete(paquete_a_io);
             
         }
         case IO_STDOUT:{

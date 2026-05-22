@@ -16,7 +16,7 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
         op_code tipo_syscall = syscall->codigo_operacion;
         void* stream = syscall->buffer->stream;
 
-        t_pcb* proceso_actual = buscar_PCB_ejecutando_en_cpu(lista_exec, socket_cpu);
+        t_pcb* proceso_actual = buscar_PCB_ejecutando_en_cpu(socket_cpu);
     
 
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
@@ -40,7 +40,7 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 uint32_t milisegundos;
                 deserializar_numero(stream, &milisegundos);
                 t_pcb* proceso_solicitante = buscar_PCB_ejecutando_en_cpu(socket_cpu);
-                atender_sleep(proceso_solicitante, milisegundos, socket_cpu);
+                atender_sleep(proceso_solicitante, milisegundos);
                 break;
             }
             case STDOUT:{
@@ -52,7 +52,8 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 char* direccion_logica;
                 deserializar_cadena(stream, &direccion_logica);
 
-                atender_stdout(tamanio_a_leer, direccion_logica);
+                t_pcb* proceso_solicitante = buscar_PCB_ejecutando_en_cpu(socket_cpu);
+                atender_stdout(proceso_solicitante, tamanio_a_leer, direccion_logica);
                 
                 free(direccion_logica);
                 break;
@@ -65,8 +66,8 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 deserializar_numero(stream, &tamanio_a_leer);
                 char* direccion_logica;
                 deserializar_cadena(stream, &direccion_logica);
-
-                atender_stdin(socket_cpu, tamanio_a_leer, direccion_logica);// CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                t_pcb* proceso_solicitante = buscar_PCB_ejecutando_en_cpu(socket_cpu);
+                atender_stdin(proceso_solicitante, tamanio_a_leer, direccion_logica);// CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 
                 free(direccion_logica);
                 break;
@@ -116,7 +117,7 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
             }
             default:{
                 log_warning(logger, "SYSCALL no valida");
-                return NULL
+                return NULL;
             }
         
         }
@@ -127,7 +128,7 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
 // Funciones de atencion de syscalls --------------------------------------------------------------------------------------------
 
 void atender_exit(int socket_cpu){
-    finalizar_nuevoPCB(socket_cpu, "EXIT");
+    finalizar_proceso(socket_cpu, "EXIT");
 }
 
 void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t prioridad){
@@ -147,7 +148,7 @@ void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos){
     sem_post(&sem_hay_io_en_cola);
 }
 
-void atender_stdout(int socket, uint32_t tamanio_a_leer, char* direccion_logica){
+void atender_stdout(int t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, char* direccion_logica){
     t_pedido_io* pedido_stdout = malloc(sizeof(t_pedido_io));
     pedido_stdout->tipo = IO_SLEEP;
     pedido_stdout->pid = proceso_solicitante->PID;
@@ -161,7 +162,7 @@ void atender_stdout(int socket, uint32_t tamanio_a_leer, char* direccion_logica)
     sem_post(&sem_hay_io_en_cola);
 }
 
-void atender_stdin(int socket, uint32_t tamanio_a_leer, char* direccion_logica){
+void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, char* direccion_logica){
     t_pedido_io* pedido_stdout = malloc(sizeof(t_pedido_io));
     pedido_stdout->tipo = IO_STDIN;
     pedido_stdout->pid = proceso_solicitante->PID;
