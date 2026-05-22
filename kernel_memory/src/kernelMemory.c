@@ -106,6 +106,13 @@ void atender_kernel_scheduler(int socket_cliente) {
         switch (paquete->codigo_operacion) {
             case CREAR_PROCESO: op_crear_proceso(socket_cliente, paquete); break;
             case ESPACIO_LIBRE: op_espacio_libre(socket_cliente, paquete); break;
+            case LECTURA_STDOUT:      op_leer_memoria(socket_cliente, paquete);      break;
+            case ESCRITURA_STDIN:  op_escribir_memoria(socket_cliente, paquete);  break;
+            case MEM_ALLOC: op_mem_alloc(socket_cliente, paquete); break; //Nuevo segmento
+            case MEM_FREE: op_mem_free(socket_cliente, paquete); break; //Eliminación de un segmento
+            case FINALIZAR_PROCESO: op_finalizar_proceso(socket_cliente, paquete); break;
+            case SUSPENDER_PROCESO: //Para mas adelante
+            case DES_SUSPENDER_PROCESO: //Para mas adelante
             default:
                 log_warning(logger, "Operación desconocida del KS: %d", paquete->codigo_operacion);
                 break;
@@ -114,6 +121,7 @@ void atender_kernel_scheduler(int socket_cliente) {
     }
     
 }
+
 
 void atender_cpu(int socket_cliente, int32_t id_cpu) {
     while (1) {
@@ -128,9 +136,9 @@ void atender_cpu(int socket_cliente, int32_t id_cpu) {
             case FETCH_INSTRUCCION: op_fetch_instruccion(socket_cliente, paquete); break;
             case PEDIR_CONTEXTO:    op_pedir_contexto(socket_cliente, paquete);    break;
             case GUARDAR_CONTEXTO:  op_guardar_contexto(socket_cliente, paquete);  break;
-            case LEER_MEMORIA:      op_leer_memoria(socket_cliente, paquete);      break;
-            case ESCRIBIR_MEMORIA:  op_escribir_memoria(socket_cliente, paquete);  break;
-            case ESPACIO_LIBRE:     op_espacio_libre(socket_cliente, paquete);     break;
+            //case MOV_IN:      op_leer_memoria(socket_cliente, paquete);      break;
+            //case MOV_OUT:  op_escribir_memoria(socket_cliente, paquete);  break;
+            //case COPY_MEM: op_escribir_memoria(socket_cliente, paquete);  break;
             default:
                 log_warning(logger, "Operación desconocida de CPU %d: %d", id_cpu, paquete->codigo_operacion);
                 break;
@@ -347,6 +355,180 @@ void op_espacio_libre(int socket_cliente, t_paquete* paquete) {
     agregar_a_paquete(resp, &espacio_mock, sizeof(uint32_t));
     enviar_paquete(resp, socket_cliente);
     eliminar_paquete(resp);
+}
+
+
+void op_finalizar_proceso(int socket_cliente, t_paquete* paquete){
+    int offset = 0;
+
+    uint32_t pid;
+    memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    pthread_mutex_lock(&mutex_procesos);
+
+    bool encontrado = false;
+
+    for (int i = 0; i < list_size(lista_procesos); i++) {
+
+        t_proceso_km* proc = list_get(lista_procesos, i);
+
+        if (proc->PID == pid) {
+
+            list_remove(lista_procesos, i);
+            liberar_proceso(proc);
+            encontrado = true;
+            break;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_procesos);
+
+    if (!encontrado) {
+
+        log_error(logger, "## PID: %d - No encontrado para finalizar", pid);
+
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+
+        return;
+    }
+
+    log_info(logger, "## PID: %d - Proceso Finalizado", pid);
+    t_paquete* resp = crear_paquete(MEMORIA_OK);
+    enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
+}
+
+
+
+void op_mem_alloc(int socket_cliente, t_paquete* paquete){
+    int offset = 0;
+
+    uint32_t pid;
+    memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    uint32_t id_segmento;
+    memcpy(&id_segmento, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    uint32_t tamanio;
+    memcpy(&tamanio, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    pthread_mutex_lock(&mutex_procesos);
+
+    t_proceso_km* proc = buscar_proceso(pid);
+
+    if (!proc) {
+        pthread_mutex_unlock(&mutex_procesos);
+
+        log_error(logger, "## PID: %d - Proceso inexistente para MEM_ALLOC", pid);
+
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+        return;
+    }
+
+    t_segmento* nuevo_segmento = malloc(sizeof(t_segmento));
+
+    nuevo_segmento->id_segmento = id_segmento;
+
+    // MOCK para checkpoint 2
+    nuevo_segmento->base = 0;
+
+    nuevo_segmento->limite = tamanio;
+
+    list_add(proc->tabla_segmentos, nuevo_segmento);
+
+    pthread_mutex_unlock(&mutex_procesos);
+
+    log_info(logger, "## PID: %d - Segmento Creado %d - Tamaño: %u", pid, id_segmento, tamanio );
+
+    t_paquete* resp = crear_paquete(MEMORIA_OK);
+
+    agregar_a_paquete(resp, &nuevo_segmento->base, sizeof(uint32_t));
+    agregar_a_paquete(resp, &nuevo_segmento->limite, sizeof(uint32_t));
+
+    enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
+
+
+    //NO VERSION FINAL, REQUIERE DE MEMORY STICKS
+
+}
+
+
+void op_mem_free(int socket_cliente, t_paquete* paquete){
+    int offset = 0;
+
+    uint32_t pid;
+    memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    uint32_t id_segmento;
+    memcpy(&id_segmento, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    pthread_mutex_lock(&mutex_procesos);
+
+    t_proceso_km* proc = buscar_proceso(pid);
+
+    if (!proc) {
+
+        pthread_mutex_unlock(&mutex_procesos);
+
+        log_error(logger, "## PID: %d - MEM_FREE sobre proceso inexistente", pid);
+
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+
+        return;
+    }
+
+    bool encontrado = false;
+
+    for (int i = 0; i < list_size(proc->tabla_segmentos); i++) {
+
+        t_segmento* seg = list_get(proc->tabla_segmentos, i);
+
+        if (seg->id_segmento == id_segmento) {
+
+            list_remove(proc->tabla_segmentos, i);
+
+            free(seg);
+
+            encontrado = true;
+
+            break;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_procesos);
+
+    if (!encontrado) {
+
+        log_error(logger, "## PID: %d - Segmento %d inexistente", pid, id_segmento);
+
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+
+        return;
+    }
+
+    log_info(logger, "## PID: %d - Segmento Eliminado %d", pid, id_segmento );
+
+    t_paquete* resp = crear_paquete(MEMORIA_OK);
+    enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
+
+
+    //NO VERSION FINAL, IMPLEMENTACION MAS ADELANTE
 }
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
