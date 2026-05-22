@@ -14,6 +14,27 @@ void iniciar_planificadores(void)
     log_debug(logger, "Planificadores de largo y corto plazo iniciados");
 }
 
+void inicializar_planificador(void)
+{
+    cola_new = queue_create();
+    cola_ready = queue_create();
+    lista_exec = list_create();
+    lista_block = list_create();
+    lista_cpus_libres = list_create();
+
+    pthread_mutex_init(&mutex_new, NULL);
+    pthread_mutex_init(&mutex_ready, NULL);
+    pthread_mutex_init(&mutex_exec, NULL);
+    pthread_mutex_init(&mutex_block, NULL);
+    pthread_mutex_init(&mutex_cpus_libres, NULL);
+
+    sem_init(&sem_new, 0, 0);
+    sem_init(&sem_ready, 0, 0);
+    sem_init(&sem_cpus_libres, 0, 0);
+
+    log_info(logger, "Planificador inicializado - Colas, listas, mutexes y semáforos creados");
+}
+
 void agregar_new(t_pcb* proceso) {
     if (proceso == NULL) {
         log_error(logger, "No se puede agregar a NEW un proceso NULL");
@@ -138,10 +159,10 @@ void* planificador_corto_plazo(void* arg)
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
 
     if (strcmp(algoritmo, "FIFO") == 0) {
-        planificar_por_fifo();
+        planificar_FIFO();
     }
     else if (strcmp(algoritmo, "RR") == 0) {
-        planificar_por_rr();
+        planificar_RR();
     }
     else {
         log_error(logger, "Algoritmo de planificación no soportado: %s", algoritmo);
@@ -279,6 +300,8 @@ void enviar_interrupcion_fin_quantum(t_pcb* proceso)
     enviar_paquete(paquete, socket_kernel_memory);
     eliminar_paquete(paquete);
 }*/
+
+
 
 
 
