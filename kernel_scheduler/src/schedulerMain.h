@@ -13,7 +13,7 @@ extern t_log* logger;
 extern char* archivo_config;
 extern char* path_proceso_inicial;
 
-extern int socket_ks_cliente;
+extern int socket_km_servidor;
 extern int socket_servidor;
 
 

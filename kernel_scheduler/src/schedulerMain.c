@@ -21,7 +21,7 @@ int main(int argc, char* argv[]) {
 
     iniciar_planificadores();
 
-    crear_proceso(path_proceso_inicial, 0, socket_ks_cliente);
+    crear_proceso(path_proceso_inicial, 0, socket_km_servidor);
 
     log_debug(logger, "Kernel Scheduler listo para aceptar CPUs e IO");
 
@@ -61,23 +61,23 @@ void conexionKernelMemory() {
     char* puerto = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
     char* ip = config_get_string_value(config, "IP_KERNEL_MEMORY");
    
-    socket_ks_cliente = iniciar_cliente(ip, puerto);
+    socket_km_servidor = iniciar_cliente(ip, puerto);
 
-    if (socket_ks_cliente == -1) {
+    if (socket_km_servidor == -1) {
         log_error(logger, "No se pudo conectar a Kernel Memory");
         log_destroy(logger);
         config_destroy(config);
         exit(EXIT_FAILURE);
     }
 
-    bool handshake_exito = handshake_cliente(socket_ks_cliente, ID_KERNEL_SCHEDULER);
+    bool handshake_exito = handshake_cliente(socket_km_servidor, ID_KERNEL_SCHEDULER);
 
     if (handshake_exito) {
         log_info(logger, "## Conectado a Kernel Memory");
     } else {
         log_error(logger, "Handshake rechazado por Kernel Memory");
 
-        close(socket_ks_cliente);
+        close(socket_km_servidor);
         log_destroy(logger);
         config_destroy(config);
 
@@ -94,7 +94,7 @@ char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
     if (socket_servidor == -1) {
         log_error(logger, "No se pudo iniciar el servidor del Kernel Scheduler");
 
-        close(socket_ks_cliente);
+        close(socket_km_servidor);
         log_destroy(logger);
         config_destroy(config);
 
@@ -118,7 +118,6 @@ char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
 
     //Inicializar semaforos
     sem_init(&sem_hay_io_en_cola,0,0);
-    sem_init(&sem_io_finalizada,0,0);
     sem_init(&sem_cpus_libres,0,0);
     
  }

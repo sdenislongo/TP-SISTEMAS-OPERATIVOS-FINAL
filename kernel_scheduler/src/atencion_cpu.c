@@ -135,19 +135,26 @@ void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos, int socket
     pedido_sleep->tipo = IO_SLEEP;
     pedido_sleep->pid = proceso_solicitante->PID;
     pedido_sleep->milisegundos = milisegundos;
-    pedido_sleep->socket_cpu = socket;
 
     pthread_mutex_lock(&mutex_cola_io);
     queue_push(cola_io, pedido_sleep);
     pthread_mutex_unlock(&mutex_cola_io);
 
     sem_post(&sem_hay_io_en_cola);
-
-    sem_wait(&sem_io_finalizada);
 }
 
 void atender_stdout(int socket, uint32_t tamanio_a_leer, char* direccion_logica){
+    t_pedido_io* pedido_stdout = malloc(sizeof(t_pedido_io));
+    pedido_stdout->tipo = IO_SLEEP;
+    pedido_stdout->pid = proceso_solicitante->PID;
+    pedido_stdout->tamanio = tamanio_a_leer;
+    pedido_stdout->cadena = direccion_logica;
 
+    pthread_mutex_lock(&mutex_cola_io);
+    queue_push(cola_io, pedido_stdout);
+    pthread_mutex_unlock(&mutex_cola_io);
+
+    sem_post(&sem_hay_io_en_cola);
 }
 
 void atender_stdin(int socket, uint32_t tamanio_a_leer, char* direccion_logica){
