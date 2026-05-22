@@ -110,6 +110,17 @@ char* estado_to_string(estado_proceso estado)
     }
 }
 
+t_pcb* buscar_PCB_ejecutando_en_cpu(int socket_cpu){
+    for(int i = 0; i < 	list_size(lista_exec); i++){
+        t_pcb* nuevoPCB = list_get(lista_exec,i);
+        if(nuevoPCB->socket_cpu == socket_cpu){
+            return nuevoPCB;
+        }
+    }
+    return NULL;
+}
+
+
 /*
 void finalizar_nuevoPCB(int socket, char* motivo){
     t_pcb* nuevoPCB = buscar_nuevoPCB_en_cpu(socket);
@@ -126,13 +137,4 @@ void finalizar_nuevoPCB(int socket, char* motivo){
     free(nuevoPCB->path_nuevoPCB);
     free(nuevoPCB);
 }
-
-t_pcb* buscar_PCB_ejecutando_en_cpu(int socket_cpu){
-    for(int i = 0; i < 	list_size(lista_exec); i++){
-        t_pcb* nuevoPCB = list_get(lista_exec,i);
-        if(nuevoPCB->socket_cpu == socket_cpu){
-            return nuevoPCB;
-        }
-    }
-    return NULL;
-}*/
+*/

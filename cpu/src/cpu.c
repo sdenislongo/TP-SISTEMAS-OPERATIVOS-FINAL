@@ -97,18 +97,18 @@ void decode_opcode(t_instruccion* instruccion, char* opcodestring){
     else if (strcmp(opcodestring, "EXIT") == 0) instruccion->opcode = EXIT;
 }
 
-void decode_registro(char* registrostring, void* operando){
-    if (strcmp(registrostring, "AX") == 0) operando = &(registros->AX);
-    else if (strcmp(registrostring, "BX") == 0) operando = &(registros->BX);
-    else if (strcmp(registrostring, "CX") == 0) operando = &(registros->CX);
-    else if (strcmp(registrostring, "DX") == 0) operando = &(registros->DX);
-    else if (strcmp(registrostring, "EAX") == 0) operando = &(registros->EAX);
-    else if (strcmp(registrostring, "EBX") == 0) operando = &(registros->EBX);
-    else if (strcmp(registrostring, "ECX") == 0) operando = &(registros->ECX);
-    else if (strcmp(registrostring, "EDX") == 0) operando = &(registros->EDX);
-    else if (strcmp(registrostring, "SI") == 0) operando = &(registros->SI);
-    else if (strcmp(registrostring, "DI") == 0) operando = &(registros->DI);
-    else if (strcmp(registrostring, "PC") == 0) operando = &(registros->PC);
+size_t decode_registro(char* registrostring, void* operando){
+    if (strcmp(registrostring, "AX") == 0) {operando = &(registros->AX); return 1;}
+    else if (strcmp(registrostring, "BX") == 0) {operando = &(registros->BX); return 1;}
+    else if (strcmp(registrostring, "CX") == 0) {operando = &(registros->CX); return 1;}
+    else if (strcmp(registrostring, "DX") == 0) {operando = &(registros->DX); return 1;}
+    else if (strcmp(registrostring, "EAX") == 0) {operando = &(registros->EAX); return 4;}
+    else if (strcmp(registrostring, "EBX") == 0) {operando = &(registros->EBX); return 4;}
+    else if (strcmp(registrostring, "ECX") == 0) {operando = &(registros->ECX); return 4;}
+    else if (strcmp(registrostring, "EDX") == 0) {operando = &(registros->EDX); return 4;}
+    else if (strcmp(registrostring, "SI") == 0) {operando = &(registros->SI); return 4;}
+    else if (strcmp(registrostring, "DI") == 0) {operando = &(registros->DI); return 4;}
+    else if (strcmp(registrostring, "PC") == 0) {operando = &(registros->PC); return 4;}
 }
 
 void decode(t_instruccion* instruccion, char* instruccionstring){
@@ -142,7 +142,7 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
             }
             operandoreg1[i] = '\0';
             i++;
-            decode_registro(operandoreg1, (void*)&(instruccion->valor1));
+            instruccion->size1 = decode_registro(operandoreg1, (void*)&(instruccion->valor1));
             break;
         case MEM_ALLOC:
         case MEM_FREE:
@@ -157,6 +157,7 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
             i++;
             operandonum1 = atoi(operandotemp1);
             instruccion->valor1 = (void*)operandonum1;
+            instruccion->size1 = 4;
             break;
         case MUTEX_CREATE:
         case MUTEX_LOCK:
@@ -170,9 +171,10 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
             operandostring1[i] = '\0';
             i++;
             instruccion->valor1 = (void*)operandostring1;
+            instruccion->size1 = (strlen(operandostring1)+1);
             break;        
     }
-    ////////////////////////////////////////////////7
+    ////////////////////////////////////////////////
     switch(instruccion->opcode){ //chequear para decodificar registros como el primer operando
         case NOOP:
         case EXIT:
@@ -189,13 +191,13 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
         case STDOUT:
         case STDIN:
             char* operandoreg2 = malloc(sizeof(strlen(instruccionstring)));
-            for(int j = 0;instruccionstring[i] != ' '; j++){
+            for(int j = 0;instruccionstring[i] != '\0'; j++){
                 operandoreg2[j] = instruccionstring[i];
                 i++;
             }
             operandoreg2[i] = '\0';
             i++;
-            decode_registro(operandoreg2, (void*)&(instruccion->valor2));
+            instruccion->size2 =decode_registro(operandoreg2, (void*)&(instruccion->valor2));
             break;
         case SET:    
         case MEM_ALLOC:
@@ -203,6 +205,7 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
         case JNZ:
         case INIT_PROC:
             uint32_t* operandonum2 = malloc(sizeof(uint32_t));
+
             char* operandotemp2 = malloc(sizeof(strlen(instruccionstring)));
             for(int j = 0;instruccionstring[i] != ' '; j++){
                 operandotemp2[j] = instruccionstring[i];
@@ -212,9 +215,63 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
             i++;
             *operandonum2 = atoi(operandotemp2);
             instruccion->valor2 = (void*)operandonum2;
+            instruccion->size2 = instruccion->size1;
             free(operandotemp2);
             break;   
     }
+}
+
+void execute(t_instruccion* instruccion, int conexion_kernel_scheduler){
+    switch(instruccion->opcode){
+        case NOOP:
+            break;
+        case SET:
+            set(instruccion->valor1, instruccion->valor2, instruccion->size1);
+            break;
+        case SUM:   
+            sum(instruccion->valor1, instruccion->valor2, instruccion->size1, instruccion->size2);
+            break;
+        case SUB:
+            sub(instruccion->valor1, instruccion->valor2, instruccion->size1, instruccion->size2);
+            break;
+        case JNZ:
+            jnz(instruccion->valor1, instruccion->size1, *(uint32_t*)(instruccion->valor2));
+            registros->PC--;
+            break;
+        case MUTEX_CREATE:
+        case MUTEX_LOCK:
+        case MUTEX_UNLOCK:
+            mutex(instruccion->valor1, instruccion->size1, instruccion->opcode, conexion_kernel_scheduler);
+            break;
+        case STDIN:
+        case STDOUT:
+            io(instruccion->valor1, instruccion->valor2, instruccion->size1, instruccion->size2,instruccion->opcode, conexion_kernel_scheduler);
+            break;
+        case MEM_ALLOC:
+            mem_alloc(*(uint32_t*)instruccion->valor1, *(uint32_t*)instruccion->valor2, conexion_kernel_scheduler);
+            break;
+        case MEM_FREE:
+            mem_free(*(uint32_t*)instruccion->valor1, conexion_kernel_scheduler);
+            break;
+        case SLEEP:
+            sleep_syscall(*(uint32_t*)instruccion->valor1, conexion_kernel_scheduler);
+            break;
+        case INIT_PROC:
+            init_proc(instruccion->valor1, instruccion->size1, *(uint32_t*)instruccion->valor2, conexion_kernel_scheduler);
+            break;
+        case EXIT:
+            exit_syscall(conexion_kernel_scheduler);
+            break;
+    };
+    registros->PC++;
+}
+
+void atender_interrupt(int conexion_kernel_scheduler){
+   t_paquete* interrupcion = recibir_paquete(conexion_kernel_scheduler);
+}
+
+void check_interrupt(){
+
 }
 
 int main(int argc, char* argv[]) {

@@ -8,6 +8,7 @@ extern t_config* config;
 extern char* nivel_log;
 extern char* puerto_k_s;
 extern char* ip_k_s;
+extern tipo_de_io tipo_io;
 
 void inicializar_config(char* path_config);
 void inicializar_logger();
