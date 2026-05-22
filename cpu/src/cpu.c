@@ -115,14 +115,12 @@ size_t decode_registro(char* registrostring, void** operando){
     return 0;
 }
 
-void decode(t_instruccion* instruccion, char* instruccionstring){
+char* decode(t_instruccion* instruccion, char* instruccionstring){
 
     memset(instruccion, 0, sizeof(t_instruccion));
 
-    
-
     int i = 0;
-    char opcodestring[15];
+    char opcodestring = malloc(strlen(instruccionstring)+1);
     for(;instruccionstring[i] != ' ' && instruccionstring[i] != '\0'; i++){
         opcodestring[i] = instruccionstring[i];
     }
@@ -246,6 +244,7 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
         default:
             break;   
     }
+    return opcodestring;
 }
 
 void execute(t_instruccion* instruccion, int conexion_kernel_scheduler){
@@ -302,6 +301,7 @@ void* recibir_interrupts(void* puntero_kernel_scheduler){
     int conexion_kernel_scheduler = *(int*) puntero_kernel_scheduler;
     while(1){
    t_paquete* interrupcion = recibir_paquete(conexion_kernel_scheduler);
+   log_info(logger, "## Interrupción recibida"
    pthread_mutex_lock(&mutex_cola_interrupts);
    queue_push(cola_interrupts, (void*)interrupcion);
    pthread_mutex_unlock(&mutex_cola_interrupts);
@@ -393,14 +393,20 @@ int main(int argc, char* argv[]) {
 
     recibir_pid_inicial(conexion_kernel_scheduler);
 
+    pedir_contexto(int conexion_kernel_memory);
+
     t_instruccion* instruccion_siguiente = malloc(sizeof(t_instruccion));
     char* instruccion_string;
+    char* opcode_string;
 
     while (1){
         instruccion_string = fetch(conexion_kernel_memory);
-        decode(instruccion_siguiente, instruccion_string);
-        free(instruccion_string);
+        log_info(logger, "## PID: %u - FETCH - Program Counter: %u", PID, registros->PC);
+        opcode_string = decode(instruccion_siguiente, instruccion_string);
         execute(instruccion_siguiente, conexion_kernel_scheduler);
+        log_info(logger, "## PID: %u - Ejecutando: %s - %s", PID, opcode_string , (instruccion_string + (strlen(opcode_string + 1)));
+        free(instruccion_string);
+        free(opcode_string);
         if (instruccion_siguiente->puedofreear1 == true) free(instruccion_siguiente->valor1);
         if (instruccion_siguiente->puedofreear2 == true) free(instruccion_siguiente->valor2);
         check_interrupts(conexion_kernel_memory);
