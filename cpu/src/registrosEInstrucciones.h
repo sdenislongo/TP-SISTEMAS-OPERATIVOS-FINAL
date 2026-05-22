@@ -9,8 +9,10 @@ typedef struct{
     op_code opcode; //puede ser uno de mis opcodes o el de la syscall 
     void* valor1;
     size_t size1;
+    bool puedofreear1;
     void* valor2;
     size_t size2;
+    bool puedofreear2;
 }t_instruccion;
 
 void set(void *reg, const void* valor, size_t size);
