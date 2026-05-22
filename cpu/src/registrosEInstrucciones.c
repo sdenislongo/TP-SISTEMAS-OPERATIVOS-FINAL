@@ -78,6 +78,7 @@ void jnz(void *reg, size_t size, uint32_t instruccion){
 
 void mutex(void *nombre, size_t size, op_code operacion, int conexion_kernel_scheduler){
     t_paquete* paquete = crear_paquete(operacion);
+    agregar_a_paquete(paquete, &size, sizeof(uint32_t));
     agregar_a_paquete(paquete, nombre, size);
     enviar_paquete(paquete, conexion_kernel_scheduler);
     eliminar_paquete(paquete);
@@ -86,24 +87,26 @@ void mutex(void *nombre, size_t size, op_code operacion, int conexion_kernel_sch
 void io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio, op_code operacion, int conexion_kernel_scheduler){
     t_paquete* paquete = crear_paquete(operacion);
     switch(sizedir){
-        case 1:
-            uint8_t* dirlogica8 = regdirlogica;
-            agregar_a_paquete(paquete, *dirlogica8, sizeof(*dirlogica8));
-            break;
-        case 4:
+        case 1:{
+            uint8_t* dirlogica = regdirlogica;
+            uint32_t loquesemanda = *dirlogica;
+            agregar_a_paquete(paquete, &loquesemanda, sizeof(uint32_t));
+            break;}
+        case 4:{
             uint32_t* dirlogica32 = regdirlogica;
-            agregar_a_paquete(paquete, *dirlogica32, sizeof(*dirlogica32));
-            break;
+            agregar_a_paquete(paquete, dirlogica32, sizeof(uint32_t));
+            break;}
     }
     switch(sizetamanio){
-        case 1:
-            uint8_t* tamanio8 = regtamanio;
-            agregar_a_paquete(paquete, *tamanio8, sizeof(*tamanio8));
-            break;
-        case 4:
+        case 1:{
+            uint8_t* tamanio = regtamanio;
+            uint32_t loquesemanda = *tamanio;
+            agregar_a_paquete(paquete, &loquesemanda, sizeof(uint32_t));
+            break;}
+        case 4:{
             uint32_t* tamanio32 = regtamanio;
-            agregar_a_paquete(paquete, *tamanio32, sizeof(*tamanio32));
-            break;
+            agregar_a_paquete(paquete, *tamanio32, sizeof(uint32_t));
+            break;}
     }
     enviar_paquete(paquete, conexion_kernel_scheduler);
     eliminar_paquete(paquete);
@@ -111,22 +114,22 @@ void io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio
 
 void mem_alloc(uint32_t idsegmento, uint32_t tamaniosegmento, int conexion_kernel_scheduler){
     t_paquete* paquete = crear_paquete(MEM_ALLOC);
-    agregar_a_paquete(paquete, idsegmento, sizeof(uint32_t));
-    agregar_a_paquete(paquete, tamaniosegmento, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &idsegmento, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &tamaniosegmento, sizeof(uint32_t));
     enviar_paquete(paquete, conexion_kernel_scheduler);
     eliminar_paquete(paquete);
 }
 
 void mem_free(uint32_t idsegmento, int conexion_kernel_scheduler){
-    t_paquete* paquete = crear_paquete(MEM_ALLOC);
-    agregar_a_paquete(paquete, idsegmento, sizeof(uint32_t));
+    t_paquete* paquete = crear_paquete(MEM_FREE);
+    agregar_a_paquete(paquete, &idsegmento, sizeof(uint32_t));
     enviar_paquete(paquete, conexion_kernel_scheduler);
     eliminar_paquete(paquete);
 }
 
 void sleep_syscall(uint32_t time, int conexion_kernel_scheduler){
     t_paquete* paquete = crear_paquete(SLEEP);
-    agregar_a_paquete(paquete, time, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &time, sizeof(uint32_t));
     enviar_paquete(paquete, conexion_kernel_scheduler);
     eliminar_paquete(paquete);
 }
@@ -138,9 +141,10 @@ void exit_syscall(int conexion_kernel_scheduler){
 }
 
 void init_proc(void* nombrearchivo, size_t sizenombre, uint32_t prioridad, int conexion_kernel_scheduler){
-    t_paquete* paquete = crear_paquete(EXIT);
+    t_paquete* paquete = crear_paquete(INIT_PROC);
+    agregar_a_paquete(paquete, &sizenombre, sizeof(uint32_t));
     agregar_a_paquete(paquete, nombrearchivo, sizenombre);
-    agregar_a_paquete(paquete, prioridad, sizeof(uint32_t));
+    agregar_a_paquete(paquete, &prioridad, sizeof(uint32_t));
     enviar_paquete(paquete, conexion_kernel_scheduler);
     eliminar_paquete(paquete);
 }
