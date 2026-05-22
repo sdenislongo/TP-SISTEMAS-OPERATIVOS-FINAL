@@ -35,35 +35,39 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 break;
             }
             case SLEEP:{
+                // SE DEBE BLOQUEAR PROCESO
+                agregar_cpu_libre(socket_cpu); // CHECKPOINT 2 
                 uint32_t milisegundos;
                 deserializar_numero(stream, &milisegundos);
                 t_pcb* proceso_solicitante = buscar_PCB_ejecutando_en_cpu(socket_cpu);
                 atender_sleep(proceso_solicitante, milisegundos, socket_cpu);
-                // SE DEBE BLOQUEAR PROCESO
-                agregar_cpu_libre(socket_cpu); // CHECKPOINT 2 
                 break;
             }
             case STDOUT:{
+                // SE DEBE BLOQUEAR PROCESO
+                agregar_cpu_libre(socket_cpu); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                
                 uint32_t tamanio_a_leer;
                 deserializar_numero(stream, &tamanio_a_leer);
                 char* direccion_logica;
                 deserializar_cadena(stream, &direccion_logica);
 
                 atender_stdout(tamanio_a_leer, direccion_logica);
-                // SE DEBE BLOQUEAR PROCESO
-                agregar_cpu_libre(socket_cpu); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                
                 free(direccion_logica);
                 break;
             }
             case STDIN:{
+                // SE DEBE BLOQUEAR PROCESO
+                agregar_cpu_libre(socket_cpu); 
+
                 uint32_t tamanio_a_leer;
                 deserializar_numero(stream, &tamanio_a_leer);
                 char* direccion_logica;
                 deserializar_cadena(stream, &direccion_logica);
 
-                atender_stdin(socket_cpu, tamanio_a_leer, direccion_logica);
-                // SE DEBE BLOQUEAR PROCESO
-                agregar_cpu_libre(socket_cpu); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                atender_stdin(socket_cpu, tamanio_a_leer, direccion_logica);// CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                
                 free(direccion_logica);
                 break;
             }
@@ -106,7 +110,7 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 free(nombre_mutex);
                 break;
             }
-            case -1:{
+            case -1 :{ 
                 log_warning(logger, "CPU %d desconectada", id_cpu);
                 return NULL;
             }
@@ -130,7 +134,7 @@ void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t 
     crear_proceso(path_instrucciones, prioridad, socket_cpu);
 }
 
-void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos, int socket){
+void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos){
     t_pedido_io* pedido_sleep = malloc(sizeof(t_pedido_io));
     pedido_sleep->tipo = IO_SLEEP;
     pedido_sleep->pid = proceso_solicitante->PID;
@@ -158,7 +162,17 @@ void atender_stdout(int socket, uint32_t tamanio_a_leer, char* direccion_logica)
 }
 
 void atender_stdin(int socket, uint32_t tamanio_a_leer, char* direccion_logica){
-    
+    t_pedido_io* pedido_stdout = malloc(sizeof(t_pedido_io));
+    pedido_stdout->tipo = IO_STDIN;
+    pedido_stdout->pid = proceso_solicitante->PID;
+    pedido_stdout->tamanio = tamanio_a_leer;
+    pedido_stdout->cadena = direccion_logica;
+
+    pthread_mutex_lock(&mutex_cola_io);
+    queue_push(cola_io, pedido_stdout);
+    pthread_mutex_unlock(&mutex_cola_io);
+
+    sem_post(&sem_hay_io_en_cola);
 }
 
 void atender_mem_alloc(uint32_t id_segmento, size_t tamanio){

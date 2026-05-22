@@ -36,5 +36,6 @@ void* atender_cliente(void* socket_recibido);
 
 void deserializar_cadena(void* stream, char** cadena);
 void deserializar_numero(void* stream, uint32_t* numero);
+void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado, uint32_t pid_actual)
 
 #endif

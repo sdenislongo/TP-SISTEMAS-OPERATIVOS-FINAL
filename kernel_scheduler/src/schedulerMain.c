@@ -192,4 +192,12 @@ void deserializar_numero(void* stream, uint32_t* numero){
     stream+= sizeof(uint32_t);
 } 
 
+void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado){
+    if(paquete_recibido->codigo_operacion != codigo_esperado){
+        log_error(logger, "ERROR AL RECIBIR PAQUETE: - Se esperaba op_code %d pero se recibió %d", codigo_esperado, paquete_recibido->codigo_operacion);
+        eliminar_paquete(paquete_recibido);
+        exit(EXIT_FAILURE);
+    }
+}
+
 

@@ -121,7 +121,6 @@ t_pcb* buscar_PCB_ejecutando_en_cpu(int socket_cpu){
 }
 
 
-/*
 void finalizar_nuevoPCB(int socket, char* motivo){
     t_pcb* nuevoPCB = buscar_nuevoPCB_en_cpu(socket);
     list_remove_element(lista_exec, nuevoPCB);
@@ -137,4 +136,3 @@ void finalizar_nuevoPCB(int socket, char* motivo){
     free(nuevoPCB->path_nuevoPCB);
     free(nuevoPCB);
 }
-*/
