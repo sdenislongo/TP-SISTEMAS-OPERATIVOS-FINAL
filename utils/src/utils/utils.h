@@ -94,23 +94,6 @@ typedef struct {
     t_buffer* buffer;
 } t_paquete;
 
-// Esto es para el STDIN, esto es lo que debe envíar el Kernel Scheduler al IO -----
-typedef struct {
-    uint32_t pid;
-    uint32_t cantidad_caracteres;
-}t_datos_stdin;
-
-typedef struct {
-    uint32_t pid;
-    size_t tamanio;
-    char* cadena;
-}t_datos_stdout;
-
-typedef struct {
-    uint32_t pid;
-    uint32_t milisegundos;
-}t_datos_sleep;
-
 typedef struct{
     uint32_t PC;
     uint8_t AX;

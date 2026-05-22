@@ -1,4 +1,8 @@
 #include "schedulerMain.h"
+#include "atencion_io_cpu.h"
+#include "atencion_cpu.h"
+#include "atencion_io.h"
+
 
 int main(int argc, char* argv[]) {
 
@@ -100,6 +104,25 @@ char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
     log_info(logger, "Kernel Scheduler escuchando conexiones en puerto %s", puerto_escucha);
 
 }
+
+
+ void inicializar_planificador(){
+    
+    //Inicializar colas y listas
+    cola_io = queue_create();
+    cola_cpus_libres = queue_create();
+    
+    //Inicializar mutex's
+    pthread_mutex_init(&mutex_cola_io, NULL);
+    pthread_mutex_init(&mutex_cpus_libres, NULL);
+
+    //Inicializar semaforos
+    sem_init(&sem_hay_io_en_cola,0,0);
+    sem_init(&sem_io_finalizada,0,0);
+    sem_init(&sem_cpus_libres,0,0);
+    
+ }
+
 
 //Aceptamos al cliente CPU o IO, por cada cliente se crea un hilo para atenderlo
 void aceptar_cliente() {

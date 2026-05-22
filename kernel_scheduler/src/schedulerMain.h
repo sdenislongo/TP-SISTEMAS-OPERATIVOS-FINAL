@@ -6,6 +6,7 @@
 #include "planificador.h"
 
 // ------------------Variables globales-----------------------
+
 extern t_config* config;
 extern t_log* logger;
 
@@ -14,6 +15,7 @@ extern char* path_proceso_inicial;
 
 extern int socket_ks_cliente;
 extern int socket_servidor;
+
 
 //------------------Funciones-----------------------
 

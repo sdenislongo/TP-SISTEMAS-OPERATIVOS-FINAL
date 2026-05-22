@@ -2,6 +2,7 @@
 
 #include "schedulerMain.h"
 #include "procesos.h"
+#include "atencion_io_cpu.h"
 
 t_queue* cola_cpus_libres;
 sem_t sem_cpus_libres; 
@@ -36,8 +37,8 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
             case SLEEP:{
                 uint32_t milisegundos;
                 deserializar_numero(stream, &milisegundos);
-
-                atender_sleep(milisegundos);
+                t_pcb* proceso_solicitante = buscar_PCB_ejecutando_en_cpu(socket_cpu);
+                atender_sleep(proceso_solicitante, milisegundos, socket_cpu);
                 // SE DEBE BLOQUEAR PROCESO
                 agregar_cpu_libre(socket_cpu); // CHECKPOINT 2 
                 break;
@@ -129,13 +130,20 @@ void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t 
     crear_proceso(path_instrucciones, prioridad, socket_cpu);
 }
 
-void atender_sleep(int socket, uint32_t milisegundos){
-    t_paquete* sleep = crear_paquete(DATA_IO);
-    agregar_a_paquete(sleep, milisegundos, sizeof(uint32_t));
-    enviar_paquete(sleep, socket);
+void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos, int socket){
+    t_pedido_io* pedido_sleep = malloc(sizeof(t_pedido_io));
+    pedido_sleep->tipo = IO_SLEEP;
+    pedido_sleep->pid = proceso_solicitante->PID;
+    pedido_sleep->milisegundos = milisegundos;
+    pedido_sleep->socket_cpu = socket;
 
-    recibir_paquete(socket);
+    pthread_mutex_lock(&mutex_cola_io);
+    queue_push(cola_io, pedido_sleep);
+    pthread_mutex_unlock(&mutex_cola_io);
 
+    sem_post(&sem_hay_io_en_cola);
+
+    sem_wait(&sem_io_finalizada);
 }
 
 void atender_stdout(int socket, uint32_t tamanio_a_leer, char* direccion_logica){
