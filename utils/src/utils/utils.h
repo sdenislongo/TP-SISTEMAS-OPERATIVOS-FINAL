@@ -46,6 +46,7 @@ typedef enum {
     LEER_MEMORIA,
     ESCRIBIR_MEMORIA,
     ESPACIO_LIBRE,
+    LECTURA_STDOUT,
     // Respuestas KM
     MEMORIA_OK,
     INSTRUCCION_RESP,

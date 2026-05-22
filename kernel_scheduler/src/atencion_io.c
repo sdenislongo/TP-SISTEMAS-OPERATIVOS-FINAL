@@ -25,9 +25,10 @@ void atender_IO(uint32_t id_io, int socket_cliente){
                 free(data_stdin);
                 break;
             }
-            else{
-
-            }
+            
+            pthread_mutex_lock(&mutex_cola_io);
+            queue_pop(cola_io);
+            pthread_mutex_unlock(&mutex_cola_io);
             
         }
         case IO_STDOUT:{
@@ -44,7 +45,7 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             pthread_mutex_unlock(&mutex_cola_io);
 
     // -------- Enviar paquete a kernel memory para leer de memoria la cadena que debo enviar a IO ---------------------------------------------------
-            t_paquete* paquete_a_kernel_memory = crear_paquete(DATA_IO);
+            t_paquete* paquete_a_kernel_memory = crear_paquete(LECTURA_STDOUT);
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->pid, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->tamanio, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->cadena, sizeof(uint32_t));
@@ -67,7 +68,7 @@ void atender_IO(uint32_t id_io, int socket_cliente){
 
             eliminar_paquete(paquete_respuesta);
 
-            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_sleep->pid); // Aca hay que evaluar si esta suspendido o no
+            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_stdout->pid); // Aca hay que evaluar si esta suspendido o no
                 
             free(data_stdout);
             break;
