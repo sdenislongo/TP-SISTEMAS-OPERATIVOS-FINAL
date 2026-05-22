@@ -3,6 +3,8 @@
 t_log* logger;
 uint32_t PID;
 t_registros* registros; 
+t_queue* cola_interrupts;
+pthread_mutex_t mutex_cola_interrupts; 
 
 void desempaquetar_registros(t_paquete* paquete){
     void* stream = paquete->buffer->stream;
@@ -172,7 +174,9 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
             i++;
             instruccion->valor1 = (void*)operandostring1;
             instruccion->size1 = (strlen(operandostring1)+1);
-            break;        
+            break;
+        default:
+            break;         
     }
     ////////////////////////////////////////////////
     switch(instruccion->opcode){ //chequear para decodificar registros como el primer operando
@@ -217,6 +221,8 @@ void decode(t_instruccion* instruccion, char* instruccionstring){
             instruccion->valor2 = (void*)operandonum2;
             instruccion->size2 = instruccion->size1;
             free(operandotemp2);
+            break;
+        default:
             break;   
     }
 }
@@ -262,16 +268,47 @@ void execute(t_instruccion* instruccion, int conexion_kernel_scheduler){
         case EXIT:
             exit_syscall(conexion_kernel_scheduler);
             break;
+        default:
+            break;
+        // falta MOV_IN, MOV_OUT Y MEM_COPY, pero requieren memory stick y mmu.
     };
     registros->PC++;
 }
 
-void atender_interrupt(int conexion_kernel_scheduler){
+
+
+void recibir_interrupts(void* puntero_kernel_scheduler){
+    int conexion_kernel_scheduler = *(int*) puntero_kernel_scheduler;
+    while(1){
    t_paquete* interrupcion = recibir_paquete(conexion_kernel_scheduler);
+   pthread_mutex_lock(&mutex_cola_interrupts);
+   queue_push(cola_interrupts, (void*)interrupcion);
+   pthread_mutex_unlock(&mutex_cola_interrupts);
+   }
 }
 
-void check_interrupt(){
+void check_interrupts(int conexion_kernel_memory){
+    while(!queue_is_empty(cola_interrupts)){
+        pthread_mutex_lock(&mutex_cola_interrupts);
+        t_paquete* paquete_interrupt = queue_pop(cola_interrupts);
+        pthread_mutex_unlock(&mutex_cola_interrupts);
+        atender_interrupts(paquete_interrupt, conexion_kernel_memory);
+    }
+}
 
+void atender_interrupts(t_paquete* paquete_interrupt, int conexion_kernel_memory){
+    void* stream = paquete_interrupt->buffer->stream;
+    guardar_contexto(conexion_kernel_memory);
+    memcpy(&PID, stream, sizeof(uint32_t));
+    pedir_contexto(conexion_kernel_memory);
+    eliminar_paquete(paquete_interrupt);
+}
+
+void recibir_pid_inicial(int conexion_kernel_scheduler){
+    t_paquete* pid_inicial = recibir_paquete(conexion_kernel_scheduler);
+    void* stream = pid_inicial->buffer->stream;
+    memcpy(&PID, stream, sizeof(uint32_t));
+    eliminar_paquete(pid_inicial);
 }
 
 int main(int argc, char* argv[]) {
@@ -312,6 +349,35 @@ int main(int argc, char* argv[]) {
         send(conexion_memory_stick, &numero_cpu, sizeof(int32_t), 0);
     } else{
         log_error(logger, "Error de conexion con Memory Stick");
+    }
+
+    cola_interrupts = queue_create();
+
+    pthread_mutex_init(&mutex_cola_interrupts, NULL);
+
+    pthread_t hilo_recibir_interrupts;
+
+    int* puntero_kernel_scheduler = malloc(sizeof(int));
+
+    *puntero_kernel_scheduler = conexion_kernel_scheduler;
+
+    if (conexion_kernel_memory || conexion_kernel_scheduler == -1){
+        return 1;
+    };
+
+    pthread_create(&hilo_recibir_interrupts, NULL, recibir_interrupts, (void*) puntero_kernel_scheduler);
+
+    recibir_pid_inicial(conexion_kernel_scheduler);
+
+    t_instruccion* instruccion_siguiente;
+    char* instruccion_string;
+
+    while (1){
+        instruccion_string = fetch(conexion_kernel_memory);
+        decode(instruccion_siguiente, instruccion_string);
+        free(instruccion_string);
+        execute(instruccion_siguiente, conexion_kernel_scheduler);
+        check_interrupts(conexion_kernel_memory);
     }
 
     log_destroy(logger);
