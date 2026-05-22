@@ -111,8 +111,8 @@ void atender_kernel_scheduler(int socket_cliente) {
             case MEM_ALLOC: op_mem_alloc(socket_cliente, paquete); break; //Nuevo segmento
             case MEM_FREE: op_mem_free(socket_cliente, paquete); break; //Eliminación de un segmento
             case FINALIZAR_PROCESO: op_finalizar_proceso(socket_cliente, paquete); break;
-            case SUSPENDER_PROCESO: //Para mas adelante
-            case DES_SUSPENDER_PROCESO: //Para mas adelante
+            case SUSPENDER_PROCESO: ; break;//Para mas adelante
+            case DES_SUSPENDER_PROCESO: ; break;//Para mas adelante
             default:
                 log_warning(logger, "Operación desconocida del KS: %d", paquete->codigo_operacion);
                 break;
