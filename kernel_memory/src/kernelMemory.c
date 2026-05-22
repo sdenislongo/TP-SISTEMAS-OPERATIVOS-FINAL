@@ -533,7 +533,7 @@ void op_mem_free(int socket_cliente, t_paquete* paquete){
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
-t_proceso_km* buscar_proceso(int pid) {
+t_proceso_km* buscar_proceso(uint32_t pid) {
     int cantidad = list_size(lista_procesos);
 
     for (int i = 0; i < cantidad; i++) {
