@@ -8,6 +8,7 @@ typedef struct {
     uint32_t pid;
     uint32_t milisegundos;   // para SLEEP
     uint32_t tamanio;        // para STDIN/STDOUT
+    uint32_t direccion_logica;
     char* cadena;            // para STDOUT
 } t_pedido_io;
 

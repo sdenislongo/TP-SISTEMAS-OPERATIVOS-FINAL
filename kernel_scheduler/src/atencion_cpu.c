@@ -18,6 +18,11 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
 
         t_pcb* proceso_actual = buscar_PCB_ejecutando_en_cpu(socket_cpu);
     
+        if(proceso_actual == NULL){
+            log_error(logger, "No hay proceso ejecutando en CPU %d", id_cpu);
+            eliminar_paquete(syscall);
+            continue;
+        }
 
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
             case EXIT:{
@@ -27,70 +32,71 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
             }
             case INIT_PROC:{
                 char* path_instrucciones;
-                deserializar_cadena(stream, &path_instrucciones);
+                deserializar_cadena(&stream, &path_instrucciones);
                 uint32_t prioridad;
-                deserializar_numero(stream, &prioridad);
+                deserializar_numero(&stream, &prioridad);
                 atender_iniciar_proceso(socket_cpu, path_instrucciones, prioridad);
                 free(path_instrucciones);
                 break;
             }
             case SLEEP:{
                 // SE DEBE BLOQUEAR PROCESO
-                agregar_cpu_libre(socket_cpu); // CHECKPOINT 2 
                 uint32_t milisegundos;
-                deserializar_numero(stream, &milisegundos);
-                t_pcb* proceso_solicitante = buscar_PCB_ejecutando_en_cpu(socket_cpu);
-                atender_sleep(proceso_solicitante, milisegundos);
+                deserializar_numero(&stream, &milisegundos);
+                atender_sleep(proceso_actual, milisegundos);
+                agregar_cpu_libre(socket_cpu);
                 break;
             }
             case STDOUT:{
                 // SE DEBE BLOQUEAR PROCESO
-                agregar_cpu_libre(socket_cpu); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 
+                uint32_t direccion_logica;
+                deserializar_numero(&stream, &direccion_logica);
                 uint32_t tamanio_a_leer;
-                deserializar_numero(stream, &tamanio_a_leer);
-                char* direccion_logica;
-                deserializar_cadena(stream, &direccion_logica);
+                deserializar_numero(&stream, &tamanio_a_leer);
+                // ← sin free de la direccion_logica, IO se encarga
 
-                t_pcb* proceso_solicitante = buscar_PCB_ejecutando_en_cpu(socket_cpu);
-                atender_stdout(proceso_solicitante, tamanio_a_leer, direccion_logica);
+                atender_stdout(proceso_actual, tamanio_a_leer, direccion_logica);
+
+                agregar_cpu_libre(socket_cpu); 
                 
-                free(direccion_logica);
                 break;
             }
             case STDIN:{
                 // SE DEBE BLOQUEAR PROCESO
+
+                uint32_t direccion_logica;
+                deserializar_numero(&stream, &direccion_logica);
+                uint32_t tamanio_a_leer;
+                deserializar_numero(&stream, &tamanio_a_leer);
+                // ← sin free de la direccion_logica, IO se encarga
+
+                atender_stdin(proceso_actual, tamanio_a_leer, direccion_logica);// CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                
                 agregar_cpu_libre(socket_cpu); 
 
-                uint32_t tamanio_a_leer;
-                deserializar_numero(stream, &tamanio_a_leer);
-                char* direccion_logica;
-                deserializar_cadena(stream, &direccion_logica);
-                t_pcb* proceso_solicitante = buscar_PCB_ejecutando_en_cpu(socket_cpu);
-                atender_stdin(proceso_solicitante, tamanio_a_leer, direccion_logica);// CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-                
-                free(direccion_logica);
                 break;
             }
             case MEM_ALLOC:{
                 uint32_t id_segmento;
-                deserializar_numero(stream, &id_segmento);
+                deserializar_numero(&stream, &id_segmento);
                 uint32_t tamanio;
-                deserializar_numero(stream, &tamanio);
+                deserializar_numero(&stream, &tamanio);
 
                 atender_mem_alloc(id_segmento, tamanio);
                 break;
             }
             case MEM_FREE:{
                 uint32_t id_segmento;
-                deserializar_numero(stream, &id_segmento);
+                deserializar_numero(&stream, &id_segmento);
 
                 atender_mem_free(id_segmento);
                 break;
             }
             case MUTEX_CREATE:{
                 char* nombre_mutex;
-                deserializar_cadena(stream, &nombre_mutex);
+                deserializar_cadena(&stream, &nombre_mutex);
 
                 atender_creacion_mutex(nombre_mutex); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 free(nombre_mutex);
@@ -98,15 +104,16 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
             }
             case MUTEX_LOCK:{
                 char* nombre_mutex;
-                deserializar_cadena(stream, &nombre_mutex);
+                deserializar_cadena(&stream, &nombre_mutex);
                 atender_lock_mutex(nombre_mutex); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 //Se maneja en su interior si se bloquea el proceso o no
+                agregar_cpu_libre(socket_cpu); 
                 free(nombre_mutex);
                 break;
             }
             case MUTEX_UNLOCK:{
                 char* nombre_mutex;
-                deserializar_cadena(stream, &nombre_mutex);
+                deserializar_cadena(&stream, &nombre_mutex);
                 atender_unlock_mutex(nombre_mutex); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 free(nombre_mutex);
                 break;
@@ -148,12 +155,13 @@ void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos){
     sem_post(&sem_hay_io_en_cola);
 }
 
-void atender_stdout(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, char* direccion_logica){
+void atender_stdout(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, uint32_t direccion_logica){
     t_pedido_io* pedido_stdout = malloc(sizeof(t_pedido_io));
-    pedido_stdout->tipo = IO_SLEEP;
+    pedido_stdout->tipo = IO_STDOUT;
     pedido_stdout->pid = proceso_solicitante->PID;
     pedido_stdout->tamanio = tamanio_a_leer;
-    pedido_stdout->cadena = direccion_logica;
+    pedido_stdout->direccion_logica = direccion_logica;
+
 
     pthread_mutex_lock(&mutex_cola_io);
     queue_push(cola_io, pedido_stdout);
@@ -162,12 +170,12 @@ void atender_stdout(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, char* d
     sem_post(&sem_hay_io_en_cola);
 }
 
-void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, char* direccion_logica){
+void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_escribir, uint32_t direccion_logica){
     t_pedido_io* pedido_stdout = malloc(sizeof(t_pedido_io));
     pedido_stdout->tipo = IO_STDIN;
     pedido_stdout->pid = proceso_solicitante->PID;
-    pedido_stdout->tamanio = tamanio_a_leer;
-    pedido_stdout->cadena = direccion_logica;
+    pedido_stdout->tamanio = tamanio_a_escribir;
+    pedido_stdout->direccion_logica = direccion_logica;
 
     pthread_mutex_lock(&mutex_cola_io);
     queue_push(cola_io, pedido_stdout);
