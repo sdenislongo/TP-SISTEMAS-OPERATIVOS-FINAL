@@ -41,6 +41,8 @@ char* estado_to_string(estado_proceso estado);
 
 void destruir_pcb(t_pcb* proceso);
 
+t_pcb* buscar_PCB_ejecutando_en_cpu(int socket_cpu);
+
 
 
 #endif

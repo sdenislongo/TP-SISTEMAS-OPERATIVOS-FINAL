@@ -16,6 +16,7 @@ extern int socket_ks_cliente;
 extern int socket_servidor;
 
 //------------------Funciones-----------------------
+
 void validarArgumentos(int argc, char* argv[]);
 
 void inicializarScheduler(void);
@@ -26,6 +27,12 @@ void iniciarServidorScheduler(void);
 
 void aceptar_cliente(void);
 
-void* atender_cliente(void* arg);
+void* atender_cliente(void* socket_recibido);
+
+
+// Funciones para recibir paquetes especificos
+
+void deserializar_cadena(void* stream, char** cadena);
+void deserializar_numero(void* stream, uint32_t* numero);
 
 #endif

@@ -84,7 +84,7 @@ void agregar_ready(t_pcb* proceso)
     sem_post(&sem_ready);
 }
 
-|/*void pasar_new_ready(){
+/*void pasar_new_ready(){
     t_pcb* proceso = queue_pop(cola_new);
     
     proceso->estado = ESTADO_READY;
