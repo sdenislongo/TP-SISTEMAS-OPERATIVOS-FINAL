@@ -1,4 +1,8 @@
 #include "schedulerMain.h"
+#include "atencion_io_cpu.h"
+#include "atencion_cpu.h"
+#include "atencion_io.h"
+
 
 int main(int argc, char* argv[]) {
 
@@ -17,7 +21,7 @@ int main(int argc, char* argv[]) {
 
     iniciar_planificadores();
 
-    crear_proceso(path_proceso_inicial, 0, socket_ks_cliente);
+    crear_proceso(path_proceso_inicial, 0, socket_km_servidor);
 
     log_debug(logger, "Kernel Scheduler listo para aceptar CPUs e IO");
 
@@ -57,23 +61,23 @@ void conexionKernelMemory() {
     char* puerto = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
     char* ip = config_get_string_value(config, "IP_KERNEL_MEMORY");
    
-    socket_ks_cliente = iniciar_cliente(ip, puerto);
+    socket_km_servidor = iniciar_cliente(ip, puerto);
 
-    if (socket_ks_cliente == -1) {
+    if (socket_km_servidor == -1) {
         log_error(logger, "No se pudo conectar a Kernel Memory");
         log_destroy(logger);
         config_destroy(config);
         exit(EXIT_FAILURE);
     }
 
-    bool handshake_exito = handshake_cliente(socket_ks_cliente, ID_KERNEL_SCHEDULER);
+    bool handshake_exito = handshake_cliente(socket_km_servidor, ID_KERNEL_SCHEDULER);
 
     if (handshake_exito) {
         log_info(logger, "## Conectado a Kernel Memory");
     } else {
         log_error(logger, "Handshake rechazado por Kernel Memory");
 
-        close(socket_ks_cliente);
+        close(socket_km_servidor);
         log_destroy(logger);
         config_destroy(config);
 
@@ -90,7 +94,7 @@ char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
     if (socket_servidor == -1) {
         log_error(logger, "No se pudo iniciar el servidor del Kernel Scheduler");
 
-        close(socket_ks_cliente);
+        close(socket_km_servidor);
         log_destroy(logger);
         config_destroy(config);
 
@@ -100,6 +104,24 @@ char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
     log_info(logger, "Kernel Scheduler escuchando conexiones en puerto %s", puerto_escucha);
 
 }
+
+
+ void inicializar_planificador(){
+    
+    //Inicializar colas y listas
+    cola_io = queue_create();
+    cola_cpus_libres = queue_create();
+    
+    //Inicializar mutex's
+    pthread_mutex_init(&mutex_cola_io, NULL);
+    pthread_mutex_init(&mutex_cpus_libres, NULL);
+
+    //Inicializar semaforos
+    sem_init(&sem_hay_io_en_cola,0,0);
+    sem_init(&sem_cpus_libres,0,0);
+    
+ }
+
 
 //Aceptamos al cliente CPU o IO, por cada cliente se crea un hilo para atenderlo
 void aceptar_cliente() {
@@ -123,9 +145,63 @@ void aceptar_cliente() {
     }
 }
 
+void* atender_cliente(void* socket_recibido) {
+    int socket_cliente = *(int*)socket_recibido;
+    free(socket_recibido);
+    
+    int32_t tipo_modulo = handshake_servidor(socket_cliente);
+
+    switch (tipo_modulo){
+        case ID_IO:
+            int32_t id_io;
+            recv(socket_cliente, &id_io, sizeof(int32_t), MSG_WAITALL);
+            log_info(logger, "## IO %d Conectado", id_io);
+            atender_IO(id_io, socket_cliente);
+            break;
+        case ID_CPU:
+            int32_t id_cpu;
+            recv(socket_cliente, &id_cpu, sizeof(int32_t), MSG_WAITALL);
+            log_info(logger, "## CPU %d Conectada", id_cpu);
+            atender_CPU(id_cpu, socket_cliente);
+            break;
+        case -1:
+            log_warning(logger, "Handshake inválido");
+            close(socket_cliente);
+            break;
+        }
+    close(socket_cliente);
+    return NULL;
+}
 
 
 
+<<<<<<< HEAD
 
+=======
+// Funciones de deserializacion -------------------------------------------------------------------------------------------------
+
+void deserializar_cadena(void* stream, char** cadena){
+    size_t tamanio_path;
+    memcpy(&tamanio_path, stream, sizeof(size_t));
+    stream += sizeof(size_t);
+                
+    *cadena = malloc(tamanio_path);
+    memcpy(*cadena, stream, tamanio_path);
+    stream += tamanio_path;
+}
+
+void deserializar_numero(void* stream, uint32_t* numero){
+    memcpy(numero, stream, sizeof(uint32_t));
+    stream+= sizeof(uint32_t);
+} 
+
+void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado){
+    if(paquete_recibido->codigo_operacion != codigo_esperado){
+        log_error(logger, "ERROR AL RECIBIR PAQUETE: - Se esperaba op_code %d pero se recibió %d", codigo_esperado, paquete_recibido->codigo_operacion);
+        eliminar_paquete(paquete_recibido);
+        exit(EXIT_FAILURE);
+    }
+}
+>>>>>>> a0b744a86f9c1f64327622a37c2e2f323ef4f7cb
 
 

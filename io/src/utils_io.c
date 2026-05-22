@@ -1,5 +1,7 @@
 #include "io.h"
 
+
+
 //-------------------------------------------------------------------------------------
 
 void inicializar_config(char* path_config){
@@ -90,3 +92,16 @@ void atender_sleep(uint32_t pid, uint32_t milisegundos, int socket){
 };
 
 //-------------------------------------------------------------------------------------
+
+tipo_de_io transformar_string_a_enum_io(char* tipo){
+    if(strcmp(tipo,"STDIN") == 0){
+        return IO_STDIN;
+    } 
+    else if(strcmp(tipo,"STDOUT") == 0){
+        return IO_STDOUT;
+    }
+    else if(strcmp(tipo,"SLEEP") == 0){
+        return IO_SLEEP;
+    }
+    break;
+}
