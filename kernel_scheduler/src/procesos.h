@@ -26,6 +26,7 @@ typedef struct {
     int socket_cpu;         // CPU asignada,o es -1 si no tiene
     char* path_proceso;     // path del proceso 
     size_t tamanio_path;    // Tamaño del path del proceso
+    pthread_mutex_t mutex_estado; // Mutex para proteger el acceso al estado del proceso
 }t_pcb;
 
 extern uint32_t contador_procesos;
