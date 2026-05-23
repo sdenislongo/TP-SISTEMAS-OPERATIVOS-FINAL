@@ -152,6 +152,28 @@ void pasar_ready_a_exec(t_pcb* proceso, int socket_cpu)
     enviar_proceso_a_cpu(proceso, socket_cpu);
 }
 
+void pasar_block_a_ready(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede pasar BLOCK -> READY: proceso NULL");
+        return;
+    }
+
+    cambiar_estado(proceso, ESTADO_READY);
+
+    pthread_mutex_lock(&mutex_block);
+    list_remove_by_condition(lista_block, (void*) proceso);
+    pthread_mutex_unlock(&mutex_block);
+
+    log_debug(logger,
+              "PID %u removido de lista BLOCK - Tamaño lista BLOCK: %d",
+              proceso->PID,
+              list_size(lista_block));
+
+    agregar_ready(proceso);
+}
+
+
 void* planificador_corto_plazo(void* arg)
 {
     char* algoritmo = config_get_string_value(config_kernel, "PLANIFICATION_ALGORITHM");
