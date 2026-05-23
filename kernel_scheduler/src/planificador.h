@@ -3,6 +3,7 @@
 
 #include "utils/utils.h"
 #include "schedulerMain.h"
+#include "procesos.h"
 
 //---------STURCTS----------------
 typedef struct {

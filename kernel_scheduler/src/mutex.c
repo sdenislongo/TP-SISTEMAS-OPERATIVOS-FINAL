@@ -4,8 +4,8 @@ bool wait_pseudo_mutex(pseudo_mutex_t* mutex, t_pcb* proceso){
     mutex->valor--;
     if(mutex->valor < 0){
         queue_push(mutex->cola, proceso);
-        bloquear_proceso(proceso); //SE BLOQUEA EL PROCESO (FALTA ESTO PENDEJO)
-        chequearPrioridad(proceso); //SE CHEQUEA SI HAY INVERSION DE PRIORIDADES (POR OBVIAMENTE FALTABA)
+        // bloquear_proceso(proceso); SE BLOQUEA EL PROCESO (FALTA ESTO PENDEJO)
+        // chequearPrioridad(proceso); SE CHEQUEA SI HAY INVERSION DE PRIORIDADES (POR OBVIAMENTE FALTABA)
         return true;
     }
     else{
@@ -19,7 +19,7 @@ void signal_pseudo_mutex(pseudo_mutex_t* mutex){
     if(mutex->valor <= 0 && !queue_is_empty(mutex->cola)){
         t_pcb* proceso = queue_pop(mutex->cola);
         mutex->proceso_act = proceso;
-        desbloquear_proceso(proceso); // SE DESBLOQUEA EL PROCESO (FALTA HACER)
+        // desbloquear_proceso(proceso);  SE DESBLOQUEA EL PROCESO (FALTA HACER)
     }
     return;
 }

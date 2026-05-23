@@ -14,7 +14,7 @@ typedef struct{
     t_pcb* proceso_act;
 }pseudo_mutex_t;
 
-void signal_pseudo_mutex(pseudo_mutex_t* mutex, t_pcb* proceso);
-void wait_pseudo_mutex(pseudo_mutex_t* mutex, t_pcb* proceso);
+void signal_pseudo_mutex(pseudo_mutex_t* mutex);
+bool wait_pseudo_mutex(pseudo_mutex_t* mutex, t_pcb* proceso);
 
 #endif

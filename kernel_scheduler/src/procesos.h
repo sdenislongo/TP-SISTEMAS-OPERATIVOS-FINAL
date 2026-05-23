@@ -44,7 +44,7 @@ void destruir_pcb(t_pcb* proceso);
 
 t_pcb* buscar_PCB_ejecutando_en_cpu(int socket_cpu);
 
-void finalizar_proceso(int socket, char* motivo)
+void finalizar_proceso(int socket, char* motivo);
 
 
 
