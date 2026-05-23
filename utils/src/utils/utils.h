@@ -35,9 +35,11 @@ typedef enum {
     PAQUETE,
     // Operaciones KS -> KM o CPU (sobre procesos)
     CREAR_PROCESO,
-    FINALIZAR_NUEVO_PCB,
+    FINALIZAR_PROCESO,
     EXEC_PROCESO,
     BLOCK_PROCESO,
+    SUSPENDER_PROCESO,
+    DES_SUSPENDER_PROCESO,
     // Operaciones CPU -> KM
     FETCH_INSTRUCCION,
     PEDIR_CONTEXTO,

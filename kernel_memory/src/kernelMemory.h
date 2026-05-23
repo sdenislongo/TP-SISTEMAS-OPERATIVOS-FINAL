@@ -19,7 +19,7 @@ typedef struct {
 } t_proceso_km;
 
 typedef struct {
-    int      id_segmento;
+    uint32_t      id_segmento;
     uint32_t base;
     uint32_t limite;
 } t_segmento;
@@ -40,11 +40,14 @@ void op_guardar_contexto(int socket_cliente, t_paquete* paquete);
 void op_leer_memoria(int socket_cliente, t_paquete* paquete);
 void op_escribir_memoria(int socket_cliente, t_paquete* paquete);
 void op_espacio_libre(int socket_cliente, t_paquete* paquete);
+void op_mem_alloc(int socket_cliente, t_paquete* paquete);
+void op_mem_free(int socket_cliente, t_paquete* paquete);
+void op_finalizar_proceso(int socket_cliente, t_paquete* paquete);
 
 
 
 // Helpers
-t_proceso_km* buscar_proceso(int pid);
+t_proceso_km* buscar_proceso(uint32_t pid);
 t_list*        cargar_instrucciones(const char* path);
 void          liberar_proceso(t_proceso_km* p);
 void          serializar_registros(t_paquete* paquete, t_registros* regs);

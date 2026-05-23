@@ -111,10 +111,12 @@ char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
     //Inicializar colas y listas
     cola_io = queue_create();
     cola_cpus_libres = queue_create();
+    lista_pseudo_mutex = list_create();
     
     //Inicializar mutex's
     pthread_mutex_init(&mutex_cola_io, NULL);
     pthread_mutex_init(&mutex_cpus_libres, NULL);
+    pthread_mutex_init(&mutex_lista_pseudo_mutex, NULL);
 
     //Inicializar semaforos
     sem_init(&sem_hay_io_en_cola,0,0);
@@ -152,23 +154,26 @@ void* atender_cliente(void* socket_recibido) {
     int32_t tipo_modulo = handshake_servidor(socket_cliente);
 
     switch (tipo_modulo){
-        case ID_IO:
+        case ID_IO:{
             int32_t id_io;
             recv(socket_cliente, &id_io, sizeof(int32_t), MSG_WAITALL);
             log_info(logger, "## IO %d Conectado", id_io);
             atender_IO(id_io, socket_cliente);
             break;
-        case ID_CPU:
+        }
+        case ID_CPU:{
             int32_t id_cpu;
             recv(socket_cliente, &id_cpu, sizeof(int32_t), MSG_WAITALL);
             log_info(logger, "## CPU %d Conectada", id_cpu);
             atender_CPU(id_cpu, socket_cliente);
             break;
-        case -1:
+        }
+        case -1:{
             log_warning(logger, "Handshake inválido");
             close(socket_cliente);
             break;
         }
+    }
     close(socket_cliente);
     return NULL;
 }
@@ -180,19 +185,19 @@ void* atender_cliente(void* socket_recibido) {
 =======
 // Funciones de deserializacion -------------------------------------------------------------------------------------------------
 
-void deserializar_cadena(void* stream, char** cadena){
+void deserializar_cadena(void** stream, char** cadena){
     size_t tamanio_path;
-    memcpy(&tamanio_path, stream, sizeof(size_t));
-    stream += sizeof(size_t);
+    memcpy(&tamanio_path, *stream, sizeof(size_t));
+    *stream += sizeof(size_t);
                 
     *cadena = malloc(tamanio_path);
-    memcpy(*cadena, stream, tamanio_path);
-    stream += tamanio_path;
+    memcpy(*cadena, *stream, tamanio_path);
+    *stream += tamanio_path;
 }
 
-void deserializar_numero(void* stream, uint32_t* numero){
-    memcpy(numero, stream, sizeof(uint32_t));
-    stream+= sizeof(uint32_t);
+void deserializar_numero(void** stream, uint32_t* numero){
+    memcpy(numero, *stream, sizeof(uint32_t));
+    *stream+= sizeof(uint32_t);
 } 
 
 void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado){
