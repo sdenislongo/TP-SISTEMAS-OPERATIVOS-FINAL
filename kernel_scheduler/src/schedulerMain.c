@@ -111,10 +111,12 @@ char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
     //Inicializar colas y listas
     cola_io = queue_create();
     cola_cpus_libres = queue_create();
+    lista_pseudo_mutex = list_create();
     
     //Inicializar mutex's
     pthread_mutex_init(&mutex_cola_io, NULL);
     pthread_mutex_init(&mutex_cpus_libres, NULL);
+    pthread_mutex_init(&mutex_lista_pseudo_mutex, NULL);
 
     //Inicializar semaforos
     sem_init(&sem_hay_io_en_cola,0,0);

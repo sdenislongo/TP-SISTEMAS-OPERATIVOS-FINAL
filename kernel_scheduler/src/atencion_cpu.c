@@ -105,16 +105,15 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
             case MUTEX_LOCK:{
                 char* nombre_mutex;
                 deserializar_cadena(&stream, &nombre_mutex);
-                atender_lock_mutex(nombre_mutex); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                atender_lock_mutex(nombre_mutex, proceso_actual, socket_cpu); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 //Se maneja en su interior si se bloquea el proceso o no
-                agregar_cpu_libre(socket_cpu); 
                 free(nombre_mutex);
                 break;
             }
             case MUTEX_UNLOCK:{
                 char* nombre_mutex;
                 deserializar_cadena(&stream, &nombre_mutex);
-                atender_unlock_mutex(nombre_mutex); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                atender_unlock_mutex(nombre_mutex, proceso_actual); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 free(nombre_mutex);
                 break;
             }
@@ -193,15 +192,73 @@ void atender_mem_free(uint32_t id_segmento){
 }
 
 void atender_creacion_mutex(char* nombre_mutex){
+    
+    pthread_mutex_lock(&mutex_lista_pseudo_mutex);
+    
+    if(buscar_mutex(nombre_mutex) != NULL){
+        pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
+        log_warning(logger, "Mutex %s ya existe", nombre_mutex);
+        return;
+    }
+    
+    pseudo_mutex_t* mutex_nuevo = malloc(sizeof(pseudo_mutex_t));
+    mutex_nuevo->nombre = strdup(nombre_mutex);
+    mutex_nuevo->valor = 1;
+    mutex_nuevo->cola = queue_create();
+    mutex_nuevo->proceso_act = NULL;
+
+    list_add(lista_pseudo_mutex, mutex_nuevo);
+
+    pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
+
+    log_info(logger, "Mutex %s creado", nombre_mutex);
 
 }
 
-void atender_lock_mutex(char* nombre_mutex){
-    
+void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
+
+    pthread_mutex_lock(&mutex_lista_pseudo_mutex);
+
+    pseudo_mutex_t* mutex = buscar_mutex(nombre_mutex);
+    if(mutex == NULL){
+        pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
+        log_warning(logger, "Mutex %s no existe", nombre_mutex);
+        return;
+    }
+
+    bool se_bloquea = wait_pseudo_mutex(mutex, proceso);
+
+    pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
+
+    if(se_bloquea){
+        agregar_cpu_libre(cpu);
+    }
+
+    return;
 }
 
-void atender_unlock_mutex(char* nombre_mutex){
+void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
     
+    pthread_mutex_lock(&mutex_lista_pseudo_mutex);
+
+    pseudo_mutex_t* mutex = buscar_mutex(nombre_mutex);
+    if(mutex == NULL){
+        pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
+        log_warning(logger, "Mutex %s no existe", nombre_mutex);
+        return;
+    }
+
+    if(mutex->proceso_act != proceso){ // VERIFICO SI NO HUBO NINGUN ERROR Y UN PROCESO ENTRO A LA ZONA CRITICA SIN MI PERMISO UWU
+    pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
+    log_warning(logger, "Proceso %d no es dueño del mutex %s", proceso->PID, nombre_mutex);
+    return;
+    }
+
+    signal_pseudo_mutex(mutex);
+
+    pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
+
+    return;
 }
 
 // Funciones auxiliares
@@ -216,4 +273,6 @@ void agregar_cpu_libre(int socket_cpu){
     pthread_mutex_unlock(&mutex_cpus_libres);
 
     sem_post(&sem_cpus_libres);
+
+    return;
 }
