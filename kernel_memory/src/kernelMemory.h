@@ -7,6 +7,11 @@ t_log* logger;
 char*   path_pseudocodigos;
 int     instruction_delay_ms;
 
+// Memoria global
+uint32_t memoria_total;
+uint32_t memoria_libre_total;
+uint32_t proxima_base_global; //donde comienza el proximo stick cuando se conecta
+
 // Procesos
 t_list* lista_procesos;
 pthread_mutex_t mutex_procesos;
