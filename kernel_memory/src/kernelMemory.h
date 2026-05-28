@@ -7,8 +7,17 @@ t_log* logger;
 char*   path_pseudocodigos;
 int     instruction_delay_ms;
 
-t_list*         lista_procesos;
+// Procesos
+t_list* lista_procesos;
 pthread_mutex_t mutex_procesos;
+
+// Memory sticks
+t_list* lista_memory_sticks;
+pthread_mutex_t mutex_memory_sticks;
+
+// Huecos libres
+t_list* tabla_huecos;
+pthread_mutex_t mutex_huecos;
 
 
 typedef struct {
@@ -20,9 +29,27 @@ typedef struct {
 
 typedef struct {
     uint32_t id_segmento;
-    uint32_t base;
+    uint32_t base; // Dirección física global
     uint32_t limite;
 } t_segmento;
+
+typedef struct {
+    int id;
+    uint32_t base_global; // Inicio dentro de la memoria global
+    uint32_t tamanio;
+    char* ip;
+    char* puerto;
+    int socket;
+} t_memory_stick;
+
+// Hueco libre en memoria global
+typedef struct {
+
+    uint32_t base;
+
+    uint32_t tamanio;
+
+} t_hueco;
 
 
 void* atender_cliente(void* arg);
