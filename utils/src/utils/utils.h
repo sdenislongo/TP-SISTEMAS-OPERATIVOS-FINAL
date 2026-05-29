@@ -51,6 +51,8 @@ typedef enum {
     LECTURA_STDOUT,
     ESCRITURA_STDIN,
     // Respuestas KM
+    MEMORIA_CORRUPTA,
+    NUEVA_MEMORIA,
     MEMORIA_OK,
     INSTRUCCION_RESP,
     CONTEXTO_RESP,

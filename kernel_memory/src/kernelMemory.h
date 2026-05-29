@@ -24,6 +24,9 @@ pthread_mutex_t mutex_memory_sticks;
 t_list* tabla_huecos;
 pthread_mutex_t mutex_huecos;
 
+int socket_kernel_scheduler;
+pthread_mutex_t mutex_socket_ks;
+
 
 typedef struct {
     uint32_t          PID;
@@ -49,11 +52,8 @@ typedef struct {
 
 // Hueco libre en memoria global
 typedef struct {
-
     uint32_t base;
-
     uint32_t tamanio;
-
 } t_hueco;
 
 
