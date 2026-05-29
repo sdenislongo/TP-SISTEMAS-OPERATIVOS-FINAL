@@ -75,3 +75,47 @@ t_registros deserializar_registros(t_paquete* paquete, int* offset) {
 
     return regs;
 }
+
+
+void consolidar_huecos(t_list* tabla_huecos) {
+    if (list_size(tabla_huecos) <= 1){
+        return;
+    }
+    bool hubo_cambios;
+
+    do {
+        hubo_cambios = false;
+
+        for (int i = 0; i < list_size(tabla_huecos) - 1; i++) {
+
+            t_hueco* h1 = list_get(tabla_huecos, i);
+
+            for (int j = i + 1; j < list_size(tabla_huecos); j++) {
+
+                t_hueco* h2 = list_get(tabla_huecos, j);
+
+                // h1 seguido de h2
+                if (h1->base + h1->tamanio == h2->base) {
+
+                    h1->tamanio += h2->tamanio;
+                    list_remove(tabla_huecos, j);
+                    free(h2);
+                    hubo_cambios = true;
+                    break;
+                }
+
+                // h2 seguido de h1
+                if (h2->base + h2->tamanio == h1->base) {
+
+                    h2->tamanio += h1->tamanio;
+                    list_remove(tabla_huecos, i);
+                    free(h1);
+                    hubo_cambios = true;
+                    break;
+                }
+            }
+            if (hubo_cambios)
+                break;
+        }
+    } while (hubo_cambios);
+}
