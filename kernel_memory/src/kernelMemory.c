@@ -32,10 +32,29 @@ int main(int argc, char* argv[]) {
     lista_procesos = list_create();
     pthread_mutex_init(&mutex_procesos, NULL);
 
+    lista_memory_sticks = list_create();
+    pthread_mutex_init(&mutex_memory_sticks, NULL);
+
+    tabla_huecos = list_create();
+    pthread_mutex_init(&mutex_huecos, NULL);
+
+    memoria_total = 0;
+    memoria_libre_total = 0;
+    proxima_base_global = 0;
+
+
 
     int socket_servidor = iniciar_servidor(puerto);
     if (socket_servidor == -1) {
-        log_error(logger, "No se pudo iniciar el servidor del Kernel Scheduler");
+        log_error(logger, "No se pudo iniciar el servidor del Kernel Memory");
+        pthread_mutex_destroy(&mutex_procesos);
+        pthread_mutex_destroy(&mutex_memory_sticks);
+        pthread_mutex_destroy(&mutex_huecos);
+        list_destroy(lista_procesos);
+        list_destroy(lista_memory_sticks);
+        list_destroy(tabla_huecos);
+        config_destroy(config);
+        log_destroy(logger);
         config_destroy(config);
         log_destroy(logger);
         return EXIT_FAILURE;
@@ -56,7 +75,11 @@ int main(int argc, char* argv[]) {
     }
 
     pthread_mutex_destroy(&mutex_procesos);
+    pthread_mutex_destroy(&mutex_memory_sticks);
+    pthread_mutex_destroy(&mutex_huecos);
     list_destroy_and_destroy_elements(lista_procesos, (void*)liberar_proceso);
+    list_destroy_and_destroy_elements(lista_memory_sticks, free);
+    list_destroy_and_destroy_elements(tabla_huecos, free);
     close(socket_servidor);
     log_destroy(logger);
     config_destroy(config);
