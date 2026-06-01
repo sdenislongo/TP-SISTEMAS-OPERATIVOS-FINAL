@@ -261,7 +261,6 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
 
             log_warning(logger, "Memory Stick %d desconectado - memoria corrupta", ms->id);
 
-            // TODO:
             // Avisar al Kernel Scheduler que la memoria quedó corrupta
 
             pthread_mutex_lock(&mutex_memory_sticks);
