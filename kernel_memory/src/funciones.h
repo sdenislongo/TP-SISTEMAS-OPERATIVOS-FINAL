@@ -13,7 +13,7 @@ void consolidar_huecos(t_list* tabla_huecos);
 t_memory_stick* buscar_memory_stick_por_direccion(uint32_t direccion_global);
 
 t_hueco* buscar_hueco(uint32_t tamanio);
-
+uint32_t espacio_libre_total();
 void compactar_memoria();
 
 #endif

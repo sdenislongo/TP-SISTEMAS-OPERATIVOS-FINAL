@@ -40,6 +40,7 @@ typedef enum {
     BLOCK_PROCESO,
     SUSPENDER_PROCESO,
     DES_SUSPENDER_PROCESO,
+    CPUS_DESALOJADAS,
     // Operaciones CPU -> KM
     FETCH_INSTRUCCION,
     PEDIR_CONTEXTO,
@@ -56,6 +57,8 @@ typedef enum {
     MEMORIA_OK,
     INSTRUCCION_RESP,
     CONTEXTO_RESP,
+    INICIAR_COMPACTACION,
+    FIN_COMPACTACION,
     // Operaciones KS <-> IO
     DATA_IO,
     IO_FINALIZADA,

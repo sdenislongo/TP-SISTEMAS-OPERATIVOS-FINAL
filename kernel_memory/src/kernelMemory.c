@@ -17,6 +17,7 @@ t_list* tabla_huecos;
 pthread_mutex_t mutex_huecos;
 int socket_kernel_scheduler;
 pthread_mutex_t mutex_socket_ks;
+char* allocation_strategy;
 
 
 int main(int argc, char* argv[]) {
@@ -43,6 +44,7 @@ int main(int argc, char* argv[]) {
     char* puerto         = config_get_string_value(config, "PUERTO");
     path_pseudocodigos     = config_get_string_value(config, "SCRIPTS_BASEPATH");
     instruction_delay_ms = config_get_int_value(config, "INSTRUCTION_DELAY");
+    allocation_strategy = config_get_string_value(config, "ALLOCATION_STRATEGY");
 
 
     lista_procesos = list_create();

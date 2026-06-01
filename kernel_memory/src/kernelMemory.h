@@ -27,6 +27,8 @@ extern pthread_mutex_t mutex_huecos;
 extern int socket_kernel_scheduler;
 extern pthread_mutex_t mutex_socket_ks;
 
+extern char* allocation_strategy;
+
 
 typedef struct {
     uint32_t          PID;

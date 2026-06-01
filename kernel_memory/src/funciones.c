@@ -119,3 +119,40 @@ void consolidar_huecos(t_list* tabla_huecos) {
         }
     } while (hubo_cambios);
 }
+
+
+
+t_hueco* buscar_hueco(uint32_t tamanio) {
+    t_hueco* elegido = NULL;
+
+    for (int i = 0; i < list_size(tabla_huecos); i++) {
+        t_hueco* h = list_get(tabla_huecos, i);
+        if (h->tamanio < tamanio) continue;  //Continue salta a la siguiente iteración
+
+        if (!elegido) {
+            elegido = h;
+            continue;
+        }
+
+        if (strcmp(allocation_strategy, "BEST") == 0) {
+            // Best Fit: el más chico que entre
+            if (h->tamanio < elegido->tamanio)
+                elegido = h;
+        } else {
+            // Worst Fit: el más grande
+            if (h->tamanio > elegido->tamanio)
+                elegido = h;
+        }
+    }
+    return elegido;
+}
+
+
+uint32_t espacio_libre_total() {
+    uint32_t total = 0;
+    for (int i = 0; i < list_size(tabla_huecos); i++) {
+        t_hueco* h = list_get(tabla_huecos, i);
+        total += h->tamanio;
+    }
+    return total;
+}
