@@ -13,8 +13,8 @@ t_log* logger;
 
 void inicializar_configuracion(char* path_config);
 void inicializar_logs();
-void* inicializar_memory_stick(int tamanio);
-void enviar_tamanio_memory_stick(int socket_kernel_memory, int tamanio);
+void* inicializar_memory_stick(uint32_t tamanio);
+void enviar_tamanio_memory_stick(int socket_kernel_memory, uint32_t tamanio);
 void* atender_cpu(void* socket_recibido);
 
 #endif // MEMORY_STICK_MAIN_H`

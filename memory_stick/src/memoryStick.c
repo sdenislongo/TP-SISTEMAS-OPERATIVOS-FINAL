@@ -9,7 +9,7 @@ int main(int argc, char* argv[]) {
     }
     
     //cambiamos el segundo argumento a un numero entero para usarlo como tamanio de memoria
-    int tamanio = atoi(argv[2]);
+    uint32_t tamanio = atoi(argv[2]);
     
     //Validamos que venga un tamanio de memoria correcto 
     if(tamanio <= 0){
@@ -143,7 +143,7 @@ void inicializar_logs() {
 }
 
 //inicializar_memory_stick(tamanio);
-void* inicializar_memory_stick(int tamanio) {
+void* inicializar_memory_stick(uint32_t tamanio) {
     void* memoria = malloc(tamanio);
 
     if (memoria == NULL) {
@@ -157,9 +157,9 @@ void* inicializar_memory_stick(int tamanio) {
     return memoria;
 }
 
-void enviar_tamanio_memory_stick(int socket_kernel_memory, int tamanio) {
+void enviar_tamanio_memory_stick(int socket_kernel_memory, uint32_t tamanio) {
     t_paquete* paquete = crear_paquete();
-    agregar_a_paquete(paquete, &tamanio, sizeof(int));
+    agregar_a_paquete(paquete, &tamanio, sizeof(uint32_t));
     enviar_paquete(paquete, socket_kernel_memory);
     eliminar_paquete(paquete);
 

@@ -3,6 +3,22 @@
 #include "funciones.h"
 
 
+t_log* logger;
+char*   path_pseudocodigos;
+int     instruction_delay_ms;
+uint32_t memoria_total;
+uint32_t memoria_libre_total;
+uint32_t proxima_base_global;
+t_list* lista_procesos;
+pthread_mutex_t mutex_procesos;
+t_list* lista_memory_sticks;
+pthread_mutex_t mutex_memory_sticks;
+t_list* tabla_huecos;
+pthread_mutex_t mutex_huecos;
+int socket_kernel_scheduler;
+pthread_mutex_t mutex_socket_ks;
+
+
 int main(int argc, char* argv[]) {
     //saludar("kernel_memory");
     if (argc < 2) {
@@ -112,8 +128,8 @@ void* atender_cliente(void* socket_recibido) {
         atender_cpu(socket_cliente, id_cpu);
 
     } else if (tipo_modulo == ID_MEMORY_STICK) {
-        int32_t tamanio;
-        recv(socket_cliente, &tamanio, sizeof(int32_t), MSG_WAITALL);
+        uint32_t tamanio;
+        recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
         log_info(logger, "## Memory Stick de %d bytes Conectada", tamanio);
         atender_memory_stick(socket_cliente, tamanio);
 
@@ -182,7 +198,7 @@ void atender_cpu(int socket_cliente, int32_t id_cpu) {
     
 }
 
-void atender_memory_stick(int socket_cliente, int32_t tamanio) {
+void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
 
     t_memory_stick* ms = malloc(sizeof(t_memory_stick));
 
@@ -247,12 +263,8 @@ void atender_memory_stick(int socket_cliente, int32_t tamanio) {
             // Avisar al Kernel Scheduler que la memoria quedó corrupta
 
             pthread_mutex_lock(&mutex_memory_sticks);
-
             list_remove_element(lista_memory_sticks, ms);
-
             pthread_mutex_unlock(&mutex_memory_sticks);
-
-            free(ms);
 
             pthread_mutex_lock(&mutex_socket_ks);
             t_paquete* aviso = crear_paquete(MEMORIA_CORRUPTA);
@@ -260,6 +272,7 @@ void atender_memory_stick(int socket_cliente, int32_t tamanio) {
             eliminar_paquete(aviso);
             pthread_mutex_unlock(&mutex_socket_ks);
 
+            free(ms);
             break;
         }
         eliminar_paquete(paquete);

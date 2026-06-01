@@ -3,29 +3,29 @@
 
 #include <utils/utils.h>
 
-t_log* logger;
-char*   path_pseudocodigos;
-int     instruction_delay_ms;
+extern t_log* logger;
+extern char*   path_pseudocodigos;
+extern int     instruction_delay_ms;
 
 // Memoria global
-uint32_t memoria_total;
-uint32_t memoria_libre_total;
-uint32_t proxima_base_global; //donde comienza el proximo stick cuando se conecta
+extern uint32_t memoria_total;
+extern uint32_t memoria_libre_total;
+extern uint32_t proxima_base_global; //donde comienza el proximo stick cuando se conecta
 
 // Procesos
-t_list* lista_procesos;
-pthread_mutex_t mutex_procesos;
+extern t_list* lista_procesos;
+extern pthread_mutex_t mutex_procesos;
 
 // Memory sticks
-t_list* lista_memory_sticks;
-pthread_mutex_t mutex_memory_sticks;
+extern t_list* lista_memory_sticks;
+extern pthread_mutex_t mutex_memory_sticks;     //TENGO QUE PONERLES EXTERN A ESTAS VARIABLES Y DECLARARLAS AFUERA DEL MAIN DE KERNELMEMORY.C? o ASI ESTA BIEN???
 
 // Huecos libres
-t_list* tabla_huecos;
-pthread_mutex_t mutex_huecos;
+extern t_list* tabla_huecos;
+extern pthread_mutex_t mutex_huecos;
 
-int socket_kernel_scheduler;
-pthread_mutex_t mutex_socket_ks;
+extern int socket_kernel_scheduler;
+extern pthread_mutex_t mutex_socket_ks;
 
 
 typedef struct {
@@ -60,7 +60,7 @@ typedef struct {
 void* atender_cliente(void* arg);
 void  atender_kernel_scheduler(int socket_cliente);
 void  atender_cpu(int socket_cliente, int32_t id_cpu);
-void  atender_memory_stick(int socket_cliente);
+void  atender_memory_stick(int socket_cliente, uint32_t tamanio);
 void  atender_swap(int socket_cliente);
 
 
