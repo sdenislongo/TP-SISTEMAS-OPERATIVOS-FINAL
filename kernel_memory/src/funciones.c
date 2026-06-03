@@ -156,3 +156,67 @@ uint32_t espacio_libre_total() {
     }
     return total;
 }
+
+bool comparar_base(void* a, void* b) {
+    t_segmento* s1 = (t_segmento*)a;
+    t_segmento* s2 = (t_segmento*)b;
+    return s1->base < s2->base;
+}
+
+
+
+void compactar_memoria() {
+    uint32_t cursor = 0;
+
+    pthread_mutex_lock(&mutex_procesos);
+    pthread_mutex_lock(&mutex_huecos);
+
+    // Primero recolecto todos los segmentos de todos los procesos
+    t_list* todos_los_segmentos = list_create();
+    for (int i = 0; i < list_size(lista_procesos); i++) {
+        t_proceso_km* proc = list_get(lista_procesos, i);
+        for (int j = 0; j < list_size(proc->tabla_segmentos); j++) {
+            list_add(todos_los_segmentos, list_get(proc->tabla_segmentos, j));
+        }
+    }
+
+    // Ordenar por base de menor a mayor
+    list_sort(todos_los_segmentos, (void*)comparar_base);
+
+    // Ahora compactar en orden correcto
+    for (int i = 0; i < list_size(todos_los_segmentos); i++) {
+        t_segmento* seg = list_get(todos_los_segmentos, i);
+        if (seg->base != cursor) {
+            mover_segmento(seg->base, cursor, seg->limite);
+            seg->base = cursor;
+        }
+        cursor += seg->limite;
+    }
+
+    list_destroy(todos_los_segmentos); // solo destruir la lista, no los elementos
+
+    // Reconstruir tabla de huecos
+    pthread_mutex_lock(&mutex_huecos);
+    list_destroy_and_destroy_elements(tabla_huecos, free);
+    tabla_huecos = list_create();
+
+    if (cursor < memoria_total) {
+        t_hueco* hueco = malloc(sizeof(t_hueco));
+        hueco->base    = cursor;
+        hueco->tamanio = memoria_total - cursor;
+        list_add(tabla_huecos, hueco);
+    }
+    pthread_mutex_unlock(&mutex_huecos);
+    pthread_mutex_unlock(&mutex_procesos);
+}
+
+
+// Mueve datos de una base a otra en los Memory Sticks
+void mover_segmento(uint32_t base_origen, uint32_t base_destino, uint32_t tamanio) {
+    // Leer del origen
+    void* buffer = malloc(tamanio);
+    leer_de_memoria(base_origen, tamanio, buffer);
+    // Escribir en el destino
+    escribir_en_memoria(base_destino, tamanio, buffer);
+    free(buffer);
+}

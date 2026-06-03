@@ -15,5 +15,7 @@ t_memory_stick* buscar_memory_stick_por_direccion(uint32_t direccion_global);
 t_hueco* buscar_hueco(uint32_t tamanio);
 uint32_t espacio_libre_total();
 void compactar_memoria();
+bool comparar_base(void* a, void* b);
+void mover_segmento(uint32_t base_origen, uint32_t base_destino, uint32_t tamanio);
 
 #endif
