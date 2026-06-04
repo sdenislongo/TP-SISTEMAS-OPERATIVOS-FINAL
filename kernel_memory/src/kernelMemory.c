@@ -18,6 +18,10 @@ pthread_mutex_t mutex_huecos;
 int socket_kernel_scheduler;
 pthread_mutex_t mutex_socket_ks;
 char* allocation_strategy;
+pthread_mutex_t mutex_memoria;
+pthread_mutex_t mutex_compactacion;
+pthread_cond_t  cond_compactacion;
+int             compaction_delay_ms;
 
 
 int main(int argc, char* argv[]) {
@@ -45,6 +49,7 @@ int main(int argc, char* argv[]) {
     path_pseudocodigos     = config_get_string_value(config, "SCRIPTS_BASEPATH");
     instruction_delay_ms = config_get_int_value(config, "INSTRUCTION_DELAY");
     allocation_strategy = config_get_string_value(config, "ALLOCATION_STRATEGY");
+    compaction_delay_ms = config_get_int_value(config, "COMPACTION_DELAY");
 
 
     lista_procesos = list_create();
@@ -59,6 +64,10 @@ int main(int argc, char* argv[]) {
     socket_kernel_scheduler = -1;
     pthread_mutex_init(&mutex_socket_ks, NULL);
 
+    pthread_mutex_init(&mutex_memoria, NULL);
+    pthread_mutex_init(&mutex_compactacion, NULL);
+    pthread_cond_init(&cond_compactacion, NULL);
+
     memoria_total = 0;
     memoria_libre_total = 0;
     proxima_base_global = 0;
@@ -72,6 +81,9 @@ int main(int argc, char* argv[]) {
         pthread_mutex_destroy(&mutex_memory_sticks);
         pthread_mutex_destroy(&mutex_huecos);
         pthread_mutex_destroy(&mutex_socket_ks);
+        pthread_mutex_destroy(&mutex_memoria);
+        pthread_mutex_destroy(&mutex_compactacion);
+        pthread_cond_destroy(&cond_compactacion);
         list_destroy(lista_procesos);
         list_destroy(lista_memory_sticks);
         list_destroy(tabla_huecos);
@@ -100,6 +112,9 @@ int main(int argc, char* argv[]) {
     pthread_mutex_destroy(&mutex_memory_sticks);
     pthread_mutex_destroy(&mutex_huecos);
     pthread_mutex_destroy(&mutex_socket_ks);
+    pthread_mutex_destroy(&mutex_memoria);
+    pthread_mutex_destroy(&mutex_compactacion);
+    pthread_cond_destroy(&cond_compactacion);
     list_destroy_and_destroy_elements(lista_procesos, (void*)liberar_proceso);
     list_destroy_and_destroy_elements(lista_memory_sticks, free);
     list_destroy_and_destroy_elements(tabla_huecos, free);
@@ -165,6 +180,11 @@ void atender_kernel_scheduler(int socket_cliente) {
             case MEM_ALLOC: op_mem_alloc(socket_cliente, paquete); break; //Nuevo segmento
             case MEM_FREE: op_mem_free(socket_cliente, paquete); break; //Eliminación de un segmento
             case FINALIZAR_PROCESO: op_finalizar_proceso(socket_cliente, paquete); break;
+            case CPUS_DESALOJADAS: 
+                pthread_mutex_lock(&mutex_compactacion);
+                pthread_cond_signal(&cond_compactacion);
+                pthread_mutex_unlock(&mutex_compactacion);
+                break;
             case SUSPENDER_PROCESO: ; break;//Para mas adelante
             case DES_SUSPENDER_PROCESO: ; break;//Para mas adelante
             default:
@@ -214,6 +234,8 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
 
     ms->tamanio = tamanio;
 
+    pthread_mutex_lock(&mutex_memoria);
+
     list_add(lista_memory_sticks, ms);
 
     proxima_base_global += tamanio;
@@ -239,6 +261,7 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
     consolidar_huecos(tabla_huecos);
 
     pthread_mutex_unlock(&mutex_huecos);
+    pthread_mutex_unlock(&mutex_memoria);
 
     log_info(logger, "## Memory Stick %d conectado - Base: %u - Tamaño: %u", ms->id, ms->base_global, ms->tamanio);
 
@@ -280,6 +303,8 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
     }
 
 }
+
+
 
 void atender_swap(int socket_cliente) {
    while (1) {

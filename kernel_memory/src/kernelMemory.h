@@ -27,6 +27,12 @@ extern pthread_mutex_t mutex_huecos;
 extern int socket_kernel_scheduler;
 extern pthread_mutex_t mutex_socket_ks;
 
+extern pthread_mutex_t mutex_memoria; // protege memoria_libre_total y operaciones
+
+extern pthread_mutex_t mutex_compactacion;
+extern pthread_cond_t  cond_compactacion;
+extern int             compaction_delay_ms;
+
 extern char* allocation_strategy;
 
 

@@ -245,46 +245,152 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
     memcpy(&tamanio, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
+    // Tomamos mutex_memoria para bloquear otras asignaciones/liberaciones
+    pthread_mutex_lock(&mutex_memoria);
+
+    // Buscamos el proceso con el mutex tomado para que no desaparezca
     pthread_mutex_lock(&mutex_procesos);
 
     t_proceso_km* proc = buscar_proceso(pid);
 
     if (!proc) {
         pthread_mutex_unlock(&mutex_procesos);
-
-        log_error(logger, "## PID: %d - Proceso inexistente para MEM_ALLOC", pid);
-
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(logger, "## PID: %u - Proceso inexistente para MEM_ALLOC", pid);
         t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
         enviar_paquete(resp, socket_cliente);
         eliminar_paquete(resp);
         return;
     }
 
-    t_segmento* nuevo_segmento = malloc(sizeof(t_segmento));
+    // Buscar hueco
+    pthread_mutex_lock(&mutex_huecos);
+    t_hueco* hueco = buscar_hueco(tamanio);
 
-    nuevo_segmento->id_segmento = id_segmento;
+    if (hueco) {
+        // Hay hueco contiguo → asignar
+        t_segmento* seg = malloc(sizeof(t_segmento));
+        seg->id_segmento = id_segmento;
+        seg->base        = hueco->base;
+        seg->limite      = tamanio;
 
-    // MOCK para checkpoint 2
-    nuevo_segmento->base = 0;
+        hueco->base    += tamanio;
+        hueco->tamanio -= tamanio;
+        if (hueco->tamanio == 0) {
+            list_remove_element(tabla_huecos, hueco);
+            free(hueco);
+        }
+        pthread_mutex_unlock(&mutex_huecos);
 
-    nuevo_segmento->limite = tamanio;
+        list_add(proc->tabla_segmentos, seg);
+        pthread_mutex_unlock(&mutex_procesos);
 
-    list_add(proc->tabla_segmentos, nuevo_segmento);
+        memoria_libre_total -= tamanio;
+        pthread_mutex_unlock(&mutex_memoria);
 
-    pthread_mutex_unlock(&mutex_procesos);
+        log_info(logger, "## PID: %u - Segmento Creado %u - Tamaño: %u", pid, id_segmento, tamanio);
 
-    log_info(logger, "## PID: %d - Segmento Creado %d - Tamaño: %u", pid, id_segmento, tamanio );
+        t_paquete* resp = crear_paquete(MEMORIA_OK);
+        agregar_a_paquete(resp, &seg->base,   sizeof(uint32_t));
+        agregar_a_paquete(resp, &seg->limite, sizeof(uint32_t));
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
 
-    t_paquete* resp = crear_paquete(MEMORIA_OK);
+    } else if (memoria_libre_total >= tamanio) {
+        // No hay hueco contiguo pero hay espacio total → compactar
 
-    agregar_a_paquete(resp, &nuevo_segmento->base, sizeof(uint32_t));
-    agregar_a_paquete(resp, &nuevo_segmento->limite, sizeof(uint32_t));
+        pthread_mutex_unlock(&mutex_huecos);
+        pthread_mutex_unlock(&mutex_procesos);
+        // mutex_memoria sigue tomado para bloquear otros alloc/free
 
-    enviar_paquete(resp, socket_cliente);
-    eliminar_paquete(resp);
+        // Avisar al KS que necesitamos compactar
+        pthread_mutex_lock(&mutex_socket_ks);
+        t_paquete* aviso = crear_paquete(INICIAR_COMPACTACION);
+        enviar_paquete(aviso, socket_kernel_scheduler);
+        eliminar_paquete(aviso);
+        pthread_mutex_unlock(&mutex_socket_ks);
 
+        // Esperar confirmación del KS de que desalojó las CPUs
+        pthread_mutex_lock(&mutex_compactacion);
+        pthread_cond_wait(&cond_compactacion, &mutex_compactacion);
+        pthread_mutex_unlock(&mutex_compactacion);
 
-    //NO VERSION FINAL, REQUIERE DE MEMORY STICKS
+        // Compactar
+        log_info(logger, "## Inicio de compactación");
+        usleep(compaction_delay_ms);
+        compactar_memoria();
+        log_info(logger, "## Fin de compactación");
+
+        // Avisar al KS que terminó
+        pthread_mutex_lock(&mutex_socket_ks);
+        t_paquete* fin = crear_paquete(FIN_COMPACTACION);
+        enviar_paquete(fin, socket_kernel_scheduler);
+        eliminar_paquete(fin);
+        pthread_mutex_unlock(&mutex_socket_ks);
+
+        // Buscar hueco después de compactar
+        pthread_mutex_lock(&mutex_huecos);
+        t_hueco* hueco_nuevo = buscar_hueco(tamanio);
+
+        if (!hueco_nuevo) {
+            pthread_mutex_unlock(&mutex_huecos);
+            pthread_mutex_unlock(&mutex_memoria);
+            log_error(logger, "## PID: %u - Sin hueco después de compactar", pid);
+            t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+            enviar_paquete(resp, socket_cliente);
+            eliminar_paquete(resp);
+            return;
+        }
+
+        t_segmento* seg = malloc(sizeof(t_segmento));
+        seg->id_segmento = id_segmento;
+        seg->base        = hueco_nuevo->base;
+        seg->limite      = tamanio;
+
+        hueco_nuevo->base    += tamanio;
+        hueco_nuevo->tamanio -= tamanio;
+        if (hueco_nuevo->tamanio == 0) {
+            list_remove_element(tabla_huecos, hueco_nuevo);
+            free(hueco_nuevo);
+        }
+        pthread_mutex_unlock(&mutex_huecos);
+
+        pthread_mutex_lock(&mutex_procesos);
+        proc = buscar_proceso(pid); // re-buscar porque puede haber desaparecido
+        if (!proc) {
+            pthread_mutex_unlock(&mutex_procesos);
+            pthread_mutex_unlock(&mutex_memoria);
+            free(seg);
+            log_error(logger, "## PID: %u - Proceso desapareció durante compactación", pid);
+            t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+            enviar_paquete(resp, socket_cliente);
+            eliminar_paquete(resp);
+            return;
+        }
+        list_add(proc->tabla_segmentos, seg);
+        pthread_mutex_unlock(&mutex_procesos);
+
+        memoria_libre_total -= tamanio;
+        pthread_mutex_unlock(&mutex_memoria);
+
+        log_info(logger, "## PID: %u - Segmento Creado %u - Tamaño: %u", pid, id_segmento, tamanio);
+
+        t_paquete* resp = crear_paquete(MEMORIA_OK);
+        agregar_a_paquete(resp, &seg->base,   sizeof(uint32_t));
+        agregar_a_paquete(resp, &seg->limite, sizeof(uint32_t));
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+
+    } else {
+        // No hay espacio suficiente
+        pthread_mutex_unlock(&mutex_huecos);
+        pthread_mutex_unlock(&mutex_procesos);
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(logger, "## PID: %u - Sin espacio para segmento de tamaño %u", pid, tamanio);
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+    }
 
 }
 
