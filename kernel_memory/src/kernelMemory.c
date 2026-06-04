@@ -22,6 +22,7 @@ pthread_mutex_t mutex_memoria;
 pthread_mutex_t mutex_compactacion;
 pthread_cond_t  cond_compactacion;
 int             compaction_delay_ms;
+uint32_t segment_max_size;
 
 
 int main(int argc, char* argv[]) {
@@ -50,6 +51,7 @@ int main(int argc, char* argv[]) {
     instruction_delay_ms = config_get_int_value(config, "INSTRUCTION_DELAY");
     allocation_strategy = config_get_string_value(config, "ALLOCATION_STRATEGY");
     compaction_delay_ms = config_get_int_value(config, "COMPACTION_DELAY");
+    segment_max_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
 
 
     lista_procesos = list_create();
@@ -210,7 +212,6 @@ void atender_cpu(int socket_cliente, int32_t id_cpu) {
             case FETCH_INSTRUCCION: op_fetch_instruccion(socket_cliente, paquete); break;
             case PEDIR_CONTEXTO:    op_pedir_contexto(socket_cliente, paquete);    break;
             case GUARDAR_CONTEXTO:  op_guardar_contexto(socket_cliente, paquete);  break;
-            //case MOV_IN:      op_leer_memoria(socket_cliente, paquete);      break;
             default:
                 log_warning(logger, "Operación desconocida de CPU %d: %d", id_cpu, paquete->codigo_operacion);
                 break;

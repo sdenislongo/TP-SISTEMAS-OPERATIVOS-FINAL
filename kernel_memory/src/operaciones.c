@@ -245,6 +245,17 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
     memcpy(&tamanio, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
+    if (tamanio > segment_max_size) {
+
+        log_error(logger, "## PID: %u - MEM_ALLOC rechazado. Tamaño solicitado: %u - Máximo permitido: %u", pid, tamanio, segment_max_size);
+
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+
+        return;
+    }
+
     // Tomamos mutex_memoria para bloquear otras asignaciones/liberaciones
     pthread_mutex_lock(&mutex_memoria);
 
