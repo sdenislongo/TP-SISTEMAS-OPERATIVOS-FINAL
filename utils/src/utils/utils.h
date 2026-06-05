@@ -117,6 +117,12 @@ typedef struct{
     uint32_t DI;
 }t_registros;
 
+typedef struct {
+    uint32_t id_segmento;
+    uint32_t base; // Dirección física global
+    uint32_t limite;
+} t_segmento;
+
 // --------------------------------------------------------------------------------
 
 /*------------------------FUNCTIONS--------------------------- */
