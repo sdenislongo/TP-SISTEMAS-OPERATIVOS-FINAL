@@ -59,6 +59,7 @@ typedef enum {
     CONTEXTO_RESP,
     INICIAR_COMPACTACION,
     FIN_COMPACTACION,
+    LEER_MS,
     // Operaciones KS <-> IO
     DATA_IO,
     IO_FINALIZADA,
