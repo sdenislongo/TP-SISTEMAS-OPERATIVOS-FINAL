@@ -10,7 +10,9 @@ void          serializar_registros(t_paquete* paquete, t_registros* regs);
 t_registros   deserializar_registros(t_paquete* paquete, int* offset);
 
 void consolidar_huecos(t_list* tabla_huecos);
-t_memory_stick* buscar_memory_stick_por_direccion(uint32_t direccion_global);
+t_memory_stick* buscar_memory_stick(uint32_t dir_fisica_global);
+void*           leer_de_memoria(uint32_t base_global, uint32_t tamanio);
+void            escribir_en_memoria(uint32_t base_global, void* datos, uint32_t tamanio);
 
 t_hueco* buscar_hueco(uint32_t tamanio);
 uint32_t espacio_libre_total();
