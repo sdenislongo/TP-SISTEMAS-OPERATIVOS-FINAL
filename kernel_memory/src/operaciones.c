@@ -417,60 +417,75 @@ void op_mem_free(int socket_cliente, t_paquete* paquete){
     memcpy(&id_segmento, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
+    pthread_mutex_lock(&mutex_memoria);
     pthread_mutex_lock(&mutex_procesos);
 
     t_proceso_km* proc = buscar_proceso(pid);
 
     if (!proc) {
-
         pthread_mutex_unlock(&mutex_procesos);
-
-        log_error(logger, "## PID: %d - MEM_FREE sobre proceso inexistente", pid);
-
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(logger, "## PID: %u - Proceso inexistente para MEM_FREE", pid);
         t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
         enviar_paquete(resp, socket_cliente);
         eliminar_paquete(resp);
-
         return;
     }
 
-    bool encontrado = false;
+    // Buscar el segmento en la tabla del proceso
+    t_segmento* seg = NULL;
+    int indice = -1;
 
     for (int i = 0; i < list_size(proc->tabla_segmentos); i++) {
 
-        t_segmento* seg = list_get(proc->tabla_segmentos, i);
+        t_segmento* s = list_get(proc->tabla_segmentos, i);
 
-        if (seg->id_segmento == id_segmento) {
-
-            list_remove(proc->tabla_segmentos, i);
-
-            free(seg);
-
-            encontrado = true;
-
+        if (s->id_segmento == id_segmento) {
+            seg = s;
+            indice = i;
             break;
         }
     }
 
-    pthread_mutex_unlock(&mutex_procesos);
-
-    if (!encontrado) {
-
-        log_error(logger, "## PID: %d - Segmento %d inexistente", pid, id_segmento);
-
+    if (!seg) {
+        pthread_mutex_unlock(&mutex_procesos);
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(logger, "## PID: %u - Segmento %u inexistente", pid, id_segmento);
         t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
         enviar_paquete(resp, socket_cliente);
         eliminar_paquete(resp);
-
         return;
     }
 
-    log_info(logger, "## PID: %d - Segmento Eliminado %d", pid, id_segmento );
+    // Guardar base y limite antes de liberar
+    uint32_t base_liberada   = seg->base;
+    uint32_t tamanio_liberado = seg->limite;
+
+    // Eliminar el segmento de la tabla del proceso
+    list_remove(proc->tabla_segmentos, indice);
+    free(seg);
+
+    pthread_mutex_unlock(&mutex_procesos);
+
+    // Crear un nuevo hueco con el espacio liberado
+    t_hueco* hueco = malloc(sizeof(t_hueco));
+    hueco->base    = base_liberada;
+    hueco->tamanio = tamanio_liberado;
+
+    pthread_mutex_lock(&mutex_huecos);
+    list_add(tabla_huecos, hueco);
+    consolidar_huecos(tabla_huecos);
+    pthread_mutex_unlock(&mutex_huecos);
+
+    // Actualizar memoria libre
+    memoria_libre_total += tamanio_liberado;
+
+    pthread_mutex_unlock(&mutex_memoria);
+
+    log_info(logger, "## PID: %u - Segmento %u eliminado - Tamaño liberado: %u", pid, id_segmento, tamanio_liberado);
 
     t_paquete* resp = crear_paquete(MEMORIA_OK);
     enviar_paquete(resp, socket_cliente);
     eliminar_paquete(resp);
 
-
-    //NO VERSION FINAL, IMPLEMENTACION MAS ADELANTE
 }
