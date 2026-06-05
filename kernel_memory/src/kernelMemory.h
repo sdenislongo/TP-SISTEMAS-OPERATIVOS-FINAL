@@ -44,11 +44,7 @@ typedef struct {
     t_list*       instrucciones;    // lista de strings (char*)
 } t_proceso_km;
 
-typedef struct {
-    uint32_t id_segmento;
-    uint32_t base; // Dirección física global
-    uint32_t limite;
-} t_segmento;
+
 
 typedef struct {
     int id;
