@@ -225,6 +225,7 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
 
     t_memory_stick* ms = malloc(sizeof(t_memory_stick));
 
+    pthread_mutex_lock(&mutex_memoria);
     pthread_mutex_lock(&mutex_memory_sticks);
 
     ms->id = list_size(lista_memory_sticks);
@@ -236,8 +237,6 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
     ms->tamanio = tamanio;
 
     //FALTA AGREGAR EL PUERTO DE ESCUCHA Y LA IP al ms que estoy creando
-
-    pthread_mutex_lock(&mutex_memoria);
 
     list_add(lista_memory_sticks, ms);
 

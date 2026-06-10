@@ -192,37 +192,46 @@ void op_finalizar_proceso(int socket_cliente, t_paquete* paquete){
     memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
+    pthread_mutex_lock(&mutex_memoria);
     pthread_mutex_lock(&mutex_procesos);
 
-    bool encontrado = false;
+    t_proceso_km* proc = buscar_proceso(pid);
 
-    for (int i = 0; i < list_size(lista_procesos); i++) {
-
-        t_proceso_km* proc = list_get(lista_procesos, i);
-
-        if (proc->PID == pid) {
-
-            list_remove(lista_procesos, i);
-            liberar_proceso(proc);
-            encontrado = true;
-            break;
-        }
-    }
-
-    pthread_mutex_unlock(&mutex_procesos);
-
-    if (!encontrado) {
-
-        log_error(logger, "## PID: %d - No encontrado para finalizar", pid);
-
+    if (!proc) {
+        pthread_mutex_unlock(&mutex_procesos);
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(logger, "## PID: %u - No encontrado para finalizar", pid);
         t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
         enviar_paquete(resp, socket_cliente);
         eliminar_paquete(resp);
-
         return;
     }
 
-    log_info(logger, "## PID: %d - Proceso Finalizado", pid);
+    // Liberar cada segmento → crear huecos y actualizar memoria libre
+    pthread_mutex_lock(&mutex_huecos);
+    for (int i = 0; i < list_size(proc->tabla_segmentos); i++) {
+        t_segmento* seg = list_get(proc->tabla_segmentos, i);
+
+        t_hueco* hueco = malloc(sizeof(t_hueco));
+        hueco->base = seg->base;
+        hueco->tamanio = seg->limite;
+        list_add(tabla_huecos, hueco);
+
+        memoria_libre_total += seg->limite;
+    }
+
+    consolidar_huecos(tabla_huecos);
+    pthread_mutex_unlock(&mutex_huecos);
+
+    // Eliminar el proceso de la lista y liberar todas sus estructuras
+    list_remove_element(lista_procesos, proc);
+    liberar_proceso(proc);
+
+    pthread_mutex_unlock(&mutex_procesos);
+    pthread_mutex_unlock(&mutex_memoria);
+
+    log_info(logger, "## PID: %u - Proceso Finalizado", pid);
+
     t_paquete* resp = crear_paquete(MEMORIA_OK);
     enviar_paquete(resp, socket_cliente);
     eliminar_paquete(resp);

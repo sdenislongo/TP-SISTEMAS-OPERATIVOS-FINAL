@@ -122,7 +122,7 @@ typedef struct{
 typedef struct {
     uint32_t id_segmento;
     uint32_t base; // Dirección física global
-    uint32_t limite;
+    uint32_t limite; //tamaño del segmento, a partir de la base
 } t_segmento;
 
 // --------------------------------------------------------------------------------

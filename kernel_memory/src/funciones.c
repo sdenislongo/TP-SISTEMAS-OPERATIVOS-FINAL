@@ -291,6 +291,7 @@ void* leer_de_memoria(uint32_t base_global, uint32_t tamanio) {
         t_paquete* respuesta = recibir_paquete(socket_ms);
         if (!respuesta) {
             log_error(logger, "Error al leer del Memory Stick %d", id_ms);
+            eliminar_paquete(respuesta);
             free(buffer);
             return NULL;
         }
@@ -298,6 +299,7 @@ void* leer_de_memoria(uint32_t base_global, uint32_t tamanio) {
         if (respuesta->buffer->size != bytes_a_leer){
             log_error(logger, "Error al leer tamaño del Memory Stick %d", id_ms);
             eliminar_paquete(respuesta);
+            free(buffer);
             return NULL;
         }
 
