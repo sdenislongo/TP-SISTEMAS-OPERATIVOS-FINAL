@@ -11,6 +11,7 @@ t_registros   deserializar_registros(t_paquete* paquete, int* offset);
 
 void consolidar_huecos(t_list* tabla_huecos);
 t_memory_stick* buscar_memory_stick(uint32_t dir_fisica_global);
+t_segmento* buscar_segmento(t_proceso_km* proc, uint32_t dir_fisica);
 void* leer_de_memoria(uint32_t base_global, uint32_t tamanio);
 void  escribir_en_memoria(uint32_t base_global, void* datos, uint32_t tamanio);
 

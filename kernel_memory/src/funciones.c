@@ -236,9 +236,22 @@ t_memory_stick* buscar_memory_stick(uint32_t dir_fisica_global) {
         uint32_t inicio = ms->base_global;
         uint32_t fin    = inicio + ms->tamanio;
 
-        if (dir_fisica_global >= inicio &&
-            dir_fisica_global < fin) {
+        if (dir_fisica_global >= inicio && dir_fisica_global < fin) {
             return ms;
+        }
+    }
+    return NULL;
+}
+
+t_segmento* buscar_segmento(t_proceso_km* proc, uint32_t dir_fisica){
+    for(int i = 0; i < list_size(proc->tabla_segmentos); i++){
+        t_segmento* seg = list_get(proc->tabla_segmentos, i);
+
+        uint32_t inicio = seg->base;
+        uint32_t fin    = inicio + seg->limite;
+
+        if(inicio <= dir_fisica && dir_fisica < fin){
+            return seg;
         }
     }
     return NULL;
@@ -276,9 +289,7 @@ void* leer_de_memoria(uint32_t base_global, uint32_t tamanio) {
 
         // Cuántos bytes puedo leer de este MS sin pasarme
         uint32_t bytes_disponibles = tamanio_ms - dir_local;
-        uint32_t bytes_a_leer = (tamanio - bytes_leidos < bytes_disponibles)
-                                ? tamanio - bytes_leidos
-                                : bytes_disponibles;
+        uint32_t bytes_a_leer = (tamanio - bytes_leidos < bytes_disponibles) ? tamanio - bytes_leidos : bytes_disponibles;
 
         // Mandar pedido de lectura al MS
         t_paquete* pedido = crear_paquete(LEER_MS);
@@ -291,7 +302,6 @@ void* leer_de_memoria(uint32_t base_global, uint32_t tamanio) {
         t_paquete* respuesta = recibir_paquete(socket_ms);
         if (!respuesta) {
             log_error(logger, "Error al leer del Memory Stick %d", id_ms);
-            eliminar_paquete(respuesta);
             free(buffer);
             return NULL;
         }

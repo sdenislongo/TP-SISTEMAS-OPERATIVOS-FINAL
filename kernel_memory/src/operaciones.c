@@ -67,12 +67,11 @@ void op_fetch_instruccion(int socket_cliente, t_paquete* paquete) {
     offset += sizeof(uint32_t);
 
 
-    if (instruction_delay_ms > 0)
-        usleep(instruction_delay_ms * 1000);
-
+    if (instruction_delay_ms > 0){
+        usleep(instruction_delay_ms);
+    }
 
     pthread_mutex_lock(&mutex_procesos);
-    
 
     t_proceso_km* proc = buscar_proceso(pid);
 
@@ -156,13 +155,75 @@ void op_guardar_contexto(int socket_cliente, t_paquete* paquete) {
     eliminar_paquete(resp);
 }
 
-void op_leer_memoria(int socket_cliente, t_paquete* paquete) {
-    
-    
+void op_leer_memoria(int socket_cliente, t_paquete* paquete) {   //Operacion de STDOUT
+    int offset = 0;
 
-    t_paquete* resp = crear_paquete(MEMORIA_OK);
-    enviar_paquete(resp, socket_cliente);
-    eliminar_paquete(resp);
+    uint32_t pid;
+    memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    uint32_t dir_fisica;
+    memcpy(&dir_fisica, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    uint32_t tamanio_a_leer;
+    memcpy(&tamanio_a_leer, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    
+    pthread_mutex_lock(&mutex_memoria);
+    pthread_mutex_lock(&mutex_procesos);
+
+    t_proceso_km* proc = buscar_proceso(pid);
+
+    if (!proc) {
+        pthread_mutex_unlock(&mutex_memoria);
+        pthread_mutex_unlock(&mutex_procesos);
+        log_error(logger, "## PID: %u - No encontrado para lectura STDOUT", pid);
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+        return;
+    }
+
+    t_segmento* seg = buscar_segmento(proc, dir_fisica);
+
+    if (!seg) {
+        pthread_mutex_unlock(&mutex_memoria);
+        pthread_mutex_unlock(&mutex_procesos);
+        log_error(logger, "## Dirección inválida, no existe segmento en esa dirrección");
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+
+        return;
+    }
+
+    if(dir_fisica + tamanio_a_leer > seg->base + seg->limite){
+        pthread_mutex_unlock(&mutex_memoria);
+        pthread_mutex_unlock(&mutex_procesos);
+        log_error(logger, "## Lectura STDOUT excede los límites del segmento");
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+        return;
+    }
+
+    void* buffer = leer_de_memoria(dir_fisica, tamanio_a_leer);
+    pthread_mutex_unlock(&mutex_procesos);
+    pthread_mutex_unlock(&mutex_memoria);
+
+    if (!buffer) {
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+        return;
+    }
+
+    t_paquete* lectura = crear_paquete(LECTURA_STDOUT);
+    agregar_a_paquete(lectura, buffer, tamanio_a_leer);
+    free(buffer);
+    enviar_paquete(lectura, socket_cliente);
+    eliminar_paquete(lectura);
 }
 
 void op_escribir_memoria(int socket_cliente, t_paquete* paquete) {

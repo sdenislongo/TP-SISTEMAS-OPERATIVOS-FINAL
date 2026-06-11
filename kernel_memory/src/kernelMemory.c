@@ -127,7 +127,7 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 
-//------------------funciones---------------------------------------
+//------------------atenciones de módulos---------------------------------------
 
 
 void* atender_cliente(void* socket_recibido) {
@@ -177,7 +177,7 @@ void atender_kernel_scheduler(int socket_cliente) {
         switch (paquete->codigo_operacion) {
             case CREAR_PROCESO: op_crear_proceso(socket_cliente, paquete); break;
             case ESPACIO_LIBRE: op_espacio_libre(socket_cliente, paquete); break;
-            case LECTURA_STDOUT:      op_leer_memoria(socket_cliente, paquete);      break;
+            case LECTURA_STDOUT: op_leer_memoria(socket_cliente, paquete);      break;
             case ESCRITURA_STDIN:  op_escribir_memoria(socket_cliente, paquete);  break;
             case MEM_ALLOC: op_mem_alloc(socket_cliente, paquete); break; //Nuevo segmento
             case MEM_FREE: op_mem_free(socket_cliente, paquete); break; //Eliminación de un segmento
@@ -223,20 +223,41 @@ void atender_cpu(int socket_cliente, int32_t id_cpu) {
 
 void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
 
+    // Recibir IP y puerto en un paquete
+    t_paquete* paquete = recibir_paquete(socket_cliente);
+    int offset = 0;
+
+    uint32_t len_ip;
+    memcpy(&len_ip, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    char* ip = malloc(len_ip + 1);
+    memcpy(ip, paquete->buffer->stream + offset, len_ip);
+    ip[len_ip] = '\0';
+    offset += len_ip;
+
+    uint32_t len_puerto;
+    memcpy(&len_puerto, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    char* puerto = malloc(len_puerto + 1);
+    memcpy(puerto, paquete->buffer->stream + offset, len_puerto);
+    puerto[len_puerto] = '\0';
+    offset += len_puerto;
+
+    eliminar_paquete(paquete);
+
     t_memory_stick* ms = malloc(sizeof(t_memory_stick));
 
     pthread_mutex_lock(&mutex_memoria);
     pthread_mutex_lock(&mutex_memory_sticks);
 
     ms->id = list_size(lista_memory_sticks);
-
     ms->socket = socket_cliente;
-
     ms->base_global = proxima_base_global;
-
     ms->tamanio = tamanio;
+    ms->ip = ip;
+    ms->puerto = puerto;
 
-    //FALTA AGREGAR EL PUERTO DE ESCUCHA Y LA IP al ms que estoy creando
+    //Fijarse si esta bien esto del ip y puerto
 
     list_add(lista_memory_sticks, ms);
 
