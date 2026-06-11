@@ -243,7 +243,7 @@ t_memory_stick* buscar_memory_stick(uint32_t dir_fisica_global) {
     return NULL;
 }
 
-t_segmento* buscar_segmento(t_proceso_km* proc, uint32_t dir_fisica){
+t_segmento* buscar_segmento(t_proceso_km* proc, uint32_t dir_fisica){   //Para op_leer_memoria y op_ecribir_memoria
     for(int i = 0; i < list_size(proc->tabla_segmentos); i++){
         t_segmento* seg = list_get(proc->tabla_segmentos, i);
 

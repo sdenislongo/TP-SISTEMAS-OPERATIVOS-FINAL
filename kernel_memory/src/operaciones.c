@@ -226,17 +226,74 @@ void op_leer_memoria(int socket_cliente, t_paquete* paquete) {   //Operacion de 
     eliminar_paquete(lectura);
 }
 
-void op_escribir_memoria(int socket_cliente, t_paquete* paquete) {
-    
+void op_escribir_memoria(int socket_cliente, t_paquete* paquete) {   //FALTA
+    int offset = 0;
 
+    uint32_t pid;
+    memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    uint32_t dir_fisica;
+    memcpy(&dir_fisica, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    uint32_t tamanio_a_escribir;
+    memcpy(&tamanio_a_escribir, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    void* datos_a_escribir = paquete->buffer->stream + offset;
+    
+    pthread_mutex_lock(&mutex_memoria);
+    pthread_mutex_lock(&mutex_procesos);
+
+    t_proceso_km* proc = buscar_proceso(pid);
+    if (!proc) {
+        pthread_mutex_unlock(&mutex_procesos);
+        log_error(logger, "## PID: %u - No encontrado para escritura STDIN", pid);
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+        return;
+    }
+
+    t_segmento* seg = buscar_segmento(proc, dir_fisica);
+
+    if (!seg) {
+        pthread_mutex_unlock(&mutex_procesos);
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(logger, "## Dirección inválida, no existe segmento en esa dirección");
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+        return;
+    }
+
+    // Verificar que no se excede el límite del segmento
+    if (dir_fisica + tamanio_a_escribir > seg->base + seg->limite) {
+        pthread_mutex_unlock(&mutex_procesos);
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(logger, "## Escritura STDIN excede los límites del segmento");
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+        return;
+    }
+
+    pthread_mutex_unlock(&mutex_procesos);
+
+    // Escribir en los Memory Sticks
+    escribir_en_memoria(dir_fisica, datos_a_escribir, tamanio_a_escribir);
+
+    pthread_mutex_unlock(&mutex_memoria);
+
+    log_info(logger, "## PID: %u - Escritura - Dir. Física: %u - Tamaño: %u", pid, dir_fisica, tamanio_a_escribir);
 
     t_paquete* resp = crear_paquete(MEMORIA_OK);
-    
     enviar_paquete(resp, socket_cliente);
     eliminar_paquete(resp);
 }
 
-void op_espacio_libre(int socket_cliente, t_paquete* paquete) {
+void op_espacio_libre(int socket_cliente, t_paquete* paquete) {     //FALTA
     uint32_t espacio_mock = 999999;
 
     t_paquete* resp = crear_paquete(MEMORIA_OK);
