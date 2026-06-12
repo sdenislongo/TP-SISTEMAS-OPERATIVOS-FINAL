@@ -6,6 +6,7 @@ t_registros* registros;
 t_queue* cola_interrupts;
 pthread_mutex_t mutex_cola_interrupts;
 t_list* lista_de_segmentos; 
+uint32_t TAM_MAX_SEGMENTO;
 
 void desempaquetar_contexto(t_paquete* paquete){
     void* stream = paquete->buffer->stream;
@@ -92,7 +93,8 @@ void pedir_contexto(int conexion_kernel_memory){
     agregar_a_paquete(elpid, (void*)&(PID), sizeof(PID));
     enviar_paquete(elpid, conexion_kernel_memory);
     eliminar_paquete(elpid);
-    t_paquete* elcontexto = recibir_paquete(conexion_kernel_memory);
+}
+void actualizar_contexto(t_paquete* elcontexto){
     list_clean(lista_de_segmentos);
     desempaquetar_contexto(elcontexto);
     eliminar_paquete(elcontexto);
@@ -352,6 +354,39 @@ void recibir_pid_inicial(int conexion_kernel_scheduler){
     eliminar_paquete(pid_inicial);
 }
 
+void recibir_tam_max_seg(int conexion_kernel_memory){
+    t_paquete* tam = recibir_paquete(conexion_kernel_memory);
+    void* stream = tam->buffer->stream;
+    memcpy(&TAM_MAX_SEGMENTO, stream, sizeof(uint32_t));
+    eliminar_paquete(tam);
+}
+
+
+
+void* atender_paquetes_km(void* puntero_kernel_memory){
+    while(1){
+    t_paquete* paquete_km = recibir_paquete(*(int*)puntero_kernel_memory);
+    switch (lista_ms->op_code){
+        case CONTEXTO_RESP:{
+            actualizar_contexto(paquete_km)
+            break;
+        }
+        case LISTA_MS:{
+            actualizar_lista_ms(paquete_km)
+            break;
+        }
+        case default:
+        break;
+    }
+    }
+    return NULL;
+}
+
+void actualizar_lista_ms(t_paquete* lista_ms){
+    desempaquetar_lista_ms(lista_ms);
+    eliminar_paquete(lista_ms);
+}
+
 int main(int argc, char* argv[]) {
 
 
@@ -393,29 +428,47 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Error de conexion con Memory Stick");
     }
 
-    registros = malloc(sizeof(t_registros));
-
-    cola_interrupts = queue_create();
-
-    pthread_mutex_init(&mutex_cola_interrupts, NULL);
-
-    pthread_t hilo_recibir_interrupts;
-
-    int* puntero_kernel_scheduler = malloc(sizeof(int));
-
-    *puntero_kernel_scheduler = conexion_kernel_scheduler;
-
     if (conexion_kernel_memory == -1 || conexion_kernel_scheduler == -1){
         return 1;
     };
+    //inicializar variables globales
+        registros = malloc(sizeof(t_registros));
+        cola_interrupts = queue_create();
+        lista_de_segmentos = list_create();
+        recibir_tam_max_seg(conexion_kernel_memory);
+        recibir_pid_inicial(conexion_kernel_scheduler);
 
-    pthread_create(&hilo_recibir_interrupts, NULL, recibir_interrupts, (void*) puntero_kernel_scheduler);
+    //inicializar mutex
+        pthread_mutex_init(&mutex_cola_interrupts, NULL);
+        pthread_mutex_init(&mutex_lista_memoria, NULL);
 
-    lista_de_segmentos = list_create()
+    //inicializar hilos
+        pthread_t hilo_recibir_interrupts;
+        int* puntero_kernel_scheduler = malloc(sizeof(int));
+        *puntero_kernel_scheduler = conexion_kernel_scheduler;
+        pthread_create(&hilo_recibir_interrupts, NULL, recibir_interrupts, (void*) puntero_kernel_scheduler);
+
+        pthread_t hilo_atender_paquetes_km;
+        int* puntero_kernel_memory = malloc(sizeof(int));
+        *puntero_kernel_memory = conexion_kernel_memory;
+        pthread_create(&hilo_recibir_interrupts, NULL, atender_paquetes_km, (void*) puntero_kernel_memory);
+
+
+   
+    
+
+ 
 
     
 
-    recibir_pid_inicial(conexion_kernel_scheduler);
+    
+
+    
+
+    
+
+
+    
 
     pedir_contexto(conexion_kernel_memory);
 
