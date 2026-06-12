@@ -317,7 +317,6 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
     log_info(logger, "## Memory Stick %d conectado - Base: %u - Tamaño: %u", ms->id, ms->base_global, ms->tamanio);
 
     // Avisar al Kernel Scheduler que hay más memoria disponible
-
     pthread_mutex_lock(&mutex_socket_ks);
     t_paquete* aviso = crear_paquete(NUEVA_MEMORIA);
     agregar_a_paquete(aviso, &ms->tamanio, sizeof(uint32_t));
@@ -327,11 +326,23 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
     eliminar_paquete(aviso);
     pthread_mutex_unlock(&mutex_socket_ks);
 
-    // Enviar a todas las CPUs la lista actualizada
+    // Notificar a todas las CPUs el nuevo MS
     pthread_mutex_lock(&mutex_sockets_cpu);
     for (int i = 0; i < list_size(lista_sockets_cpu); i++) {
-        int* sock_cpu = list_get(lista_sockets_cpu, i);
-        enviar_lista_ms(*sock_cpu);
+        int* socket_cpu = list_get(lista_sockets_cpu, i);
+        uint32_t len_ip     = strlen(ms->ip) +1;
+        uint32_t len_puerto = strlen(ms->puerto) +1;
+
+        t_paquete* aviso = crear_paquete(LISTA_MS);
+        agregar_a_paquete(aviso, &ms->id, sizeof(uint32_t));
+        agregar_a_paquete(aviso, &ms->base_global, sizeof(uint32_t));
+        agregar_a_paquete(aviso, &ms->tamanio,     sizeof(uint32_t));
+        agregar_a_paquete(aviso, &len_ip,     sizeof(uint32_t));
+        agregar_a_paquete(aviso, ms->ip,      len_ip);
+        agregar_a_paquete(aviso, &len_puerto, sizeof(uint32_t));
+        agregar_a_paquete(aviso, ms->puerto,  len_puerto);
+        enviar_paquete(aviso, *socket_cpu);
+        eliminar_paquete(aviso);
     }
     pthread_mutex_unlock(&mutex_sockets_cpu);
 

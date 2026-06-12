@@ -168,6 +168,8 @@ void op_guardar_contexto(int socket_cliente, t_paquete* paquete) {
     eliminar_paquete(resp);
 }
 
+
+
 void op_leer_memoria(int socket_cliente, t_paquete* paquete) {   //Operacion de STDOUT
     int offset = 0;
 
