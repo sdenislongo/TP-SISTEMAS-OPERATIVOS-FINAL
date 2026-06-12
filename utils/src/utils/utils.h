@@ -125,6 +125,15 @@ typedef struct {
     uint32_t limite; //tamaño del segmento, a partir de la base
 } t_segmento;
 
+typedef struct {
+    int id;
+    uint32_t base_global; // Inicio dentro de la memoria global
+    uint32_t tamanio;
+    char* ip;
+    char* puerto;
+    int socket;
+} t_memory_stick;
+
 // --------------------------------------------------------------------------------
 
 /*------------------------FUNCTIONS--------------------------- */
