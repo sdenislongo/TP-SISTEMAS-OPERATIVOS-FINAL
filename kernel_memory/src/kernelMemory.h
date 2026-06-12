@@ -35,6 +35,8 @@ extern pthread_cond_t  cond_compactacion;
 extern int             compaction_delay_ms;
 
 extern char* allocation_strategy;
+extern t_list*          lista_sockets_cpu;
+extern pthread_mutex_t  mutex_sockets_cpu;
 
 
 typedef struct {

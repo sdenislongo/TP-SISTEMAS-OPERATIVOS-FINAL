@@ -374,3 +374,32 @@ void escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
     }
 }
 
+
+
+void enviar_lista_ms(int socket_cpu) {
+    t_paquete* paquete = crear_paquete(LISTA_MS);
+
+    pthread_mutex_lock(&mutex_memory_sticks);
+    uint32_t cant_ms = list_size(lista_memory_sticks);
+    agregar_a_paquete(paquete, &cant_ms, sizeof(uint32_t));
+
+    for (int i = 0; i < cant_ms; i++) {
+        t_memory_stick* ms = list_get(lista_memory_sticks, i);
+        uint32_t len_ip     = strlen(ms->ip) +1;
+        uint32_t len_puerto = strlen(ms->puerto) +1;
+
+        agregar_a_paquete(paquete, &ms->id,          sizeof(int));
+        agregar_a_paquete(paquete, &ms->base_global, sizeof(uint32_t));
+        agregar_a_paquete(paquete, &ms->tamanio,     sizeof(uint32_t));
+        agregar_a_paquete(paquete, &len_ip,          sizeof(uint32_t));
+        agregar_a_paquete(paquete, ms->ip,           len_ip);
+        agregar_a_paquete(paquete, &len_puerto,      sizeof(uint32_t));
+        agregar_a_paquete(paquete, ms->puerto,       len_puerto);
+
+    }
+    pthread_mutex_unlock(&mutex_memory_sticks);
+
+    enviar_paquete(paquete, socket_cpu);
+    eliminar_paquete(paquete);
+}
+

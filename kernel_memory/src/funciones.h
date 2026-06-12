@@ -21,4 +21,6 @@ void compactar_memoria();
 bool comparar_base(void* a, void* b);
 void mover_segmento(uint32_t base_origen, uint32_t base_destino, uint32_t tamanio);
 
+void enviar_lista_ms(int socket_cpu);
+
 #endif
