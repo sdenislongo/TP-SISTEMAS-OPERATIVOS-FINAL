@@ -97,16 +97,12 @@ void op_fetch_instruccion(int socket_cliente, t_paquete* paquete) {
 }
 
 void op_pedir_contexto(int socket_cliente, t_paquete* paquete) {
-    
     int offset = 0;
 
     
     uint32_t pid;
     memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
-
-
-    t_registros copia;
 
     pthread_mutex_lock(&mutex_procesos);
 
@@ -121,15 +117,32 @@ void op_pedir_contexto(int socket_cliente, t_paquete* paquete) {
         return;
     }
 
-    copia = proc->registros;
+    t_registros copia_registros = proc->registros;
+
+    uint32_t cant_segmentos = list_size(proc->tabla_segmentos);
+    t_segmento* copia_segmentos = malloc(sizeof(t_segmento) * cant_segmentos);
+
+    for (int i = 0; i < cant_segmentos; i++) {
+        t_segmento* seg = list_get(proc->tabla_segmentos, i);
+        copia_segmentos[i] = *seg;
+    }
 
     pthread_mutex_unlock(&mutex_procesos);
-
     t_paquete* resp = crear_paquete(CONTEXTO_RESP);
-    serializar_registros(resp, &copia);
+    serializar_registros(resp, &copia_registros);
+
+    agregar_a_paquete(resp, &cant_segmentos, sizeof(uint32_t));
+
+    for (int i = 0; i < cant_segmentos; i++) {
+        agregar_a_paquete(resp, &copia_segmentos[i], sizeof(t_segmento));
+    }
+
+    free(copia_segmentos);
     enviar_paquete(resp, socket_cliente);
     eliminar_paquete(resp);
 }
+
+
 
 void op_guardar_contexto(int socket_cliente, t_paquete* paquete) {
     
@@ -226,6 +239,8 @@ void op_leer_memoria(int socket_cliente, t_paquete* paquete) {   //Operacion de 
     eliminar_paquete(lectura);
 }
 
+
+
 void op_escribir_memoria(int socket_cliente, t_paquete* paquete) {   //FALTA
     int offset = 0;
 
@@ -293,7 +308,7 @@ void op_escribir_memoria(int socket_cliente, t_paquete* paquete) {   //FALTA
     eliminar_paquete(resp);
 }
 
-void op_espacio_libre(int socket_cliente, t_paquete* paquete) {     //FALTA
+void op_espacio_libre(int socket_cliente, t_paquete* paquete) {     //FALTA   (CREO QUE NO ES NECESARIA, era para el checkpoint 2)
     uint32_t espacio_mock = 999999;
 
     t_paquete* resp = crear_paquete(MEMORIA_OK);
