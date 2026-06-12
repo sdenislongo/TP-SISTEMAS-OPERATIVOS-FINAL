@@ -4,9 +4,10 @@ t_log* logger;
 uint32_t PID;
 t_registros* registros;
 t_queue* cola_interrupts;
-pthread_mutex_t mutex_cola_interrupts; 
+pthread_mutex_t mutex_cola_interrupts;
+t_list* lista_de_segmentos; 
 
-void desempaquetar_registros(t_paquete* paquete){
+void desempaquetar_contexto(t_paquete* paquete){
     void* stream = paquete->buffer->stream;
     memcpy(&(registros->PC), stream, sizeof(registros->PC));
     stream += sizeof(registros->PC);
@@ -29,6 +30,23 @@ void desempaquetar_registros(t_paquete* paquete){
     memcpy(&(registros->SI), stream, sizeof(registros->SI));
     stream += sizeof(registros->SI);
     memcpy(&(registros->DI), stream, sizeof(registros->DI));
+    stream += sizeof(registros->SI);
+    
+    uint32_t* cant_segmentos = malloc(sizeof(uint32_t));
+    memcpy(cant_segmentos, stream, sizeof(uint32_t));
+    stream += sizeof(uint32_t);
+    t_segmento* segmento_a_copiar = malloc(sizeof(t_segmento))
+    for(int i = 0; i < *cant_segmentos; i++){
+        memcpy(&(segmento_a_copiar->id_segmento), stream, sizeof(segmento_a_copiar->id_segmento));
+        stream += sizeof(segmento_a_copiar->id_segmento);
+        memcpy(&(segmento_a_copiar->base), stream, sizeof(segmento_a_copiar->base));
+        stream += sizeof(segmento_a_copiar->base);
+        memcpy(&(segmento_a_copiar->limite), stream, sizeof(segmento_a_copiar->limite));
+        stream += sizeof(segmento_a_copiar->limite);
+        list_add(lista_de_segmentos, (void*)segmento_a_copiar);
+    }
+    free(cant_segmentos);
+    free(segmento_a_copiar);
 }
 
 char* desempaquetar_instruccion(t_paquete* paquete){
@@ -74,9 +92,10 @@ void pedir_contexto(int conexion_kernel_memory){
     agregar_a_paquete(elpid, (void*)&(PID), sizeof(PID));
     enviar_paquete(elpid, conexion_kernel_memory);
     eliminar_paquete(elpid);
-    t_paquete* losregistros = recibir_paquete(conexion_kernel_memory);
-    desempaquetar_registros(losregistros);
-    eliminar_paquete(losregistros);
+    t_paquete* elcontexto = recibir_paquete(conexion_kernel_memory);
+    list_clean(lista_de_segmentos);
+    desempaquetar_contexto(elcontexto);
+    eliminar_paquete(elcontexto);
 }
 
 void decode_opcode(t_instruccion* instruccion, char* opcodestring){
@@ -360,6 +379,7 @@ int main(int argc, char* argv[]) {
     if (handshake_cliente(conexion_kernel_memory, ID_CPU) == true){
         log_info(logger, "Conexion con Kernel Memory exitosa");
         send(conexion_kernel_memory, &numero_cpu, sizeof(int32_t), 0);
+
     } else{
         log_error(logger, "Error de conexion con Kernel Memory");
     }
@@ -390,6 +410,10 @@ int main(int argc, char* argv[]) {
     };
 
     pthread_create(&hilo_recibir_interrupts, NULL, recibir_interrupts, (void*) puntero_kernel_scheduler);
+
+    lista_de_segmentos = list_create()
+
+    
 
     recibir_pid_inicial(conexion_kernel_scheduler);
 
