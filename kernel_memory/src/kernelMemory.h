@@ -46,14 +46,6 @@ typedef struct {
 
 
 
-typedef struct {
-    int id;
-    uint32_t base_global; // Inicio dentro de la memoria global
-    uint32_t tamanio;
-    char* ip;
-    char* puerto;
-    int socket;
-} t_memory_stick;
 
 // Hueco libre en memoria global
 typedef struct {
