@@ -4,6 +4,8 @@
 #include "procesos.h"
 #include "atencion_io_cpu.h"
 
+#include "estructuras.h"
+
 void atender_IO(uint32_t id_io, int socket_cliente){
     t_paquete* tipo_io = recibir_paquete(socket_cliente); 
     verificar_paquete(tipo_io,TIPO_IO);

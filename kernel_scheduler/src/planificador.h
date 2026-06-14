@@ -2,7 +2,8 @@
 #define PLANIFICADOR_H
 
 #include "utils/utils.h"
-#include "schedulerMain.h"
+#include "estructuras.h"
+
 
 //---------STURCTS----------------
 

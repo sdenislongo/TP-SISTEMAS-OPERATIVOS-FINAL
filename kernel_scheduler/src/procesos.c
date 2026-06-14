@@ -1,5 +1,6 @@
 #include "procesos.h"
 #include "schedulerMain.h"
+#include "estructuras.h"
 
 //creamos el PCB 
 t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
