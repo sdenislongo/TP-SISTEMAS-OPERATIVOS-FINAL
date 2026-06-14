@@ -79,7 +79,6 @@ void* planificador_largo_plazo(void* arg)
         //lo agregamos a la cola de ready
         agregar_ready(proceso);
     }
-
     return NULL;
 }
 
@@ -179,6 +178,7 @@ void* planificador_corto_plazo(void* arg)
 {
     char* algoritmo = config_get_string_value(config_kernel, "PLANIFICATION_ALGORITHM");
 
+
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
 
     if (strcmp(algoritmo, "FIFO") == 0) {
@@ -186,6 +186,9 @@ void* planificador_corto_plazo(void* arg)
     }
     else if (strcmp(algoritmo, "RR") == 0) {
         planificar_RR();
+    }
+    else if (strcmp(algoritmo, "CMN") == 0) {
+        planificar_CMN();
     }
     else {
         log_error(logger, "Algoritmo de planificación no soportado: %s", algoritmo);
@@ -202,7 +205,7 @@ void planificar_FIFO(void)
 
         t_pcb* proceso = sacar_de_ready();
 
-        int socket_cpu = obtener_cpu_libre();
+        int socket_cpu = obtener_cpu_libre(); // Falta definirla 
 
         if (proceso == NULL) {
             log_warning(logger, "No se pudo planificar FIFO: proceso NULL");
@@ -246,7 +249,7 @@ void planificar_RR(void)
         sem_wait(&sem_cpus_libres);
 
         t_pcb* proceso = sacar_de_ready();
-        int socket_cpu = obtener_cpu_libre();
+        int socket_cpu = obtener_cpu_libre(); // Falta definirla 
 
         if (proceso == NULL) {
             log_warning(logger, "No se pudo planificar RR: proceso NULL");
@@ -264,6 +267,34 @@ void planificar_RR(void)
 
         iniciar_quantum_rr(proceso);
     }
+}
+
+void planificar_CMN(){
+    char** lista_algoritmos_CMN = config_get_array_value(config_kernel, "QUEUES_ALGORITHMS");
+    char* desalojo_entre_colas = config_get_string_value(config_kernel, "QUEUE_PREEMPTION");
+    bool hay_desalojo_entre_colas;
+
+    if (strcmp(desalojo_entre_colas, "TRUE")) hay_desalojo_entre_colas = true;
+    else if (strcmp(desalojo_entre_colas, "FALSE")) hay_desalojo_entre_colas = false;
+    else {
+        log_error(logger, "No hay un valor valido en QUEUE_PREEMPTION");
+        return EXIT_FAILURE;
+    }
+
+    int cantidad_colas = string_array_size(lista_algoritmos_CMN);
+
+    for(int i = 0; i<cantidad_colas; i++){
+        char* algoritmo_actual = lista_algoritmos_CMN[i];
+        if(strcmp(algoritmo_actual, "FIFO")) planificar_FIFO();
+        else if(strcmp(algoritmo_actual, "RR")) planificar_RR();
+        else {
+            log_error(logger, "No hay un valor valido en la lista de algoritmos de CMN");
+            return EXIT_FAILURE;
+        }
+        /* Aca hay que trabajar con algo de las prioridades y 
+        tener en cuenta lo de desalojo_entre_colas. FALTA BASTANTE */
+    }
+    string_array_destroy(lista_algoritmos_CMN);
 }
 
 void iniciar_quantum_rr(t_pcb* proceso)
