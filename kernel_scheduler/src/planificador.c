@@ -1,4 +1,5 @@
 #include "planificador.h"
+#include "estructuras.h"
 
 void iniciar_planificadores(void)
 {

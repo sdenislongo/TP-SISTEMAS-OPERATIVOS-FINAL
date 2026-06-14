@@ -1,4 +1,5 @@
 #include "mutex.h"
+#include "estructuras.h"
 
 bool wait_pseudo_mutex(pseudo_mutex_t* mutex, t_pcb* proceso){
     mutex->valor--;
