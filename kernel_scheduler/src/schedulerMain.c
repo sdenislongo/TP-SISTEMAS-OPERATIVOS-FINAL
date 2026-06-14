@@ -2,6 +2,7 @@
 #include "atencion_io_cpu.h"
 #include "atencion_cpu.h"
 #include "atencion_io.h"
+#include "estructuras.h"
 
 
 int main(int argc, char* argv[]) {
@@ -180,9 +181,7 @@ void* atender_cliente(void* socket_recibido) {
 
 
 
-<<<<<<< HEAD
 
-=======
 // Funciones de deserializacion -------------------------------------------------------------------------------------------------
 
 void deserializar_cadena(void** stream, char** cadena){
@@ -207,6 +206,5 @@ void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado){
         exit(EXIT_FAILURE);
     }
 }
->>>>>>> a0b744a86f9c1f64327622a37c2e2f323ef4f7cb
 
 

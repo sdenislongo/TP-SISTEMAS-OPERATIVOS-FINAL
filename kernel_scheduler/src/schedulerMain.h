@@ -1,9 +1,8 @@
 #ifndef MAIN_H
 #define MAIN_H
 
+#include "estructuras.h"
 #include "utils/utils.h"
-#include "procesos.h"
-#include "planificador.h"
 
 // ------------------Variables globales-----------------------
 
