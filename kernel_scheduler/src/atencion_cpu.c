@@ -4,6 +4,8 @@
 #include "procesos.h"
 #include "atencion_io_cpu.h"
 
+#include "estructuras.h"
+
 t_queue* cola_cpus_libres;
 sem_t sem_cpus_libres; 
 pthread_mutex_t mutex_cpus_libres;

@@ -4,7 +4,6 @@
 #include <stdint.h>
 #include "utils/utils.h"
 #include "schedulerMain.h"
-#include "planificador.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -28,6 +27,8 @@ typedef struct {
     size_t tamanio_path;    // Tamaño del path del proceso
     pthread_mutex_t mutex_estado; // Mutex para proteger el acceso al estado del proceso
 }t_pcb;
+
+#include "planificador.h"
 
 extern uint32_t contador_procesos;
 
