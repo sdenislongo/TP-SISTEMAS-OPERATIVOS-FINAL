@@ -264,7 +264,6 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
 }
 
 // Funciones auxiliares
-
 void agregar_cpu_libre(int socket_cpu){
 
     int* s = malloc(sizeof(int));
@@ -277,4 +276,31 @@ void agregar_cpu_libre(int socket_cpu){
     sem_post(&sem_cpus_libres);
 
     return;
+}
+
+int obtener_cpu_libre(void)
+{
+    pthread_mutex_lock(&mutex_cpus_libres);
+
+    int* socket_guardado = queue_pop(cola_cpus_libres);
+
+    pthread_mutex_unlock(&mutex_cpus_libres);
+
+    if (socket_guardado == NULL) {
+        return -1;
+    }
+
+    int socket_cpu = *socket_guardado;
+    free(socket_guardado);
+
+    return socket_cpu;
+}
+
+void devolver_cpu_libre(int socket_cpu)
+{
+    if (socket_cpu == -1) {
+        return;
+    }
+
+    agregar_cpu_libre(socket_cpu);
 }

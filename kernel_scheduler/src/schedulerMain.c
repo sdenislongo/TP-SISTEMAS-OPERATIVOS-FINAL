@@ -3,7 +3,7 @@
 #include "atencion_cpu.h"
 #include "atencion_io.h"
 #include "estructuras.h"
-
+#include "utils/utils.h"
 
 int main(int argc, char* argv[]) {
     // Validar argumentos de entrada
