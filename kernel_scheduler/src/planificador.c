@@ -17,8 +17,21 @@ void iniciar_planificadores(void)
 
 void inicializar_planificador(void)
 {
+
     cola_new = queue_create();
-    cola_ready = queue_create();
+
+    if(){
+        char** lista_algoritmos_CMN = config_get_array_value(config_kernel, "QUEUES_ALGORITHMS");
+        char* desalojo_entre_colas = config_get_string_value(config_kernel, "QUEUE_PREEMPTION");
+        int cantidad_colas = string_array_size(lista_algoritmos_CMN);
+        for (int i = 0; i < cantidad_colas; i++){
+            cola_ready[i] = queue_create();
+        }
+    }
+    else{
+        cola_ready[0] = queue_create();
+    }
+
     lista_exec = list_create();
     lista_block = list_create();
     lista_cpus_libres = list_create();
@@ -285,8 +298,8 @@ void planificar_CMN(){
 
     for(int i = 0; i<cantidad_colas; i++){
         char* algoritmo_actual = lista_algoritmos_CMN[i];
-        if(strcmp(algoritmo_actual, "FIFO")) planificar_FIFO();
-        else if(strcmp(algoritmo_actual, "RR")) planificar_RR();
+        if (strcmp(algoritmo_actual, "FIFO")) planificar_FIFO(cola_ready[i]);
+        else if (strcmp(algoritmo_actual, "RR")) planificar_RR(cola_ready[i]);
         else {
             log_error(logger, "No hay un valor valido en la lista de algoritmos de CMN");
             return EXIT_FAILURE;
