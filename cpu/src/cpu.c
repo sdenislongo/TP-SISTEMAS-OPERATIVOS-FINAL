@@ -1,12 +1,16 @@
 #include <registrosEInstrucciones.h>
+#include <math.h>
 
 t_log* logger;
 uint32_t PID;
 t_registros* registros;
 t_queue* cola_interrupts;
 pthread_mutex_t mutex_cola_interrupts;
-t_list* lista_de_segmentos; 
+pthread_mutex_t utex_lista_memoria;
+t_list* lista_de_segmentos;
+t_list* lista_de_memory_sticks; 
 uint32_t TAM_MAX_SEGMENTO;
+bool desalojada = false
 
 void desempaquetar_contexto(t_paquete* paquete){
     void* stream = paquete->buffer->stream;
@@ -36,7 +40,7 @@ void desempaquetar_contexto(t_paquete* paquete){
     uint32_t* cant_segmentos = malloc(sizeof(uint32_t));
     memcpy(cant_segmentos, stream, sizeof(uint32_t));
     stream += sizeof(uint32_t);
-    t_segmento* segmento_a_copiar = malloc(sizeof(t_segmento))
+    t_segmento* segmento_a_copiar = malloc(sizeof(t_segmento));
     for(int i = 0; i < *cant_segmentos; i++){
         memcpy(&(segmento_a_copiar->id_segmento), stream, sizeof(segmento_a_copiar->id_segmento));
         stream += sizeof(segmento_a_copiar->id_segmento);
@@ -330,12 +334,12 @@ void* recibir_interrupts(void* puntero_kernel_scheduler){
    return NULL;
 }
 
-void check_interrupts(int conexion_kernel_memory){
+void check_interrupts(int conexion_kernel_scheduler, int conexion_kernel_memory){
     while(!queue_is_empty(cola_interrupts)){
         pthread_mutex_lock(&mutex_cola_interrupts);
         t_paquete* paquete_interrupt = queue_pop(cola_interrupts);
         pthread_mutex_unlock(&mutex_cola_interrupts);
-        atender_interrupts(paquete_interrupt, conexion_kernel_memory);
+        atender_interrupts(paquete_interrupt, conexion_kernel_scheduler);
     }
 }
 
@@ -366,13 +370,13 @@ void recibir_tam_max_seg(int conexion_kernel_memory){
 void* atender_paquetes_km(void* puntero_kernel_memory){
     while(1){
     t_paquete* paquete_km = recibir_paquete(*(int*)puntero_kernel_memory);
-    switch (lista_ms->op_code){
+    switch (paquete_km->op_code){
         case CONTEXTO_RESP:{
-            actualizar_contexto(paquete_km)
+            actualizar_contexto(paquete_km);
             break;
         }
         case LISTA_MS:{
-            actualizar_lista_ms(paquete_km)
+            actualizar_lista_ms(paquete_km);
             break;
         }
         case default:
@@ -385,6 +389,50 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
 void actualizar_lista_ms(t_paquete* lista_ms){
     desempaquetar_lista_ms(lista_ms);
     eliminar_paquete(lista_ms);
+}
+
+void desempaquetar_lista_ms(t_paquete* lista_ms){
+    void* stream = lista_ms->buffer->stream;
+    t_memory_stick* ms_para_lista = malloc(sizeof(t_memory_stick));
+    uint32_t* cant_ms = malloc(sizeof(uint32_t));
+    uint32_t* strlenip = malloc(sizeof(uint32_t));
+    uint32_t* strlenpuerto = malloc(sizeof(uint32_t));
+    memcpy(cant_ms, stream, sizeof(uint32_t));
+    stream += sizeof(uint32_t);
+    for(int i = 0; i < *cant_ms; i++){
+        memcpy(&ms_para_lista->id, stream, sizeof(ms_para_lista->id));
+        stream += sizeof(ms_para_lista->id);
+        memcpy(&ms_para_lista->base_global, stream, sizeof(ms_para_lista->base_global));
+        stream += sizeof(ms_para_lista->base_global);
+        memcpy(&ms_para_lista->tamanio, stream, sizeof(ms_para_lista->tamanio));
+        stream += sizeof(ms_para_lista->tamanio);
+        memcpy(strlenip, stream, sizeof(uint32_t));
+        stream += sizeof(uint32_t);
+            char* ip = malloc(*strlenip);
+            memcpy(ip, stream, *strlenip);
+            stream += *strlenip;
+            ms_para_lista->ip = ip;
+        memcpy(strlenpuerto, stream, sizeof(uint32_t));
+        stream += sizeof(uint32_t);
+            char* puerto = malloc(*strlenpuerto);
+            memcpy(puerto, stream, *strlenpuerto);
+            stream += *strlenpuerto;
+            ms_para_lista->puerto = puerto;
+        ms_para_lista->socket = iniciar_cliente(ms_para_lista->ip, ms_para_lista->puerto);
+    list_add(lista_de_memory_sticks, (void*)ms_para_lista);
+    }
+    free(cant_ms);
+    free(strlenip);
+    free(strlenpuerto);
+}
+
+uint32_t mmu(uint32_t dir_logica){
+
+    uint32_t num_segmento = floor(dir_logica / TAM_MAX_SEGMENTO);
+    uint32_t desplazamiento_segmento = dir_logica % TAM_MAX_SEGMENTO;
+
+    return num_segmento;
+    
 }
 
 int main(int argc, char* argv[]) {
@@ -435,6 +483,7 @@ int main(int argc, char* argv[]) {
         registros = malloc(sizeof(t_registros));
         cola_interrupts = queue_create();
         lista_de_segmentos = list_create();
+        lista_de_memory_sticks = list_create();
         recibir_tam_max_seg(conexion_kernel_memory);
         recibir_pid_inicial(conexion_kernel_scheduler);
 
@@ -486,8 +535,7 @@ int main(int argc, char* argv[]) {
         free(opcode_string);
         if (instruccion_siguiente->puedofreear1 == true) free(instruccion_siguiente->valor1);
         if (instruccion_siguiente->puedofreear2 == true) free(instruccion_siguiente->valor2);
-        check_interrupts(conexion_kernel_memory);
-        
+        check_interrupts(conexion_kernel_scheduler, conexion_kernel_memory);
     }
 
     log_destroy(logger);
