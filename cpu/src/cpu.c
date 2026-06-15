@@ -1,16 +1,23 @@
 #include <registrosEInstrucciones.h>
 #include <math.h>
 
+int conexion_kernel_memory;
+int conexion_kernel_scheduler;
 t_log* logger;
 uint32_t PID;
 t_registros* registros;
 t_queue* cola_interrupts;
 pthread_mutex_t mutex_cola_interrupts;
-pthread_mutex_t utex_lista_memoria;
+pthread_mutex_t mutex_lista_memoria;
 t_list* lista_de_segmentos;
 t_list* lista_de_memory_sticks; 
 uint32_t TAM_MAX_SEGMENTO;
-bool desalojada = false
+bool desalojada = false;
+
+typedef struct {
+    uint32_t direccion_fisica;
+    bool hubo_segfault;
+} segfaultcheck;
 
 void desempaquetar_contexto(t_paquete* paquete){
     void* stream = paquete->buffer->stream;
@@ -62,7 +69,7 @@ char* desempaquetar_instruccion(t_paquete* paquete){
     return instruccion;
 }
 
-char* fetch(int conexion_kernel_memory){
+char* fetch(){
     t_paquete *elfetch = crear_paquete(FETCH_INSTRUCCION);
     agregar_a_paquete(elfetch, (void*)&(PID), sizeof(PID));
     agregar_a_paquete(elfetch, (void*)&(registros->PC), sizeof(registros->PC));
@@ -74,7 +81,7 @@ char* fetch(int conexion_kernel_memory){
     return instruccionstring;
 }
 
-void guardar_contexto(int conexion_kernel_memory){
+void guardar_contexto(){
     t_paquete *elcontexto = crear_paquete(GUARDAR_CONTEXTO);
     agregar_a_paquete(elcontexto, (void*)&(PID), sizeof(PID));
     agregar_a_paquete(elcontexto, (void*)&(registros->PC), sizeof(registros->PC));
@@ -92,7 +99,7 @@ void guardar_contexto(int conexion_kernel_memory){
     eliminar_paquete(elcontexto);
 }
 
-void pedir_contexto(int conexion_kernel_memory){
+void pedir_contexto(){
     t_paquete *elpid = crear_paquete(PEDIR_CONTEXTO);
     agregar_a_paquete(elpid, (void*)&(PID), sizeof(PID));
     enviar_paquete(elpid, conexion_kernel_memory);
@@ -272,7 +279,7 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
     return opcodestring;
 }
 
-void execute(t_instruccion* instruccion, int conexion_kernel_scheduler){
+bool execute(t_instruccion* instruccion){
     switch(instruccion->opcode){
         case NOOP:
             break;
@@ -292,32 +299,34 @@ void execute(t_instruccion* instruccion, int conexion_kernel_scheduler){
         case MUTEX_CREATE:
         case MUTEX_LOCK:
         case MUTEX_UNLOCK:
-            mutex(instruccion->valor1, instruccion->size1, instruccion->opcode, conexion_kernel_scheduler);
+            mutex(instruccion->valor1, instruccion->size1, instruccion->opcode);
             break;
         case STDIN:
         case STDOUT:
-            io(instruccion->valor1, instruccion->size1, instruccion->valor2, instruccion->size2,instruccion->opcode, conexion_kernel_scheduler);
+            io(instruccion->valor1, instruccion->size1, instruccion->valor2, instruccion->size2,instruccion->opcode);
             break;
         case MEM_ALLOC:
-            mem_alloc(*(uint32_t*)instruccion->valor1, *(uint32_t*)instruccion->valor2, conexion_kernel_scheduler);
+            mem_alloc(*(uint32_t*)instruccion->valor1, *(uint32_t*)instruccion->valor2);
             break;
         case MEM_FREE:
-            mem_free(*(uint32_t*)instruccion->valor1, conexion_kernel_scheduler);
+            mem_free(*(uint32_t*)instruccion->valor1);
             break;
         case SLEEP:
-            sleep_syscall(*(uint32_t*)instruccion->valor1, conexion_kernel_scheduler);
+            sleep_syscall(*(uint32_t*)instruccion->valor1);
             break;
         case INIT_PROC:
-            init_proc(instruccion->valor1, instruccion->size1, *(uint32_t*)instruccion->valor2, conexion_kernel_scheduler);
+            init_proc(instruccion->valor1, instruccion->size1, *(uint32_t*)instruccion->valor2);
             break;
         case EXIT:
-            exit_syscall(conexion_kernel_scheduler);
+            exit_syscall();
+            return true;
             break;
         default:
             break;
         // falta MOV_IN, MOV_OUT Y MEM_COPY, pero requieren memory stick y mmu.
     };
     registros->PC++;
+    return false;
 }
 
 
@@ -334,7 +343,7 @@ void* recibir_interrupts(void* puntero_kernel_scheduler){
    return NULL;
 }
 
-void check_interrupts(int conexion_kernel_scheduler, int conexion_kernel_memory){
+void check_interrupts(){
     while(!queue_is_empty(cola_interrupts)){
         pthread_mutex_lock(&mutex_cola_interrupts);
         t_paquete* paquete_interrupt = queue_pop(cola_interrupts);
@@ -343,22 +352,37 @@ void check_interrupts(int conexion_kernel_scheduler, int conexion_kernel_memory)
     }
 }
 
-void atender_interrupts(t_paquete* paquete_interrupt, int conexion_kernel_memory){
+void atender_interrupts(t_paquete* paquete_interrupt){
+   switch(paquete_interrupt->codigo_operacion){
+    case DESALOJO_CPU:
+        desalojar_cpu();
+        eliminar_paquete(paquete_interrupt);
+        break;
+    case EXEC_PROCESO:
+        context_switch(paquete_interrupt, conexion_kernel_memory);
+        eliminar_paquete(paquete_interrupt);
+        break;
+   }
+   t_paquete* acknowledgement = crear_paquete(INTERRUPTION_ACK);
+   enviar_paquete(acknowledgement, conexion_kernel_scheduler);
+   eliminar_paquete(acknowledgement);
+}
+
+void context_switch(t_paquete* paquete_interrupt){
     void* stream = paquete_interrupt->buffer->stream;
     guardar_contexto(conexion_kernel_memory);
     memcpy(&PID, stream, sizeof(uint32_t));
     pedir_contexto(conexion_kernel_memory);
-    eliminar_paquete(paquete_interrupt);
 }
 
-void recibir_pid_inicial(int conexion_kernel_scheduler){
+void recibir_pid_inicial(){
     t_paquete* pid_inicial = recibir_paquete(conexion_kernel_scheduler);
     void* stream = pid_inicial->buffer->stream;
     memcpy(&PID, stream, sizeof(uint32_t));
     eliminar_paquete(pid_inicial);
 }
 
-void recibir_tam_max_seg(int conexion_kernel_memory){
+void recibir_tam_max_seg(){
     t_paquete* tam = recibir_paquete(conexion_kernel_memory);
     void* stream = tam->buffer->stream;
     memcpy(&TAM_MAX_SEGMENTO, stream, sizeof(uint32_t));
@@ -370,7 +394,7 @@ void recibir_tam_max_seg(int conexion_kernel_memory){
 void* atender_paquetes_km(void* puntero_kernel_memory){
     while(1){
     t_paquete* paquete_km = recibir_paquete(*(int*)puntero_kernel_memory);
-    switch (paquete_km->op_code){
+    switch (paquete_km->codigo_operacion){
         case CONTEXTO_RESP:{
             actualizar_contexto(paquete_km);
             break;
@@ -379,13 +403,14 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
             actualizar_lista_ms(paquete_km);
             break;
         }
-        case default:
+        default:{
+        log_warning(logger, "PAQUETE DESCONOCIDO KM");
         break;
     }
     }
     return NULL;
 }
-
+}
 void actualizar_lista_ms(t_paquete* lista_ms){
     desempaquetar_lista_ms(lista_ms);
     eliminar_paquete(lista_ms);
@@ -426,13 +451,46 @@ void desempaquetar_lista_ms(t_paquete* lista_ms){
     free(strlenpuerto);
 }
 
-uint32_t mmu(uint32_t dir_logica){
+
+
+segfaultcheck* mmu(uint32_t dir_logica){
+
+    segfaultcheck* returnvalue;
+    returnvalue->hubo_segfault = false;
+    returnvalue->direccion_fisica = 0;
 
     uint32_t num_segmento = floor(dir_logica / TAM_MAX_SEGMENTO);
     uint32_t desplazamiento_segmento = dir_logica % TAM_MAX_SEGMENTO;
 
-    return num_segmento;
-    
+    bool encontrar_segmento(void* elem){
+    t_segmento* seg = elem;
+    return seg->id_segmento == num_segmento;
+    }
+
+    t_segmento* segmento = list_find(lista_de_segmentos, encontrar_segmento);
+    if(segmento == NULL){
+        segfault("Segmento Inexistente");
+        returnvalue->hubo_segfault = true;
+        return returnvalue;
+    }
+    uint32_t dir_fisica = segmento->base + desplazamiento_segmento;
+    returnvalue->direccion_fisica = dir_fisica;
+    if(dir_fisica > segmento->limite + segmento->base){
+        char strdir[20];
+        snprintf(strdir, sizeof(strdir), "%d", dir_fisica);
+        segfault(strdir);
+        returnvalue->hubo_segfault = true;
+    }
+    return returnvalue;
+}
+
+void segfault(char* str){
+    exit_syscall();
+    log_error(logger, "## PID: %d - SEGMENTATION FAULT - %s", PID, str);
+}
+
+void desalojar_cpu(){
+    desalojada = true;
 }
 
 int main(int argc, char* argv[]) {
@@ -447,7 +505,7 @@ int main(int argc, char* argv[]) {
 
     int32_t numero_cpu = atoi(argv[2]);
 
-        int conexion_kernel_scheduler = iniciar_cliente(config_get_string_value(config_cpu, "IP_KERNEL_SCHEDULER"), config_get_string_value(config_cpu, "PUERTO_KERNEL_SCHEDULER"));
+    conexion_kernel_scheduler = iniciar_cliente(config_get_string_value(config_cpu, "IP_KERNEL_SCHEDULER"), config_get_string_value(config_cpu, "PUERTO_KERNEL_SCHEDULER"));
 
     if (handshake_cliente(conexion_kernel_scheduler, ID_CPU) == true){
         log_info(logger, "Conexion con Kernel Scheduler exitosa");
@@ -457,7 +515,7 @@ int main(int argc, char* argv[]) {
     }
 
 
-    int conexion_kernel_memory = iniciar_cliente(config_get_string_value(config_cpu, "IP_KERNEL_MEMORY"), config_get_string_value(config_cpu, "PUERTO_KERNEL_MEMORY"));
+   conexion_kernel_memory = iniciar_cliente(config_get_string_value(config_cpu, "IP_KERNEL_MEMORY"), config_get_string_value(config_cpu, "PUERTO_KERNEL_MEMORY"));
 
     if (handshake_cliente(conexion_kernel_memory, ID_CPU) == true){
         log_info(logger, "Conexion con Kernel Memory exitosa");
@@ -525,17 +583,21 @@ int main(int argc, char* argv[]) {
     char* instruccion_string;
     char* opcode_string;
 
+    bool hubo_exit = false;
+
     while (1){
-        instruccion_string = fetch(conexion_kernel_memory);
+        if(desalojada){
+        instruccion_string = fetch();
         log_info(logger, "## PID: %u - FETCH - Program Counter: %u", PID, registros->PC);
         opcode_string = decode(instruccion_siguiente, instruccion_string);
-        execute(instruccion_siguiente, conexion_kernel_scheduler);
+        hubo_exit = execute(instruccion_siguiente);
         log_info(logger, "## PID: %u - Ejecutando: %s - %s", PID, opcode_string , (instruccion_string + (strlen(opcode_string + 1))));
         free(instruccion_string);
         free(opcode_string);
         if (instruccion_siguiente->puedofreear1 == true) free(instruccion_siguiente->valor1);
         if (instruccion_siguiente->puedofreear2 == true) free(instruccion_siguiente->valor2);
-        check_interrupts(conexion_kernel_scheduler, conexion_kernel_memory);
+        }
+        check_interrupts();
     }
 
     log_destroy(logger);
