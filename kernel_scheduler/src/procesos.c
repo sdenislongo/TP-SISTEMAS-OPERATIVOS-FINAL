@@ -1,7 +1,7 @@
 #include "procesos.h"
 #include "schedulerMain.h"
 #include "estructuras.h"
-
+#include "planificador.h"
 
 //para crear el proceso llamando al PCB y enviarlo a KM
 void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM)
@@ -36,14 +36,18 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
 
     //asignamos los valores al PCB
     nuevoPCB->PID = contador_procesos++;
-    nuevoPCB->prioridad = prioridad;
+    nuevoPCB->prioridad_original = prioridad;
+    nuevoPCB->prioridad_actual = prioridad;
     nuevoPCB->estado = ESTADO_NEW;
     nuevoPCB->socket_cpu = -1;
     nuevoPCB->path_proceso = strdup(archivo_de_instrucciones);
     nuevoPCB->tamanio_path = strlen(archivo_de_instrucciones) + 1;
 
+    //pthread_mutex_init(&nuevoPCB->mutex_estado, NULL);
+
     if (nuevoPCB -> path_proceso == NULL) {
         log_error(logger, "No se pudo copiar el path del proceso");
+        //pthread_mutex_destroy(&nuevoPCB->mutex_estado);
         free(nuevoPCB);
         return NULL;
     }

@@ -1,5 +1,6 @@
 #include "planificador.h"
 #include "estructuras.h"
+#include "procesos.h"
 
 void iniciar_hilos_planificadores(void)
 {
@@ -74,6 +75,8 @@ void agregar_new(t_pcb* proceso) {
 void* planificador_largo_plazo(void* arg)
 {
     while (1) {
+        log_debug(logger, "Planificador largo plazo esperando procesos en NEW");
+        
         //semafaro para indicar que hay un proceso en new para planificar
         sem_wait(&sem_new);
 
@@ -88,11 +91,15 @@ void* planificador_largo_plazo(void* arg)
             continue;
         }
         
+        log_debug(logger, "Planificador largo plazo tomó PID %u de cola NEW", proceso->PID);
+
         //cambiar el estado del proceso a ready
         cambiar_estado(proceso, ESTADO_READY);
 
         //lo agregamos a la cola de ready
         agregar_ready(proceso);
+
+        log_debug(logger, "PID %u agregado a READY por planificador largo plazo", proceso->PID);
     }
 
     return NULL;
@@ -327,7 +334,6 @@ void enviar_interrupcion_fin_quantum(t_pcb* proceso)
 
     eliminar_paquete(paquete);
 }
-
 
 // Funciones auxiliares para otras --------------------------------------------------------
 
