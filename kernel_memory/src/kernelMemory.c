@@ -181,7 +181,6 @@ void atender_kernel_scheduler(int socket_cliente) {
 
         switch (paquete->codigo_operacion) {
             case CREAR_PROCESO: op_crear_proceso(socket_cliente, paquete); break;
-            case ESPACIO_LIBRE: op_espacio_libre(socket_cliente, paquete); break;
             case LECTURA_STDOUT: op_leer_memoria(socket_cliente, paquete);      break;
             case ESCRITURA_STDIN:  op_escribir_memoria(socket_cliente, paquete);  break;
             case MEM_ALLOC: op_mem_alloc(socket_cliente, paquete); break; //Nuevo segmento

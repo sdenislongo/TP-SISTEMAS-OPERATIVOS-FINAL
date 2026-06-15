@@ -2,8 +2,6 @@
 #include "schedulerMain.h"
 #include "procesos.h"
 #include "atencion_io_cpu.h"
-#include "planificador.h"
-
 
 #include "estructuras.h"
 
@@ -29,6 +27,7 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
 
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
             case EXIT:{
+                agregar_cpu_libre(socket_cpu);
                 atender_exit(socket_cpu);
                 break;
             }
@@ -43,14 +42,17 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
             }
             case SLEEP:{
                 // SE DEBE BLOQUEAR PROCESO
+                agregar_cpu_libre(socket_cpu);
                 uint32_t milisegundos;
                 deserializar_numero(&stream, &milisegundos);
                 atender_sleep(proceso_actual, milisegundos);
-                agregar_cpu_libre(socket_cpu);
                 break;
             }
             case STDOUT:{
                 // SE DEBE BLOQUEAR PROCESO
+                
+                agregar_cpu_libre(socket_cpu);
+                
                 // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 
                 uint32_t direccion_logica;
@@ -59,15 +61,14 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 deserializar_numero(&stream, &tamanio_a_leer);
                 // ← sin free de la direccion_logica, IO se encarga
 
-                atender_stdout(proceso_actual, tamanio_a_leer, direccion_logica);
-
-                agregar_cpu_libre(socket_cpu); 
-                
+                atender_stdout(proceso_actual, tamanio_a_leer, direccion_logica);                
                 break;
             }
             case STDIN:{
                 // SE DEBE BLOQUEAR PROCESO
 
+                agregar_cpu_libre(socket_cpu);
+                
                 uint32_t direccion_logica;
                 deserializar_numero(&stream, &direccion_logica);
                 uint32_t tamanio_a_leer;
@@ -76,8 +77,6 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
 
                 atender_stdin(proceso_actual, tamanio_a_leer, direccion_logica);// CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 
-                agregar_cpu_libre(socket_cpu); 
-
                 break;
             }
             case MEM_ALLOC:{
@@ -118,6 +117,9 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 atender_unlock_mutex(nombre_mutex, proceso_actual); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 free(nombre_mutex);
                 break;
+            }
+            case INTERRUPTION:{
+
             }
             case -1 :{ 
                 log_warning(logger, "CPU %d desconectada", id_cpu);
@@ -275,6 +277,13 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
 
 // Funciones auxiliares
 void agregar_cpu_libre(int socket_cpu){
+
+    int* socket_guardado = malloc(sizeof(int));
+
+    if(socket_guardado == NULL) {
+        log_error(logger, "No se pudo reservar memoria para agregar CPU libre");
+        return;
+    }
 
     int* socket_guardado = malloc(sizeof(int));
 

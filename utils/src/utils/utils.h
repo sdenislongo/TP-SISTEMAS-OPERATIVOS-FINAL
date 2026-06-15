@@ -9,6 +9,7 @@
 #include <sys/socket.h>
 #include <commons/log.h>
 #include <commons/config.h>
+#include <commons/string.h>
 #include <netdb.h>
 #include <errno.h>
 #include <pthread.h>
@@ -63,6 +64,8 @@ typedef enum {
     FIN_COMPACTACION,
     LEER_MS,
     ESCRIBIR_MS,
+    LEER_BLOQUE,    // KM -> SWAP: leer un bloque
+    ESCRIBIR_BLOQUE, // KM -> SWAP: escribir un bloque
     // Operaciones KS <-> IO
     DATA_IO,
     IO_FINALIZADA,
