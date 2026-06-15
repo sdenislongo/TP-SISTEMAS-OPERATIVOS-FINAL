@@ -1,5 +1,4 @@
 #include "atencion_cpu.h"
-
 #include "schedulerMain.h"
 #include "procesos.h"
 #include "atencion_io_cpu.h"
@@ -146,8 +145,14 @@ void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t 
     crear_proceso(path_instrucciones, prioridad, socket_cpu);
 }
 
-void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos){
+void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos)
+{
+    //se bloquea el proceso que hizo la syscall de sleep
+    pasar_exec_a_block(proceso_solicitante);
+
+    //se crea el pedido de IO para el sleep y se agrega a la cola de IO
     t_pedido_io* pedido_sleep = malloc(sizeof(t_pedido_io));
+    
     pedido_sleep->tipo = IO_SLEEP;
     pedido_sleep->pid = proceso_solicitante->PID;
     pedido_sleep->milisegundos = milisegundos;
@@ -269,16 +274,22 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
 // Funciones auxiliares
 void agregar_cpu_libre(int socket_cpu){
 
-    int* s = malloc(sizeof(int));
-    *s = socket_cpu;
+    int* socket_guardado = malloc(sizeof(int));
+
+    if(socket_guardado == NULL) {
+        log_error(logger, "No se pudo reservar memoria para agregar CPU libre");
+        return;
+    }
+
+    *socket_guardado = socket_cpu;
 
     pthread_mutex_lock(&mutex_cpus_libres);
-    queue_push(cola_cpus_libres, s);
+    queue_push(cola_cpus_libres, socket_guardado);
     pthread_mutex_unlock(&mutex_cpus_libres);
 
     sem_post(&sem_cpus_libres);
 
-    return;
+    log_debug(logger, "CPU con socket %d agregada a lista de CPUs libres", socket_cpu);
 }
 
 int obtener_cpu_libre(void)

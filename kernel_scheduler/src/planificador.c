@@ -267,6 +267,28 @@ t_pcb* sacar_de_ready(void)
     return proceso;
 }
 
+void pasar_exec_a_block(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede pasar EXEC -> BLOCK un proceso NULL");
+        return;
+    }
+    
+    //semaforo para controlar el acceso a la lista de exec
+    pthread_mutex_lock(&mutex_exec);
+    //removemos el proceso de la lista de exec
+    list_remove_element(lista_exec, proceso);
+    pthread_mutex_unlock(&mutex_exec);
+
+    //cambiamos el estado del proceso a block
+    cambiar_estado(proceso, ESTADO_BLOCK);
+
+    //semaforo para controlar el acceso a la lista de block
+    pthread_mutex_lock(&mutex_block);
+    //agregamos el proceso a la lista de block
+    list_add(lista_block, proceso);
+    pthread_mutex_unlock(&mutex_block);
+}
 
 void planificar_RR(void)
 {
