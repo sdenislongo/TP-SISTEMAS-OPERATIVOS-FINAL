@@ -2,6 +2,7 @@
 #include "schedulerMain.h"
 #include "procesos.h"
 #include "atencion_io_cpu.h"
+#include "planificador.h"
 
 #include "estructuras.h"
 
@@ -17,7 +18,7 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
         op_code tipo_syscall = syscall->codigo_operacion;
         void* stream = syscall->buffer->stream;
 
-        t_pcb* proceso_actual = buscar_PCB_ejecutando_en_cpu(socket_cpu);
+        t_pcb* proceso_actual = buscar_pcb_por_socket_cpu(socket_cpu);
     
         if(proceso_actual == NULL){
             log_error(logger, "No hay proceso ejecutando en CPU %d", id_cpu);
@@ -27,8 +28,8 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
 
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
             case EXIT:{
-                agregar_cpu_libre(socket_cpu);
                 atender_exit(socket_cpu);
+                agregar_cpu_libre(socket_cpu);
                 break;
             }
             case INIT_PROC:{
@@ -42,6 +43,8 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
             }
             case SLEEP:{
                 // SE DEBE BLOQUEAR PROCESO
+                //se bloquea el proceso que hizo la syscall de sleep
+                pasar_exec_a_block(proceso_actual);
                 agregar_cpu_libre(socket_cpu);
                 uint32_t milisegundos;
                 deserializar_numero(&stream, &milisegundos);
@@ -50,7 +53,8 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
             }
             case STDOUT:{
                 // SE DEBE BLOQUEAR PROCESO
-                
+                //se bloquea el proceso que hizo la syscall de sleep
+                pasar_exec_a_block(proceso_actual);
                 agregar_cpu_libre(socket_cpu);
                 
                 // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
@@ -65,8 +69,8 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 break;
             }
             case STDIN:{
-                // SE DEBE BLOQUEAR PROCESO
-
+                //se bloquea el proceso que hizo la syscall de sleep
+                pasar_exec_a_block(proceso_actual);
                 agregar_cpu_libre(socket_cpu);
                 
                 uint32_t direccion_logica;
@@ -118,16 +122,12 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 free(nombre_mutex);
                 break;
             }
-            case INTERRUPTION:{
+            case INTERRUPTION_ACK:{
 
             }
-            case -1 :{ 
-                log_warning(logger, "CPU %d desconectada", id_cpu);
-                return NULL;
-            }
             default:{
-                log_warning(logger, "SYSCALL no valida");
-                return NULL;
+                log_warning(logger, "SYSCALL no valida o CPU %d desconectada", id_cpu);
+                return;
             }
         
         }
@@ -151,9 +151,6 @@ void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t 
 
 void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos)
 {
-    //se bloquea el proceso que hizo la syscall de sleep
-    pasar_exec_a_block(proceso_solicitante);
-
     //se crea el pedido de IO para el sleep y se agrega a la cola de IO
     t_pedido_io* pedido_sleep = malloc(sizeof(t_pedido_io));
     
@@ -245,6 +242,8 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
     if(se_bloquea){
+        pasar_exec_a_block(proceso);
+        // chequearPrioridad(proceso); SE CHEQUEA SI HAY INVERSION DE PRIORIDADES (POR OBVIAMENTE FALTABA)
         agregar_cpu_libre(cpu);
     }
 
@@ -268,9 +267,11 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
     return;
     }
 
-    signal_pseudo_mutex(mutex);
+    t_pcb* proceso_desbloqueado = signal_pseudo_mutex(mutex);
 
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
+
+    if(proceso_desbloqueado != NULL) pasar_block_a_ready(proceso_desbloqueado);
 
     return;
 }
@@ -285,14 +286,8 @@ void agregar_cpu_libre(int socket_cpu){
         return;
     }
 
-    int* socket_guardado = malloc(sizeof(int));
-
-    if(socket_guardado == NULL) {
-        log_error(logger, "No se pudo reservar memoria para agregar CPU libre");
-        return;
-    }
-
     *socket_guardado = socket_cpu;
+
 
     pthread_mutex_lock(&mutex_cpus_libres);
     queue_push(cola_cpus_libres, socket_guardado);
