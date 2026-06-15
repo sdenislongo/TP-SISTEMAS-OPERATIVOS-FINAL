@@ -128,17 +128,51 @@ t_pcb* buscar_PCB_ejecutando_en_cpu(int socket_cpu){
 
 
 void finalizar_proceso(int socket, char* motivo){
-    t_pcb* nuevoPCB = buscar_nuevoPCB_en_cpu(socket);
-    list_remove_element(lista_exec, nuevoPCB);
+    //Buscamos el proceso que se esta ejecutando en la CPU que nos informo que finalizo
+    t_pcb* proceso = buscar_nuevoPCB_en_cpu(socket);
 
+    //Si no encontramos el proceso, no podemos finalizarlo, por lo que logueamos un error
+    if (proceso == NULL) {
+        log_error(logger, "No se encontró proceso ejecutando en CPU socket %d", socket_cpu);
+        return;
+    }
+
+    //semaforo para controlar el acceso a la lista de exec
+    pthread_mutex_lock(&mutex_exec);
+    //removemos el proceso de la lista de exec
+    list_remove_element(lista_exec, proceso);
+    pthread_mutex_unlock(&mutex_exec);
+
+    //Enviamos a KM el mensaje de que el proceso finalizo para que libere los recursos asociados al proceso
     t_paquete* paquete = crear_paquete(FINALIZAR_PROCESO);
-    agregar_a_paquete(paquete, &(nuevoPCB->PID), sizeof(uint32_t));
-    enviar_paquete(paquete, socket);
 
-    nuevoPCB->estado = EXIT;
+    //agregamos el PID del proceso al paquete para que KM sepa cual proceso finalizo
+    agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
 
-    log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", nuevoPCB->PID, motivo);
+    //enviamos el paquete a KM para que libere los recursos del proceso
+    enviar_paquete(paquete, socket_km_servidor);
 
-    free(nuevoPCB->path_nuevoPCB);
-    free(nuevoPCB);
+    cambiar_estado(proceso, ESTADO_EXIT);
+
+    log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso->PID, motivo);
+
+    free(proceso->path_nuevoPCB);
+    free(proceso);
+}
+
+t_pcb* buscar_pcb_por_socket_cpu(int socket_cpu)
+{
+    pthread_mutex_lock(&mutex_exec);
+
+    for (int i = 0; i < list_size(lista_exec); i++) {
+        t_pcb* proceso = list_get(lista_exec, i);
+
+        if (proceso->socket_cpu == socket_cpu) {
+            pthread_mutex_unlock(&mutex_exec);
+            return proceso;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_exec);
+    return NULL;
 }

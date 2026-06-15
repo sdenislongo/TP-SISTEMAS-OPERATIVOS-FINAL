@@ -29,7 +29,6 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
             case EXIT:{
                 atender_exit(socket_cpu);
-                agregar_cpu_libre(socket_cpu);
                 break;
             }
             case INIT_PROC:{
@@ -136,7 +135,11 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
 // Funciones de atencion de syscalls --------------------------------------------------------------------------------------------
 
 void atender_exit(int socket_cpu){
+    //Se finalizo el proceso
     finalizar_proceso(socket_cpu, "EXIT");
+
+    //Se marco la CPU como libre para que el planificador pueda usarla para otro proceso
+    agregar_cpu_libre(socket_cpu);
 }
 
 void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t prioridad){
