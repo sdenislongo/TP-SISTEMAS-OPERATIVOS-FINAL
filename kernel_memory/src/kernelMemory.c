@@ -23,6 +23,8 @@ pthread_mutex_t mutex_compactacion;
 pthread_cond_t  cond_compactacion;
 int             compaction_delay_ms;
 uint32_t segment_max_size;
+t_list*          lista_sockets_cpu;
+pthread_mutex_t  mutex_sockets_cpu;
 
 
 int main(int argc, char* argv[]) {
@@ -65,6 +67,9 @@ int main(int argc, char* argv[]) {
 
     socket_kernel_scheduler = -1;
     pthread_mutex_init(&mutex_socket_ks, NULL);
+
+    lista_sockets_cpu = list_create();
+    pthread_mutex_init(&mutex_sockets_cpu, NULL);
 
     pthread_mutex_init(&mutex_memoria, NULL);
     pthread_mutex_init(&mutex_compactacion, NULL);
@@ -176,7 +181,6 @@ void atender_kernel_scheduler(int socket_cliente) {
 
         switch (paquete->codigo_operacion) {
             case CREAR_PROCESO: op_crear_proceso(socket_cliente, paquete); break;
-            case ESPACIO_LIBRE: op_espacio_libre(socket_cliente, paquete); break;
             case LECTURA_STDOUT: op_leer_memoria(socket_cliente, paquete);      break;
             case ESCRITURA_STDIN:  op_escribir_memoria(socket_cliente, paquete);  break;
             case MEM_ALLOC: op_mem_alloc(socket_cliente, paquete); break; //Nuevo segmento
@@ -200,6 +204,23 @@ void atender_kernel_scheduler(int socket_cliente) {
 
 
 void atender_cpu(int socket_cliente, int32_t id_cpu) {
+
+     // Registrar el socket de esta CPU
+    int* sock_ptr = malloc(sizeof(int));
+    *sock_ptr = socket_cliente;
+    pthread_mutex_lock(&mutex_sockets_cpu);
+    list_add(lista_sockets_cpu, sock_ptr);
+    pthread_mutex_unlock(&mutex_sockets_cpu);
+
+    // Mandar segment_max_size
+    t_paquete* config_paquete = crear_paquete(TAM_MAX);
+    agregar_a_paquete(config_paquete, &segment_max_size, sizeof(uint32_t));
+    enviar_paquete(config_paquete, socket_cliente);
+    eliminar_paquete(config_paquete);
+
+    // Mandar lista de MS actual
+    enviar_lista_ms(socket_cliente);
+
     while (1) {
         t_paquete* paquete = recibir_paquete(socket_cliente);
         if (!paquete) {
@@ -218,8 +239,14 @@ void atender_cpu(int socket_cliente, int32_t id_cpu) {
         }
         eliminar_paquete(paquete);
     }
-    
+
+    // Al desconectarse, sacar el socket de la lista
+    pthread_mutex_lock(&mutex_sockets_cpu);
+    list_remove_element(lista_sockets_cpu, sock_ptr);
+    free(sock_ptr);
+    pthread_mutex_unlock(&mutex_sockets_cpu);
 }
+
 
 void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
 
@@ -289,7 +316,6 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
     log_info(logger, "## Memory Stick %d conectado - Base: %u - Tamaño: %u", ms->id, ms->base_global, ms->tamanio);
 
     // Avisar al Kernel Scheduler que hay más memoria disponible
-
     pthread_mutex_lock(&mutex_socket_ks);
     t_paquete* aviso = crear_paquete(NUEVA_MEMORIA);
     agregar_a_paquete(aviso, &ms->tamanio, sizeof(uint32_t));
@@ -298,6 +324,26 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
     enviar_paquete(aviso, socket_kernel_scheduler);
     eliminar_paquete(aviso);
     pthread_mutex_unlock(&mutex_socket_ks);
+
+    // Notificar a todas las CPUs el nuevo MS
+    pthread_mutex_lock(&mutex_sockets_cpu);
+    for (int i = 0; i < list_size(lista_sockets_cpu); i++) {
+        int* socket_cpu = list_get(lista_sockets_cpu, i);
+        uint32_t len_ip     = strlen(ms->ip) +1;
+        uint32_t len_puerto = strlen(ms->puerto) +1;
+
+        t_paquete* aviso = crear_paquete(LISTA_MS);
+        agregar_a_paquete(aviso, &ms->id, sizeof(uint32_t));
+        agregar_a_paquete(aviso, &ms->base_global, sizeof(uint32_t));
+        agregar_a_paquete(aviso, &ms->tamanio,     sizeof(uint32_t));
+        agregar_a_paquete(aviso, &len_ip,     sizeof(uint32_t));
+        agregar_a_paquete(aviso, ms->ip,      len_ip);
+        agregar_a_paquete(aviso, &len_puerto, sizeof(uint32_t));
+        agregar_a_paquete(aviso, ms->puerto,  len_puerto);
+        enviar_paquete(aviso, *socket_cpu);
+        eliminar_paquete(aviso);
+    }
+    pthread_mutex_unlock(&mutex_sockets_cpu);
 
     while (1) {
 

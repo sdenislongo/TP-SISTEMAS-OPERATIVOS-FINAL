@@ -3,13 +3,8 @@
 
 #include "utils/utils.h"
 #include "schedulerMain.h"
-#include "procesos.h"
 
 //---------STURCTS----------------
-typedef struct {
-    t_pcb* proceso;
-    t_cpu* cpu;
-} t_quantum;
 
 //----------Colas y Listas
 extern t_queue* cola_new;
