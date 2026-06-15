@@ -7,6 +7,7 @@ extern t_log* logger;
 extern char*   path_pseudocodigos;
 extern int     instruction_delay_ms;
 extern uint32_t segment_max_size;
+extern char*            log_level_str;
 
 // Memoria global
 extern uint32_t memoria_total;
