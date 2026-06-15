@@ -136,12 +136,14 @@ t_hueco* buscar_hueco(uint32_t tamanio) {
 
         if (strcmp(allocation_strategy, "BEST") == 0) {
             // Best Fit: el más chico que entre
-            if (h->tamanio < elegido->tamanio)
+            if (h->tamanio < elegido->tamanio){
                 elegido = h;
+            }
         } else {
             // Worst Fit: el más grande
-            if (h->tamanio > elegido->tamanio)
+            if (h->tamanio > elegido->tamanio){
                 elegido = h;
+            }
         }
     }
     return elegido;

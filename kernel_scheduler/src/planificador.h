@@ -2,7 +2,7 @@
 #define PLANIFICADOR_H
 
 #include "utils/utils.h"
-#include "estructuras.h"
+
 
 
 //---------STURCTS----------------

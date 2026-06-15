@@ -64,6 +64,8 @@ typedef enum {
     FIN_COMPACTACION,
     LEER_MS,
     ESCRIBIR_MS,
+    LEER_BLOQUE,    // KM -> SWAP: leer un bloque
+    ESCRIBIR_BLOQUE, // KM -> SWAP: escribir un bloque
     // Operaciones KS <-> IO
     DATA_IO,
     IO_FINALIZADA,

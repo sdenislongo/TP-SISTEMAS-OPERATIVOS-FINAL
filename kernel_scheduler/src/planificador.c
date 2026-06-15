@@ -1,8 +1,9 @@
 #include "planificador.h"
 #include "estructuras.h"
 #include "schedulerMain.h"
+#include "procesos.h"
 
-void iniciar_planificadores(void)
+void iniciar_hilos_planificadores(void)
 {
     pthread_t hilo_largo_plazo;
     pthread_t hilo_corto_plazo;
@@ -16,7 +17,7 @@ void iniciar_planificadores(void)
     log_debug(logger, "Planificadores de largo y corto plazo iniciados");
 }
 
-void inicializar_planificador(void)
+void inicializar_estructuras_planificador(void)
 {
 
     cola_new = queue_create();
@@ -35,19 +36,32 @@ void inicializar_planificador(void)
 
     lista_exec = list_create();
     lista_block = list_create();
-    lista_cpus_libres = list_create();
 
+    // Colas/listas auxiliares
+    cola_io = queue_create();
+    cola_cpus_libres = queue_create();
+    lista_pseudo_mutex = list_create();
+
+    // Mutex principales
     pthread_mutex_init(&mutex_new, NULL);
     pthread_mutex_init(&mutex_ready, NULL);
     pthread_mutex_init(&mutex_exec, NULL);
     pthread_mutex_init(&mutex_block, NULL);
-    pthread_mutex_init(&mutex_cpus_libres, NULL);
 
+    // Mutex auxiliares
+    pthread_mutex_init(&mutex_cola_io, NULL);
+    pthread_mutex_init(&mutex_cpus_libres, NULL);
+    pthread_mutex_init(&mutex_lista_pseudo_mutex, NULL);
+
+    // Semáforos principales
     sem_init(&sem_new, 0, 0);
     sem_init(&sem_ready, 0, 0);
     sem_init(&sem_cpus_libres, 0, 0);
 
-    log_info(logger, "Planificador inicializado - Colas, listas, mutexes y semáforos creados");
+    // Semáforo auxiliar de IO
+    sem_init(&sem_hay_io_en_cola, 0, 0);
+
+    log_info(logger, "Planificador inicializado - Colas, listas, mutex y semaforos creados");
 }
 
 void agregar_new(t_pcb* proceso) {
@@ -73,6 +87,8 @@ void agregar_new(t_pcb* proceso) {
 void* planificador_largo_plazo(void* arg)
 {
     while (1) {
+        log_debug(logger, "Planificador largo plazo esperando procesos en NEW");
+        
         //semafaro para indicar que hay un proceso en new para planificar
         sem_wait(&sem_new);
 
@@ -87,11 +103,15 @@ void* planificador_largo_plazo(void* arg)
             continue;
         }
         
+        log_debug(logger, "Planificador largo plazo tomó PID %u de cola NEW", proceso->PID);
+
         //cambiar el estado del proceso a ready
         cambiar_estado(proceso, ESTADO_READY);
 
         //lo agregamos a la cola de ready
         agregar_ready(proceso);
+
+        log_debug(logger, "PID %u agregado a READY por planificador largo plazo", proceso->PID);
     }
     return NULL;
 }
@@ -357,7 +377,6 @@ void enviar_interrupcion_fin_quantum(t_pcb* proceso)
 
     eliminar_paquete(paquete);
 }
-
 
 // Funciones auxiliares para otras --------------------------------------------------------
 

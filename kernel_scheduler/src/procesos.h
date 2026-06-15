@@ -1,11 +1,13 @@
 #ifndef PROCESOS_H
 #define PROCESOS_H
 
+
 #include "utils/utils.h"
 #include "estructuras.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
 
 extern uint32_t contador_procesos;
 

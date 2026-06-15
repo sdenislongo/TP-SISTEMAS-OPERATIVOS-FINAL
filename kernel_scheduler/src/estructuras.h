@@ -14,14 +14,14 @@ typedef enum {
 } estado_proceso;
 
 typedef struct {
-    uint32_t PID;           // Identificador asignado por KS
-    uint16_t prioridad_original; // Prioridad usada por el planificador
-    uint16_t prioridad_actual; // Prioridad cambiada, por si hay herencia de prioridades
-    estado_proceso estado;  // Estado actual del proceso
-    int socket_cpu;         // CPU asignada,o es -1 si no tiene
-    char* path_proceso;     // path del proceso 
-    size_t tamanio_path;    // Tamaño del path del proceso
-    pthread_mutex_t mutex_estado; // Mutex para proteger el acceso al estado del proceso
+    uint32_t PID;                   // Identificador asignado por KS
+    uint16_t prioridad_original;    // Prioridad usada por el planificador
+    uint16_t prioridad_actual;      // Prioridad cambiada, por si hay herencia de prioridades
+    estado_proceso estado;          // Estado actual del proceso
+    int socket_cpu;                 // CPU asignada,o es -1 si no tiene
+    char* path_proceso;             // path del proceso 
+    size_t tamanio_path;            // Tamaño del path del proceso
+    pthread_mutex_t mutex_estado;   // Mutex para proteger el acceso al estado del proceso
 }t_pcb;
 
 typedef struct {

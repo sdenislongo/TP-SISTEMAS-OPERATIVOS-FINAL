@@ -310,14 +310,6 @@ void op_escribir_memoria(int socket_cliente, t_paquete* paquete) {   //FALTA
     eliminar_paquete(resp);
 }
 
-void op_espacio_libre(int socket_cliente, t_paquete* paquete) {     //FALTA   (CREO QUE NO ES NECESARIA, era para el checkpoint 2)
-    uint32_t espacio_mock = 999999;
-
-    t_paquete* resp = crear_paquete(MEMORIA_OK);
-    agregar_a_paquete(resp, &espacio_mock, sizeof(uint32_t));
-    enviar_paquete(resp, socket_cliente);
-    eliminar_paquete(resp);
-}
 
 
 void op_finalizar_proceso(int socket_cliente, t_paquete* paquete){
