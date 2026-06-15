@@ -2,6 +2,8 @@
 #include "schedulerMain.h"
 #include "procesos.h"
 #include "atencion_io_cpu.h"
+#include "planificador.h"
+
 
 #include "estructuras.h"
 

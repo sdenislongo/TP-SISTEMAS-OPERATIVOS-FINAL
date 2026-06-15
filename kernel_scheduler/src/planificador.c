@@ -53,6 +53,7 @@ void inicializar_estructuras_planificador(void)
     log_info(logger, "Planificador inicializado - Colas, listas, mutex y semaforos creados");
 }
 
+//agregamos un proceso a la cola de new, se llama desde el planificador de largo plazo
 void agregar_new(t_pcb* proceso) {
     if (proceso == NULL) {
         log_error(logger, "No se puede agregar a NEW un proceso NULL");
@@ -234,16 +235,13 @@ void pasar_block_a_ready(t_pcb* proceso)
         return;
     }
 
-    cambiar_estado(proceso, ESTADO_READY);
-
     pthread_mutex_lock(&mutex_block);
     list_remove_by_condition(lista_block, (void*) proceso);
     pthread_mutex_unlock(&mutex_block);
 
-    log_debug(logger,
-              "PID %u removido de lista BLOCK - Tamaño lista BLOCK: %d",
-              proceso->PID,
-              list_size(lista_block));
+    cambiar_estado(proceso, ESTADO_READY);
+
+    log_debug(logger, "PID %u removido de lista BLOCK - Tamaño lista BLOCK: %d", proceso->PID, list_size(lista_block));
 
     agregar_ready(proceso);
 }
