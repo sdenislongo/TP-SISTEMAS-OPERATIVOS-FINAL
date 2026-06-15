@@ -17,7 +17,7 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
         op_code tipo_syscall = syscall->codigo_operacion;
         void* stream = syscall->buffer->stream;
 
-        t_pcb* proceso_actual = buscar_PCB_ejecutando_en_cpu(socket_cpu);
+        t_pcb* proceso_actual = buscar_pcb_por_socket_cpu(socket_cpu);
     
         if(proceso_actual == NULL){
             log_error(logger, "No hay proceso ejecutando en CPU %d", id_cpu);
@@ -286,13 +286,6 @@ void agregar_cpu_libre(int socket_cpu){
     }
 
     int* socket_guardado = malloc(sizeof(int));
-
-    if(socket_guardado == NULL) {
-        log_error(logger, "No se pudo reservar memoria para agregar CPU libre");
-        return;
-    }
-
-    *socket_guardado = socket_cpu;
 
     pthread_mutex_lock(&mutex_cpus_libres);
     queue_push(cola_cpus_libres, socket_guardado);
