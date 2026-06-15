@@ -9,6 +9,7 @@
 #include <sys/socket.h>
 #include <commons/log.h>
 #include <commons/config.h>
+#include <commons/string.h>
 #include <netdb.h>
 #include <errno.h>
 #include <pthread.h>

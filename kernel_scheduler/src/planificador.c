@@ -1,5 +1,6 @@
 #include "planificador.h"
 #include "estructuras.h"
+#include "schedulerMain.h"
 
 void iniciar_planificadores(void)
 {
@@ -20,9 +21,9 @@ void inicializar_planificador(void)
 
     cola_new = queue_create();
 
-    if(){
-        char** lista_algoritmos_CMN = config_get_array_value(config_kernel, "QUEUES_ALGORITHMS");
-        char* desalojo_entre_colas = config_get_string_value(config_kernel, "QUEUE_PREEMPTION");
+    if(config_get_string_value(config, "PLANIFICATION_ALGORITHM") == "CMN"){
+        char** lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
+        char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
         int cantidad_colas = string_array_size(lista_algoritmos_CMN);
         for (int i = 0; i < cantidad_colas; i++){
             cola_ready[i] = queue_create();
@@ -189,7 +190,7 @@ void pasar_block_a_ready(t_pcb* proceso)
 
 void* planificador_corto_plazo(void* arg)
 {
-    char* algoritmo = config_get_string_value(config_kernel, "PLANIFICATION_ALGORITHM");
+    char* algoritmo = config_get_string_value(config, "PLANIFICATION_ALGORITHM");
 
 
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
@@ -222,7 +223,7 @@ void planificar_FIFO(void)
 
         if (proceso == NULL) {
             log_warning(logger, "No se pudo planificar FIFO: proceso NULL");
-            devolver_cpu_libre(socket_cpu);
+            devolver_cpu_libre(socket_cpu); // Falta definir...
             continue;
         }
 
@@ -283,8 +284,8 @@ void planificar_RR(void)
 }
 
 void planificar_CMN(){
-    char** lista_algoritmos_CMN = config_get_array_value(config_kernel, "QUEUES_ALGORITHMS");
-    char* desalojo_entre_colas = config_get_string_value(config_kernel, "QUEUE_PREEMPTION");
+    char** lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
+    char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
     bool hay_desalojo_entre_colas;
 
     if (strcmp(desalojo_entre_colas, "TRUE")) hay_desalojo_entre_colas = true;
@@ -328,7 +329,7 @@ void* controlar_quantum_rr(void* arg)
 {
     t_pcb* proceso = (t_pcb*) arg;
 
-    int quantum = config_get_int_value(config_kernel, "RR_QUANTUM");
+    int quantum = config_get_int_value(config, "RR_QUANTUM");
 
     usleep(quantum * 1000);
 

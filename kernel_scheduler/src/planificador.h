@@ -9,7 +9,7 @@
 
 //----------Colas y Listas
 extern t_queue* cola_new;
-extern t_queue* cola_ready; // Utilizo cola, ya que solo usare FIFO y RR (FIFO con timer)
+extern t_queue* cola_ready[]; // Utilizo cola, ya que solo usare FIFO y RR (FIFO con timer)
 
 extern t_queue* cola_susp_ready; // Utilizo cola, ya que solo usare FIFO y RR (FIFO con timer)
 extern t_list* lista_susp_block; // Utilizo lista, para saber cual proceso termino de esperar su evento en la CPU y esta suspendido
