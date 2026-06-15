@@ -42,6 +42,8 @@ typedef enum {
     SUSPENDER_PROCESO,
     DES_SUSPENDER_PROCESO,
     CPUS_DESALOJADAS,
+    DESALOJO_CPU,
+    INTERRUPTION_ACK,
     // Operaciones CPU -> KM
     FETCH_INSTRUCCION,
     PEDIR_CONTEXTO,
@@ -140,6 +142,9 @@ typedef struct {
 } t_memory_stick;
 
 // --------------------------------------------------------------------------------
+
+void deserializar_cadena(void** stream, char** cadena);
+void deserializar_numero(void** stream, uint32_t* numero);
 
 /*------------------------FUNCTIONS--------------------------- */
 bool handshake_cliente(int socket_cliente, op_code codigo_modulo);

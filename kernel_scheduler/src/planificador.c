@@ -390,7 +390,7 @@ void* controlar_quantum_rr(void* arg)
 
 void enviar_interrupcion_fin_quantum(t_pcb* proceso)
 {
-    t_paquete* paquete = crear_paquete(INTERRUPCION_FIN_QUANTUM);
+    t_paquete* paquete = crear_paquete(DESALOJO_CPU);
 
     agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
 

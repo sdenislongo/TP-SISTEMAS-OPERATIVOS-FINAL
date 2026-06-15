@@ -6,6 +6,7 @@
 t_log* logger;
 char*   path_pseudocodigos;
 int     instruction_delay_ms;
+char*  log_level_str;
 uint32_t memoria_total;
 uint32_t memoria_libre_total;
 uint32_t proxima_base_global;
@@ -34,17 +35,20 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    //Iniciamos el logger
-    logger = log_create("kernel_memory.log", "KERNEL_MEMORY", true, LOG_LEVEL_DEBUG);
-      if (logger == NULL) {
-        printf("No se pudo crear el logger\n");
-        return EXIT_FAILURE;
-    }
 
     t_config* config = config_create(argv[1]);
     if (config == NULL) {
         log_error(logger, "No se pudo leer el archivo de configuración");
         log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+
+    log_level_str = config_get_string_value(config, "LOG_LEVEL");
+
+    //Iniciamos el logger
+    logger = log_create("kernel_memory.log", "KERNEL_MEMORY", true, log_level_from_string(log_level_str));
+      if (logger == NULL) {
+        printf("No se pudo crear el logger\n");
         return EXIT_FAILURE;
     }
 
