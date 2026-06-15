@@ -1,7 +1,7 @@
 #include "planificador.h"
 #include "estructuras.h"
 
-void iniciar_planificadores(void)
+void iniciar_hilos_planificadores(void)
 {
     pthread_t hilo_largo_plazo;
     pthread_t hilo_corto_plazo;
@@ -15,25 +15,40 @@ void iniciar_planificadores(void)
     log_debug(logger, "Planificadores de largo y corto plazo iniciados");
 }
 
-void inicializar_planificador(void)
+void inicializar_estructuras_planificador(void)
 {
+    // Colas y listas principales de planificación
     cola_new = queue_create();
     cola_ready = queue_create();
+
     lista_exec = list_create();
     lista_block = list_create();
-    lista_cpus_libres = list_create();
 
+    // Colas/listas auxiliares
+    cola_io = queue_create();
+    cola_cpus_libres = queue_create();
+    lista_pseudo_mutex = list_create();
+
+    // Mutex principales
     pthread_mutex_init(&mutex_new, NULL);
     pthread_mutex_init(&mutex_ready, NULL);
     pthread_mutex_init(&mutex_exec, NULL);
     pthread_mutex_init(&mutex_block, NULL);
-    pthread_mutex_init(&mutex_cpus_libres, NULL);
 
+    // Mutex auxiliares
+    pthread_mutex_init(&mutex_cola_io, NULL);
+    pthread_mutex_init(&mutex_cpus_libres, NULL);
+    pthread_mutex_init(&mutex_lista_pseudo_mutex, NULL);
+
+    // Semáforos principales
     sem_init(&sem_new, 0, 0);
     sem_init(&sem_ready, 0, 0);
     sem_init(&sem_cpus_libres, 0, 0);
 
-    log_info(logger, "Planificador inicializado - Colas, listas, mutexes y semáforos creados");
+    // Semáforo auxiliar de IO
+    sem_init(&sem_hay_io_en_cola, 0, 0);
+
+    log_info(logger, "Planificador inicializado - Colas, listas, mutex y semaforos creados");
 }
 
 void agregar_new(t_pcb* proceso) {

@@ -2,6 +2,27 @@
 #include "schedulerMain.h"
 #include "estructuras.h"
 
+
+//para crear el proceso llamando al PCB y enviarlo a KM
+void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM)
+{    
+    
+    t_pcb* proceso = crear_pcb(archivo_de_instrucciones, prioridad);
+
+    if (proceso == NULL) {
+        return;
+    }
+    
+    // Enviamos PID + path a KM para que cree el contexto del proceso
+    enviar_proceso_nuevo(proceso, socket_KM);
+
+    //envio el proceso al final de la cola de new
+    agregar_new(proceso);
+
+    log_info(logger, "## (%u) Se crea el proceso - Estado: NEW", proceso->PID);
+
+}
+
 //creamos el PCB 
 t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
 {
@@ -28,26 +49,6 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
     }
 
     return nuevoPCB;
-}
-
-//para crear el proceso llamando al PCB y enviarlo a KM
-void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM)
-{    
-    
-    t_pcb* proceso = crear_pcb(archivo_de_instrucciones, prioridad);
-
-    if (proceso == NULL) {
-        return;
-    }
-    
-    //// Enviamos PID + path a KM para que cree el contexto del proceso
-    enviar_proceso_nuevo(proceso, socket_KM);
-
-    //envio el proceso al final de la cola de new
-    agregar_new(proceso);
-
-    log_info(logger, "## (%u) Se crea el proceso - Estado: NEW", proceso->PID);
-
 }
 
 //Cambiar el Estado del proceso 
