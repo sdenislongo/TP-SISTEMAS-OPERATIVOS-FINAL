@@ -3,6 +3,8 @@
 #include "estructuras.h"
 #include "planificador.h"
 
+uint32_t contador_procesos = 0;
+
 //para crear el proceso llamando al PCB y enviarlo a KM
 void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM)
 {    
@@ -41,9 +43,6 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
     nuevoPCB->estado = ESTADO_NEW;
     nuevoPCB->socket_cpu = -1;
     nuevoPCB->path_proceso = strdup(archivo_de_instrucciones);
-    nuevoPCB->tamanio_path = strlen(archivo_de_instrucciones) + 1;
-
-    //pthread_mutex_init(&nuevoPCB->mutex_estado, NULL);
 
     if (nuevoPCB -> path_proceso == NULL) {
         log_error(logger, "No se pudo copiar el path del proceso");
@@ -51,6 +50,10 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
         free(nuevoPCB);
         return NULL;
     }
+
+    nuevoPCB->tamanio_path = strlen(nuevoPCB->path_proceso) + 1;
+    
+    pthread_mutex_init(&nuevoPCB->mutex_estado, NULL);
 
     return nuevoPCB;
 }
@@ -116,20 +119,9 @@ char* estado_to_string(estado_proceso estado)
     }
 }
 
-t_pcb* buscar_PCB_ejecutando_en_cpu(int socket_cpu){
-    for(int i = 0; i < 	list_size(lista_exec); i++){
-        t_pcb* nuevoPCB = list_get(lista_exec,i);
-        if(nuevoPCB->socket_cpu == socket_cpu){
-            return nuevoPCB;
-        }
-    }
-    return NULL;
-}
-
-
 void finalizar_proceso(int socket, char* motivo){
     //Buscamos el proceso que se esta ejecutando en la CPU que nos informo que finalizo
-    t_pcb* proceso = buscar_nuevoPCB_en_cpu(socket);
+    t_pcb* proceso = buscar_pcb_por_socket_cpu(socket);
 
     //Si no encontramos el proceso, no podemos finalizarlo, por lo que logueamos un error
     if (proceso == NULL) {
@@ -175,4 +167,15 @@ t_pcb* buscar_pcb_por_socket_cpu(int socket_cpu)
 
     pthread_mutex_unlock(&mutex_exec);
     return NULL;
+}
+
+void destruir_pcb(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        return;
+    }
+
+    pthread_mutex_destroy(&proceso->mutex_estado);
+    free(proceso->path_proceso);
+    free(proceso);
 }
