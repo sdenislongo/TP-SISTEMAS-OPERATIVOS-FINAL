@@ -1,11 +1,11 @@
 #ifndef REGISTROSEINSTRUCCIONES
 #define REGISTROSEINSTRUCCIONES
 
-#include <utils/utils.h>
-#include <stdint.h>
+#include "utils/utils.h"
 
 extern t_registros* registros;
-extern conexion_kernel_scheduler;
+extern int conexion_kernel_scheduler;
+extern int conexion_kernel_memory;
 
 typedef struct{
     op_code opcode; //puede ser uno de mis opcodes o el de la syscall 
@@ -15,7 +15,7 @@ typedef struct{
     void* valor2;
     size_t size2;
     bool puedofreear2;
-}t_instruccion;
+} t_instruccion;
 
 void set(void *reg, const void* valor, size_t size);
 

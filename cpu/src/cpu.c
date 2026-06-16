@@ -1,5 +1,8 @@
-#include <registrosEInstrucciones.h>
-#include <math.h>
+#include "registrosEInstrucciones.h"
+#include "operacionesPaquetes.h"
+#include "operacionesMemoria.h"
+#include "utils/utils.h"
+
 
 int conexion_kernel_memory;
 int conexion_kernel_scheduler;
@@ -14,60 +17,6 @@ t_list* lista_de_memory_sticks;
 uint32_t TAM_MAX_SEGMENTO;
 bool desalojada = false;
 
-typedef struct {
-    uint32_t direccion_fisica;
-    bool hubo_segfault;
-} segfaultcheck;
-
-void desempaquetar_contexto(t_paquete* paquete){
-    void* stream = paquete->buffer->stream;
-    memcpy(&(registros->PC), stream, sizeof(registros->PC));
-    stream += sizeof(registros->PC);
-    memcpy(&(registros->AX), stream, sizeof(registros->AX));
-    stream += sizeof(registros->AX);
-    memcpy(&(registros->BX), stream, sizeof(registros->BX));
-    stream += sizeof(registros->BX);
-    memcpy(&(registros->CX), stream, sizeof(registros->CX));
-    stream += sizeof(registros->CX);
-    memcpy(&(registros->DX), stream, sizeof(registros->DX));
-    stream += sizeof(registros->DX);
-    memcpy(&(registros->EAX), stream, sizeof(registros->EAX));
-    stream += sizeof(registros->EAX);
-    memcpy(&(registros->EBX), stream, sizeof(registros->EBX));
-    stream += sizeof(registros->EBX);
-    memcpy(&(registros->ECX), stream, sizeof(registros->ECX));
-    stream += sizeof(registros->ECX);
-    memcpy(&(registros->EDX), stream, sizeof(registros->EDX));
-    stream += sizeof(registros->EDX);
-    memcpy(&(registros->SI), stream, sizeof(registros->SI));
-    stream += sizeof(registros->SI);
-    memcpy(&(registros->DI), stream, sizeof(registros->DI));
-    stream += sizeof(registros->SI);
-    
-    uint32_t* cant_segmentos = malloc(sizeof(uint32_t));
-    memcpy(cant_segmentos, stream, sizeof(uint32_t));
-    stream += sizeof(uint32_t);
-    t_segmento* segmento_a_copiar = malloc(sizeof(t_segmento));
-    for(int i = 0; i < *cant_segmentos; i++){
-        memcpy(&(segmento_a_copiar->id_segmento), stream, sizeof(segmento_a_copiar->id_segmento));
-        stream += sizeof(segmento_a_copiar->id_segmento);
-        memcpy(&(segmento_a_copiar->base), stream, sizeof(segmento_a_copiar->base));
-        stream += sizeof(segmento_a_copiar->base);
-        memcpy(&(segmento_a_copiar->limite), stream, sizeof(segmento_a_copiar->limite));
-        stream += sizeof(segmento_a_copiar->limite);
-        list_add(lista_de_segmentos, (void*)segmento_a_copiar);
-    }
-    free(cant_segmentos);
-    free(segmento_a_copiar);
-}
-
-char* desempaquetar_instruccion(t_paquete* paquete){
-    void* stream = paquete->buffer->stream;
-    char* instruccion = malloc(paquete->buffer->size + 1);
-    memcpy(instruccion, stream, paquete->buffer->size);
-    instruccion[paquete->buffer->size] = '\0';
-    return instruccion;
-}
 
 char* fetch(){
     t_paquete *elfetch = crear_paquete(FETCH_INSTRUCCION);
@@ -79,36 +28,6 @@ char* fetch(){
     char* instruccionstring = desempaquetar_instruccion(instruccion);
     eliminar_paquete(instruccion);
     return instruccionstring;
-}
-
-void guardar_contexto(){
-    t_paquete *elcontexto = crear_paquete(GUARDAR_CONTEXTO);
-    agregar_a_paquete(elcontexto, (void*)&(PID), sizeof(PID));
-    agregar_a_paquete(elcontexto, (void*)&(registros->PC), sizeof(registros->PC));
-    agregar_a_paquete(elcontexto, (void*)&(registros->AX), sizeof(registros->AX));
-    agregar_a_paquete(elcontexto, (void*)&(registros->BX), sizeof(registros->BX));
-    agregar_a_paquete(elcontexto, (void*)&(registros->CX), sizeof(registros->CX));
-    agregar_a_paquete(elcontexto, (void*)&(registros->DX), sizeof(registros->DX));
-    agregar_a_paquete(elcontexto, (void*)&(registros->EAX), sizeof(registros->EAX));
-    agregar_a_paquete(elcontexto, (void*)&(registros->EBX), sizeof(registros->EBX));
-    agregar_a_paquete(elcontexto, (void*)&(registros->ECX), sizeof(registros->ECX));
-    agregar_a_paquete(elcontexto, (void*)&(registros->EDX), sizeof(registros->EDX));
-    agregar_a_paquete(elcontexto, (void*)&(registros->SI), sizeof(registros->SI));
-    agregar_a_paquete(elcontexto, (void*)&(registros->DI), sizeof(registros->DI));
-    enviar_paquete(elcontexto, conexion_kernel_memory);
-    eliminar_paquete(elcontexto);
-}
-
-void pedir_contexto(){
-    t_paquete *elpid = crear_paquete(PEDIR_CONTEXTO);
-    agregar_a_paquete(elpid, (void*)&(PID), sizeof(PID));
-    enviar_paquete(elpid, conexion_kernel_memory);
-    eliminar_paquete(elpid);
-}
-void actualizar_contexto(t_paquete* elcontexto){
-    list_clean(lista_de_segmentos);
-    desempaquetar_contexto(elcontexto);
-    eliminar_paquete(elcontexto);
 }
 
 void decode_opcode(t_instruccion* instruccion, char* opcodestring){
@@ -130,6 +49,10 @@ void decode_opcode(t_instruccion* instruccion, char* opcodestring){
     else if (strcmp(opcodestring, "STDIN") == 0) instruccion->opcode = STDIN;
     else if (strcmp(opcodestring, "INIT_PROC") == 0) instruccion->opcode = INIT_PROC;
     else if (strcmp(opcodestring, "EXIT") == 0) instruccion->opcode = EXIT;
+    else{
+        instruccion->opcode = NOOP;
+        log_error(logger, "## PID: %d - INSTRUCCION DESCONOCIDA", PID);
+    }
 }
 
 size_t decode_registro(char* registrostring, void** operando){
@@ -327,170 +250,6 @@ bool execute(t_instruccion* instruccion){
     };
     registros->PC++;
     return false;
-}
-
-
-
-void* recibir_interrupts(void* puntero_kernel_scheduler){
-    int conexion_kernel_scheduler = *(int*) puntero_kernel_scheduler;
-    while(1){
-   t_paquete* interrupcion = recibir_paquete(conexion_kernel_scheduler);
-   log_info(logger, "## Interrupción recibida");
-   pthread_mutex_lock(&mutex_cola_interrupts);
-   queue_push(cola_interrupts, (void*)interrupcion);
-   pthread_mutex_unlock(&mutex_cola_interrupts);
-   }
-   return NULL;
-}
-
-void check_interrupts(){
-    while(!queue_is_empty(cola_interrupts)){
-        pthread_mutex_lock(&mutex_cola_interrupts);
-        t_paquete* paquete_interrupt = queue_pop(cola_interrupts);
-        pthread_mutex_unlock(&mutex_cola_interrupts);
-        atender_interrupts(paquete_interrupt, conexion_kernel_scheduler);
-    }
-}
-
-void atender_interrupts(t_paquete* paquete_interrupt){
-   switch(paquete_interrupt->codigo_operacion){
-    case DESALOJO_CPU:
-        desalojar_cpu();
-        eliminar_paquete(paquete_interrupt);
-        break;
-    case EXEC_PROCESO:
-        context_switch(paquete_interrupt, conexion_kernel_memory);
-        eliminar_paquete(paquete_interrupt);
-        break;
-   }
-   t_paquete* acknowledgement = crear_paquete(INTERRUPTION_ACK);
-   enviar_paquete(acknowledgement, conexion_kernel_scheduler);
-   eliminar_paquete(acknowledgement);
-}
-
-void context_switch(t_paquete* paquete_interrupt){
-    void* stream = paquete_interrupt->buffer->stream;
-    guardar_contexto(conexion_kernel_memory);
-    memcpy(&PID, stream, sizeof(uint32_t));
-    pedir_contexto(conexion_kernel_memory);
-}
-
-void recibir_pid_inicial(){
-    t_paquete* pid_inicial = recibir_paquete(conexion_kernel_scheduler);
-    void* stream = pid_inicial->buffer->stream;
-    memcpy(&PID, stream, sizeof(uint32_t));
-    eliminar_paquete(pid_inicial);
-}
-
-void recibir_tam_max_seg(){
-    t_paquete* tam = recibir_paquete(conexion_kernel_memory);
-    void* stream = tam->buffer->stream;
-    memcpy(&TAM_MAX_SEGMENTO, stream, sizeof(uint32_t));
-    eliminar_paquete(tam);
-}
-
-
-
-void* atender_paquetes_km(void* puntero_kernel_memory){
-    while(1){
-    t_paquete* paquete_km = recibir_paquete(*(int*)puntero_kernel_memory);
-    switch (paquete_km->codigo_operacion){
-        case CONTEXTO_RESP:{
-            actualizar_contexto(paquete_km);
-            break;
-        }
-        case LISTA_MS:{
-            actualizar_lista_ms(paquete_km);
-            break;
-        }
-        default:{
-        log_warning(logger, "PAQUETE DESCONOCIDO KM");
-        break;
-    }
-    }
-    return NULL;
-}
-}
-void actualizar_lista_ms(t_paquete* lista_ms){
-    desempaquetar_lista_ms(lista_ms);
-    eliminar_paquete(lista_ms);
-}
-
-void desempaquetar_lista_ms(t_paquete* lista_ms){
-    void* stream = lista_ms->buffer->stream;
-    t_memory_stick* ms_para_lista = malloc(sizeof(t_memory_stick));
-    uint32_t* cant_ms = malloc(sizeof(uint32_t));
-    uint32_t* strlenip = malloc(sizeof(uint32_t));
-    uint32_t* strlenpuerto = malloc(sizeof(uint32_t));
-    memcpy(cant_ms, stream, sizeof(uint32_t));
-    stream += sizeof(uint32_t);
-    for(int i = 0; i < *cant_ms; i++){
-        memcpy(&ms_para_lista->id, stream, sizeof(ms_para_lista->id));
-        stream += sizeof(ms_para_lista->id);
-        memcpy(&ms_para_lista->base_global, stream, sizeof(ms_para_lista->base_global));
-        stream += sizeof(ms_para_lista->base_global);
-        memcpy(&ms_para_lista->tamanio, stream, sizeof(ms_para_lista->tamanio));
-        stream += sizeof(ms_para_lista->tamanio);
-        memcpy(strlenip, stream, sizeof(uint32_t));
-        stream += sizeof(uint32_t);
-            char* ip = malloc(*strlenip);
-            memcpy(ip, stream, *strlenip);
-            stream += *strlenip;
-            ms_para_lista->ip = ip;
-        memcpy(strlenpuerto, stream, sizeof(uint32_t));
-        stream += sizeof(uint32_t);
-            char* puerto = malloc(*strlenpuerto);
-            memcpy(puerto, stream, *strlenpuerto);
-            stream += *strlenpuerto;
-            ms_para_lista->puerto = puerto;
-        ms_para_lista->socket = iniciar_cliente(ms_para_lista->ip, ms_para_lista->puerto);
-    list_add(lista_de_memory_sticks, (void*)ms_para_lista);
-    }
-    free(cant_ms);
-    free(strlenip);
-    free(strlenpuerto);
-}
-
-
-
-segfaultcheck* mmu(uint32_t dir_logica){
-
-    segfaultcheck* returnvalue;
-    returnvalue->hubo_segfault = false;
-    returnvalue->direccion_fisica = 0;
-
-    uint32_t num_segmento = floor(dir_logica / TAM_MAX_SEGMENTO);
-    uint32_t desplazamiento_segmento = dir_logica % TAM_MAX_SEGMENTO;
-
-    bool encontrar_segmento(void* elem){
-    t_segmento* seg = elem;
-    return seg->id_segmento == num_segmento;
-    }
-
-    t_segmento* segmento = list_find(lista_de_segmentos, encontrar_segmento);
-    if(segmento == NULL){
-        segfault("Segmento Inexistente");
-        returnvalue->hubo_segfault = true;
-        return returnvalue;
-    }
-    uint32_t dir_fisica = segmento->base + desplazamiento_segmento;
-    returnvalue->direccion_fisica = dir_fisica;
-    if(dir_fisica > segmento->limite + segmento->base){
-        char strdir[20];
-        snprintf(strdir, sizeof(strdir), "%d", dir_fisica);
-        segfault(strdir);
-        returnvalue->hubo_segfault = true;
-    }
-    return returnvalue;
-}
-
-void segfault(char* str){
-    exit_syscall();
-    log_error(logger, "## PID: %d - SEGMENTATION FAULT - %s", PID, str);
-}
-
-void desalojar_cpu(){
-    desalojada = true;
 }
 
 int main(int argc, char* argv[]) {
