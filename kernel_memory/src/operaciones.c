@@ -394,8 +394,6 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
 
     // Tomamos mutex_memoria para bloquear otras asignaciones/liberaciones
     pthread_mutex_lock(&mutex_memoria);
-
-    // Buscamos el proceso con el mutex tomado para que no desaparezca
     pthread_mutex_lock(&mutex_procesos);
 
     t_proceso_km* proc = buscar_proceso(pid);
@@ -624,4 +622,153 @@ void op_mem_free(int socket_cliente, t_paquete* paquete){
     enviar_paquete(resp, socket_cliente);
     eliminar_paquete(resp);
 
+}
+
+
+void op_suspender_proceso(int socket_cliente, t_paquete* paquete){
+    int offset = 0;
+
+    uint32_t pid;
+    memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
+    pthread_mutex_lock(&mutex_memoria);
+    pthread_mutex_lock(&mutex_procesos);
+
+    t_proceso_km* proc = buscar_proceso(pid);
+    if (!proc) {
+        pthread_mutex_unlock(&mutex_procesos);
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(logger, "## PID: %u - No encontrado para suspender", pid);
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+        return;
+    }
+
+    // Calcular bloques totales necesarios para todos los segmentos
+    uint32_t bloques_necesarios = 0;
+    for (int i = 0; i < list_size(proc->tabla_segmentos); i++) {
+        t_segmento* seg = list_get(proc->tabla_segmentos, i);
+        bloques_necesarios += (seg->limite + swap_block_size - 1) / swap_block_size;
+    }
+
+    // Tomar el mutex y verificar + reservar bloques
+    pthread_mutex_lock(&mutex_bloques_swap);
+
+    if (list_size(lista_bloques_libres_swap) < bloques_necesarios) {
+        pthread_mutex_unlock(&mutex_bloques_swap);
+        pthread_mutex_unlock(&mutex_procesos);
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(logger, "## PID: %u - No hay suficiente espacio en SWAP", pid);
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+        return;
+    }
+
+    // Reservar todos los bloques necesarios de una vez
+    t_list* bloques_reservados = list_create();
+    for (int i = 0; i < bloques_necesarios; i++) {
+        uint32_t* nro_bloque = list_remove(lista_bloques_libres_swap, 0);
+        list_add(bloques_reservados, nro_bloque);
+    }
+
+    pthread_mutex_unlock(&mutex_bloques_swap);
+
+    // Mover de a 1 segmento al SWAP
+    for (int i = 0; i < list_size(proc->tabla_segmentos); i++){
+        t_segmento* seg = list_get(proc->tabla_segmentos, i);
+
+        uint32_t cant_bloques = (seg->limite + swap_block_size - 1) / swap_block_size;
+
+        // Crear entrada en tabla_swap
+        t_segmento_swap* seg_swap = malloc(sizeof(t_segmento_swap));
+        seg_swap->pid = pid;
+        seg_swap->id_segmento = seg->id_segmento;
+        seg_swap->tamanio = seg->limite;
+        seg_swap->bloques = list_create();
+
+        void* buffer = leer_de_memoria(seg->base, seg->limite);
+
+        // Escribir de a 1 bloque en el SWAP
+        for (uint32_t j = 0; j < cant_bloques; j++){
+            uint32_t* nro_bloque = list_remove(bloques_reservados, 0);
+
+            // Calcular cuántos bytes van en este bloque
+            uint32_t bytes_offset  = j * swap_block_size;
+            uint32_t bytes_a_escribir = (seg->limite - bytes_offset < swap_block_size) ? seg->limite - bytes_offset : swap_block_size;
+            
+            // Armar buffer del tamaño de un bloque (rellenar con 0 si es el último)
+            void* bloque_buffer = calloc(1, swap_block_size);
+            memcpy(bloque_buffer, (char*)buffer + bytes_offset, bytes_a_escribir);
+
+            // Mandar al SWAP
+            pthread_mutex_lock(&mutex_socket_swap);
+            t_paquete* pedido = crear_paquete(ESCRIBIR_BLOQUE);
+            agregar_a_paquete(pedido, nro_bloque,   sizeof(uint32_t));
+            agregar_a_paquete(pedido, bloque_buffer, swap_block_size);
+            enviar_paquete(pedido, socket_swap);
+            eliminar_paquete(pedido);
+
+            // Esperar confirmación
+            t_paquete* resp_swap = recibir_paquete(socket_swap);
+
+            if (!resp_swap || resp_swap->codigo_operacion != MEMORIA_OK) {
+                pthread_mutex_unlock(&mutex_socket_swap);
+                log_error(logger, "Error recibiendo respuesta del SWAP durante la suspensión del PID %u", pid);  //TENGO QUE LIBERAR LOS OTROS DOS MUTEX EN ESTE CASO?
+                t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+                enviar_paquete(resp, socket_cliente);
+                eliminar_paquete(resp);
+                return EXIT_FAILURE;
+            }
+
+
+            eliminar_paquete(resp_swap);
+            pthread_mutex_unlock(&mutex_socket_swap);
+            free(bloque_buffer);
+
+            // Guardar el número de bloque en la entrada swap
+            list_add(seg_swap->bloques, nro_bloque);
+
+            log_info(logger, "## Escritura del bloque: %u", *nro_bloque);
+        }
+
+        free(buffer);
+
+        // Agregar a tabla_swap
+        pthread_mutex_lock(&mutex_swap);
+        list_add(tabla_swap, seg_swap);
+        pthread_mutex_unlock(&mutex_swap);
+
+        // Liberar el segmento de memoria una vez copiado
+        uint32_t base_liberada   = seg->base;
+        uint32_t tamanio_liberado = seg->limite;
+
+        t_hueco* hueco = malloc(sizeof(t_hueco));
+        hueco->base    = base_liberada;
+        hueco->tamanio = tamanio_liberado;
+
+        pthread_mutex_lock(&mutex_huecos);
+        list_add(tabla_huecos, hueco);
+        consolidar_huecos(tabla_huecos);
+        pthread_mutex_unlock(&mutex_huecos);
+
+        memoria_libre_total += tamanio_liberado;
+    }
+
+    list_destroy(bloques_reservados);
+
+    // Vaciar la tabla de segmentos del proceso (ya están en SWAP)
+    list_destroy_and_destroy_elements(proc->tabla_segmentos, free);
+    proc->tabla_segmentos = list_create();
+
+    pthread_mutex_unlock(&mutex_procesos);
+    pthread_mutex_unlock(&mutex_memoria);
+
+    log_info(logger, "## PID: %u - Proceso Suspendido", pid);
+
+    t_paquete* resp = crear_paquete(MEMORIA_OK);
+    enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
 }
