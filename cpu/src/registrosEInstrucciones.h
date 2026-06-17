@@ -35,8 +35,14 @@ void mem_free(uint32_t idsegmento);
 
 void sleep_syscall(uint32_t time);
 
-void exit_syscall();
+void exit_syscall(char* razon);
 
 void init_proc(void* nombrearchivo, size_t sizenombre, uint32_t prioridad);
+
+bool mov_in(void *reg, size_t size);
+
+bool mov_out(void *reg, size_t size);
+
+bool copy_mem(void *reg, size_t size);
 
 #endif

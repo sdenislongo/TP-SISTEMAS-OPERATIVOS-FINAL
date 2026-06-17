@@ -15,6 +15,7 @@ pthread_mutex_t mutex_lista_memoria;
 t_list* lista_de_segmentos;
 t_list* lista_de_memory_sticks; 
 uint32_t TAM_MAX_SEGMENTO;
+uint32_t NUM_SEGMENTO_COMPARACION;
 bool desalojada = false;
 
 
@@ -202,7 +203,8 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
     return opcodestring;
 }
 
-bool execute(t_instruccion* instruccion){
+void execute(t_instruccion* instruccion){
+    bool exploto = false;
     switch(instruccion->opcode){
         case NOOP:
             break;
@@ -230,26 +232,42 @@ bool execute(t_instruccion* instruccion){
             break;
         case MEM_ALLOC:
             mem_alloc(*(uint32_t*)instruccion->valor1, *(uint32_t*)instruccion->valor2);
+            guardar_contexto();
+            pedir_contexto();
             break;
         case MEM_FREE:
             mem_free(*(uint32_t*)instruccion->valor1);
+            guardar_contexto();
+            pedir_contexto();
             break;
         case SLEEP:
             sleep_syscall(*(uint32_t*)instruccion->valor1);
+            desalojar_cpu();
             break;
         case INIT_PROC:
             init_proc(instruccion->valor1, instruccion->size1, *(uint32_t*)instruccion->valor2);
             break;
         case EXIT:
-            exit_syscall();
-            return true;
+            exit_syscall("EXIT");
+            desalojar_cpu();
+            break;
+        case MOV_IN:
+            exploto = mov_in(instruccion->valor1, instruccion->size1);
+            if (exploto) desalojar_cpu();
+            break;
+         case MOV_OUT:
+            exploto = mov_out(instruccion->valor1, instruccion->size1);
+            if (exploto) desalojar_cpu();
+            break;
+         case COPY_MEM:
+            exploto = copy_mem(instruccion->valor1, instruccion->size1);
+            if (exploto) desalojar_cpu();
             break;
         default:
             break;
         // falta MOV_IN, MOV_OUT Y MEM_COPY, pero requieren memory stick y mmu.
     };
     registros->PC++;
-    return false;
 }
 
 int main(int argc, char* argv[]) {
@@ -282,15 +300,6 @@ int main(int argc, char* argv[]) {
 
     } else{
         log_error(logger, "Error de conexion con Kernel Memory");
-    }
-
-    int conexion_memory_stick = iniciar_cliente(config_get_string_value(config_cpu, "IP_MEMORY_STICK"), config_get_string_value(config_cpu, "PUERTO_MEMORY_STICK"));
-
-    if (handshake_cliente(conexion_memory_stick, ID_CPU) == true){
-        log_info(logger, "Conexion con Memory Stick exitosa");
-        send(conexion_memory_stick, &numero_cpu, sizeof(int32_t), 0);
-    } else{
-        log_error(logger, "Error de conexion con Memory Stick");
     }
 
     if (conexion_kernel_memory == -1 || conexion_kernel_scheduler == -1){
@@ -342,14 +351,12 @@ int main(int argc, char* argv[]) {
     char* instruccion_string;
     char* opcode_string;
 
-    bool hubo_exit = false;
-
     while (1){
-        if(desalojada){
+        if(!desalojada){
         instruccion_string = fetch();
         log_info(logger, "## PID: %u - FETCH - Program Counter: %u", PID, registros->PC);
         opcode_string = decode(instruccion_siguiente, instruccion_string);
-        hubo_exit = execute(instruccion_siguiente);
+        execute(instruccion_siguiente);
         log_info(logger, "## PID: %u - Ejecutando: %s - %s", PID, opcode_string , (instruccion_string + (strlen(opcode_string + 1))));
         free(instruccion_string);
         free(opcode_string);
@@ -364,7 +371,6 @@ int main(int argc, char* argv[]) {
 
     close(conexion_kernel_memory);
     close(conexion_kernel_scheduler);
-    close(conexion_memory_stick);
 
     return 0;
 }

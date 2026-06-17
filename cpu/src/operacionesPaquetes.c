@@ -1,4 +1,5 @@
 #include "operacionesPaquetes.h"
+#include "operacionesMemoria.h"
 
 
 
