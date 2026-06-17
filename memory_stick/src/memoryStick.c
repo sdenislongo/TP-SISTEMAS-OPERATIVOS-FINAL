@@ -1,4 +1,3 @@
-#include <utils/utils.h>
 #include "memoryStick.h"
 
 int main(int argc, char* argv[]) {
