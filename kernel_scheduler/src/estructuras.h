@@ -41,7 +41,7 @@ typedef struct {
 typedef struct{
     char* nombre;
     int valor;
-    t_queue* cola;
+    t_list* lista; // Es una lista porque necesito acceder a ella por la inversion de prioridades
     t_pcb* proceso_act;
 }pseudo_mutex_t;
 

@@ -26,6 +26,12 @@ void atender_creacion_mutex(char* nombre_mutex);
 void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu);
 void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso);
 
+// Funciones auxiliares
+void setear_herencia_de_prioridades(pseudo_mutex_t* mutex, t_pcb* proceso);
+void quitear_herencia_de_prioridades(t_pcb* proceso);
 
+int obtener_cpu_libre(void);
+void devolver_cpu_libre(int socket_cpu);
+void agregar_cpu_libre(int socket_cpu);
 
 #endif // ATENCION_CPU_H

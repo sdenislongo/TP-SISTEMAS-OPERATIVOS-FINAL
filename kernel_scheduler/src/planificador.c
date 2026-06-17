@@ -3,6 +3,9 @@
 #include "schedulerMain.h"
 #include "procesos.h"
 #include "schedulerMain.h"
+#include "atencion_cpu.h"
+
+bool esCMN;
 
 void iniciar_hilos_planificadores(void)
 {
@@ -20,13 +23,15 @@ void iniciar_hilos_planificadores(void)
 
 void inicializar_estructuras_planificador(void)
 {
-
+    esCMN = !strcmp(config_get_string_value(config, "PLANIFICATION_ALGORITHM"), "CMN");
     cola_new = queue_create();
-
-    if(config_get_string_value(config, "PLANIFICATION_ALGORITHM") == "CMN"){
+    if(esCMN){
         char** lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
         char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
+
         int cantidad_colas = string_array_size(lista_algoritmos_CMN);
+        cola_ready = malloc(cantidad_colas * sizeof(t_queue*));
+        
         for (int i = 0; i < cantidad_colas; i++){
             cola_ready[i] = queue_create();
         }
@@ -130,9 +135,14 @@ void agregar_ready(t_pcb* proceso)
     pthread_mutex_lock(&mutex_ready);
 
     //agregamos el proceso a la cola de ready
-    queue_push(cola_ready, proceso);
-
-    log_debug(logger, "PID %u agregado a cola READY - Tamaño cola READY: %d",proceso->PID, queue_size(cola_ready));
+    if(esCMN){
+        queue_push(cola_ready[proceso->prioridad_actual], proceso);
+        log_debug(logger, "PID %u agregado a cola READY - Tamaño cola READY: %d",proceso->PID, queue_size(cola_ready[proceso->prioridad_actual]));
+    }
+    else{
+        queue_push(cola_ready[0], proceso);
+        log_debug(logger, "PID %u agregado a cola READY - Tamaño cola READY: %d",proceso->PID, queue_size(cola_ready[0]));
+    }
 
     pthread_mutex_unlock(&mutex_ready);
 
@@ -151,11 +161,11 @@ void* planificador_corto_plazo(void* arg)
 
     //Si el algoritmo es FIFO, se llama a la función de planificacion FIFO
     if (strcmp(algoritmo, "FIFO") == 0) {
-        planificar_FIFO();
+        planificar_FIFO(0);
     }
     //Si el algoritmo es RR, se llama a la función de planificacion RR
     else if (strcmp(algoritmo, "RR") == 0) {
-        planificar_RR();
+        planificar_RR(0);
     }
     else if (strcmp(algoritmo, "CMN") == 0) {
         planificar_CMN();
@@ -167,7 +177,7 @@ void* planificador_corto_plazo(void* arg)
     return NULL;
 }
 
-void planificar_FIFO(void)
+void planificar_FIFO(uint16_t prioridad)
 {
     while (1) {
         //semaforo para indicar que hay un proceso en ready para planificar
@@ -176,7 +186,7 @@ void planificar_FIFO(void)
         sem_wait(&sem_cpus_libres);
 
         //obtenemos el proceso de la cola de ready
-        t_pcb* proceso = sacar_de_ready();
+        t_pcb* proceso = sacar_de_ready(prioridad);
 
         //obtenemos una CPU libre
         int socket_cpu = obtener_cpu_libre();
@@ -260,12 +270,12 @@ void pasar_block_a_ready(t_pcb* proceso)
     agregar_ready(proceso);
 }
 
-t_pcb* sacar_de_ready(void)
+t_pcb* sacar_de_ready(uint16_t prioridad)
 {
     //semaforo para controlar el acceso a la cola de ready
     pthread_mutex_lock(&mutex_ready);
     //obtenemos el proceso de la cola de ready
-    t_pcb* proceso = queue_pop(cola_ready);
+    t_pcb* proceso = queue_pop(cola_ready[prioridad]);
     pthread_mutex_unlock(&mutex_ready);
 
     //si no hay procesos en ready, devolvemos NULL
@@ -274,7 +284,7 @@ t_pcb* sacar_de_ready(void)
         return NULL;
     }
 
-    log_debug(logger, "PID %u sacado de cola READY - Tamaño cola READY: %d", proceso->PID, queue_size(cola_ready));
+    log_debug(logger, "PID %u sacado de cola READY - Tamaño cola READY: %d", proceso->PID, queue_size(cola_ready[prioridad]));
 
     return proceso;
 }
@@ -302,13 +312,13 @@ void pasar_exec_a_block(t_pcb* proceso)
     pthread_mutex_unlock(&mutex_block);
 }
 
-void planificar_RR(void)
+void planificar_RR(uint16_t prioridad)
 {
     while (1) {
         sem_wait(&sem_ready);
         sem_wait(&sem_cpus_libres);
 
-        t_pcb* proceso = sacar_de_ready();
+        t_pcb* proceso = sacar_de_ready(prioridad);
         int socket_cpu = obtener_cpu_libre(); // Falta definirla 
 
         if (proceso == NULL) {
@@ -329,7 +339,7 @@ void planificar_RR(void)
     }
 }
 
-void planificar_CMN(){
+int planificar_CMN(){
     char** lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
     char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
     bool hay_desalojo_entre_colas;
@@ -345,8 +355,8 @@ void planificar_CMN(){
 
     for(int i = 0; i<cantidad_colas; i++){
         char* algoritmo_actual = lista_algoritmos_CMN[i];
-        if (strcmp(algoritmo_actual, "FIFO")) planificar_FIFO(cola_ready[i]);
-        else if (strcmp(algoritmo_actual, "RR")) planificar_RR(cola_ready[i]);
+        if (strcmp(algoritmo_actual, "FIFO")) planificar_FIFO(i);
+        else if (strcmp(algoritmo_actual, "RR")) planificar_RR(i);
         else {
             log_error(logger, "No hay un valor valido en la lista de algoritmos de CMN");
             return EXIT_FAILURE;

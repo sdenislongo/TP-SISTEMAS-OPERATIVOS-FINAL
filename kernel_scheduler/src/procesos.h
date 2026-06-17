@@ -29,4 +29,6 @@ t_pcb* buscar_pcb_por_socket_cpu(int socket_cpu);
 
 void finalizar_proceso(int socket_cpu, char* motivo);
 
+void* obtener_prioridad_mayor(void* a, void* b);
+
 #endif

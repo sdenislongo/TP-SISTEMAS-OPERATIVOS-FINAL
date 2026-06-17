@@ -5,7 +5,7 @@
 bool wait_pseudo_mutex(pseudo_mutex_t* mutex, t_pcb* proceso){
     mutex->valor--;
     if(mutex->valor < 0){
-        queue_push(mutex->cola, proceso);
+        list_add(mutex->lista, proceso);
         return true;
     }
     else{
@@ -17,8 +17,9 @@ bool wait_pseudo_mutex(pseudo_mutex_t* mutex, t_pcb* proceso){
 t_pcb* signal_pseudo_mutex(pseudo_mutex_t* mutex){
     t_pcb* proceso = NULL;
     mutex->valor++;
-    if(mutex->valor <= 0 && !queue_is_empty(mutex->cola)){
-        proceso = queue_pop(mutex->cola);
+    if(mutex->valor <= 0 && !list_is_empty(mutex->lista)){
+        proceso = list_get(mutex->lista, 0);
+        mutex->lista = list_take_and_remove(mutex->lista, 1);
         mutex->proceso_act = proceso;
     }
     else {
@@ -33,4 +34,18 @@ pseudo_mutex_t* buscar_mutex(char* nombre_mutex){
         if(strcmp(nombre_mutex, mutexSig->nombre)==0) return mutexSig;
     }
     return NULL;
+}
+
+t_list* lista_filtrada_con_mutex_con_mi_proceso(t_list* lista_mutex, t_pcb* proceso){
+    t_list* lista_filtrada = list_create();
+    int i = 0;
+    while(i<list_size(lista_mutex)){
+        pseudo_mutex_t* mutex_actual = (pseudo_mutex_t*) list_get(lista_mutex, i);
+        if(mutex_actual->proceso_act == proceso){
+            list_add(lista_filtrada, mutex_actual);
+        }
+        i++;
+    }
+    
+    return lista_filtrada;
 }

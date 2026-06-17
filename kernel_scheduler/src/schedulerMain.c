@@ -3,7 +3,38 @@
 #include "atencion_cpu.h"
 #include "atencion_io.h"
 #include "estructuras.h"
+#include "planificador.h"
 #include "utils/utils.h"
+
+// --- DECLARACIÓN REAL DE LAS VARIABLES GLOBALES ---
+
+// Variables generales y logs
+t_log* logger;
+t_config* config;
+char* archivo_config;
+char* path_proceso_inicial;
+int socket_km_servidor;
+int socket_servidor;
+
+// Listas y Colas
+t_list* lista_pseudo_mutex;
+t_queue* cola_new;
+t_queue** cola_ready;
+t_list* lista_exec;
+t_list* lista_block;
+t_queue* cola_io;
+
+// Semáforos y Mutex de hilos
+pthread_mutex_t mutex_new;
+pthread_mutex_t mutex_ready;
+pthread_mutex_t mutex_exec;
+pthread_mutex_t mutex_block;
+pthread_mutex_t mutex_cola_io;
+pthread_mutex_t mutex_lista_pseudo_mutex;
+
+sem_t sem_new;
+sem_t sem_ready;
+sem_t sem_hay_io_en_cola;
 
 int main(int argc, char* argv[]) {
     // Validar argumentos de entrada

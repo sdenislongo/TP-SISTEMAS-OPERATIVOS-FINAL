@@ -1,9 +1,9 @@
-#include "atencion_io.h"
+#include "utils/utils.h"
 
+#include "atencion_io.h"
 #include "schedulerMain.h"
 #include "procesos.h"
 #include "atencion_io_cpu.h"
-
 #include "estructuras.h"
 
 void atender_IO(uint32_t id_io, int socket_cliente){
@@ -57,7 +57,8 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             /* Le manda al KM la direccion logica fisica y la cadena a escribir
             (tamanio = cantidad de caracteres a escribir) */
             t_paquete* paquete_resultados_a_km = crear_paquete(ESCRITURA_STDIN);
-            uint32_t tamanio_escrito + 1 = strlen(cadena_escrita);
+            uint32_t tamanio_escrito = strlen(cadena_escrita);
+            tamanio_escrito++;
             agregar_a_paquete(paquete_resultados_a_km, &tamanio_escrito, sizeof(uint32_t));
             agregar_a_paquete(paquete_resultados_a_km, cadena_escrita, tamanio_escrito);
             agregar_a_paquete(paquete_resultados_a_km, &data_stdin->direccion_logica, sizeof(uint32_t));
@@ -142,7 +143,7 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             break;  
         }
         default:{
-            log_error(logger, "La IO %s no pertenece a ningun tipo de IO o no llego bien el paquete", id_io);
+            log_error(logger, "La IO %d no pertenece a ningun tipo de IO o no llego bien el paquete", id_io);
             break;
         }
         }

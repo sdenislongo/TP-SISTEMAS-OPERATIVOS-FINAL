@@ -4,10 +4,12 @@
 #include "utils/utils.h"
 #include "estructuras.h"
 
+extern bool esCMN;
+
 //----------Colas y Listas--------------------
 
 extern t_queue* cola_new;
-extern t_queue* cola_ready;
+extern t_queue** cola_ready;
 
 extern t_list* lista_exec;
 extern t_list* lista_block;
@@ -52,9 +54,11 @@ void* planificador_largo_plazo(void* arg);
 
 void* planificador_corto_plazo(void* arg);
 
-void planificar_FIFO(void);
+void planificar_FIFO(uint16_t prioridad);
 
-void planificar_RR(void);
+void planificar_RR(uint16_t prioridad);
+
+int planificar_CMN(void);
 
 // ------------------ Manejo de colas y estados -----------------------
 
@@ -62,7 +66,7 @@ void agregar_new(t_pcb* proceso);
 
 void agregar_ready(t_pcb* proceso);
 
-t_pcb* sacar_de_ready(void);
+t_pcb* sacar_de_ready(uint16_t prioridad);
 
 void pasar_ready_a_exec(t_pcb* proceso, int socket_cpu);
 

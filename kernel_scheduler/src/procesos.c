@@ -125,7 +125,7 @@ void finalizar_proceso(int socket, char* motivo){
 
     //Si no encontramos el proceso, no podemos finalizarlo, por lo que logueamos un error
     if (proceso == NULL) {
-        log_error(logger, "No se encontró proceso ejecutando en CPU socket %d", socket_cpu);
+        log_error(logger, "No se encontró proceso ejecutando en CPU socket %d", socket);
         return;
     }
 
@@ -148,7 +148,7 @@ void finalizar_proceso(int socket, char* motivo){
 
     log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso->PID, motivo);
 
-    free(proceso->path_nuevoPCB);
+    free(proceso->path_proceso);
     free(proceso);
 }
 
@@ -178,4 +178,11 @@ void destruir_pcb(t_pcb* proceso)
     pthread_mutex_destroy(&proceso->mutex_estado);
     free(proceso->path_proceso);
     free(proceso);
+}
+
+void* obtener_prioridad_mayor(void* a, void* b){
+    t_pcb* proceso_a = (t_pcb*) a;
+    t_pcb* proceso_b = (t_pcb*) b;
+    return proceso_a->prioridad_original >= proceso_b->prioridad_original ? proceso_a : proceso_b;
+    // Retorna el primero si es verdad, retorna el segundo si es falso
 }
