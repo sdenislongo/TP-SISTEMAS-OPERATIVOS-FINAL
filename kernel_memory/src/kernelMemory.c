@@ -26,6 +26,14 @@ int             compaction_delay_ms;
 uint32_t segment_max_size;
 t_list*          lista_sockets_cpu;
 pthread_mutex_t  mutex_sockets_cpu;
+t_list*          tabla_swap;
+pthread_mutex_t  mutex_swap;
+int              socket_swap;
+uint32_t         swap_block_size;
+uint32_t         swap_total_size;
+t_list*          lista_bloques_libres_swap;
+pthread_mutex_t  mutex_bloques_swap;
+pthread_mutex_t mutex_socket_swap;
 
 
 int main(int argc, char* argv[]) {
@@ -78,6 +86,12 @@ int main(int argc, char* argv[]) {
     pthread_mutex_init(&mutex_memoria, NULL);
     pthread_mutex_init(&mutex_compactacion, NULL);
     pthread_cond_init(&cond_compactacion, NULL);
+
+    tabla_swap = list_create();
+    lista_bloques_libres_swap = list_create();
+    pthread_mutex_init(&mutex_swap, NULL);
+    pthread_mutex_init(&mutex_bloques_swap, NULL);
+    pthread_mutex_init(&mutex_socket_swap, NULL);
 
     memoria_total = 0;
     memoria_libre_total = 0;
@@ -195,8 +209,8 @@ void atender_kernel_scheduler(int socket_cliente) {
                 pthread_cond_signal(&cond_compactacion);
                 pthread_mutex_unlock(&mutex_compactacion);
                 break;
-            case SUSPENDER_PROCESO: ; break;//Para mas adelante
-            case DES_SUSPENDER_PROCESO: ; break;//Para mas adelante
+            case SUSPENDER_PROCESO: op_suspender_proceso(socket_cliente, paquete); break;
+            case DES_SUSPENDER_PROCESO: op_des_suspender_proceso(socket_cliente, paquete); break;//Para mas adelante
             default:
                 log_warning(logger, "Operación desconocida del KS: %d", paquete->codigo_operacion);
                 break;
@@ -380,7 +394,38 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
 
 
 void atender_swap(int socket_cliente) {
-   while (1) {
+
+    // Recibir block_size y swap_file_size del SWAP
+    t_paquete* paquete = recibir_paquete(socket_cliente);
+    if (!paquete) {
+        log_error(logger, "Error al recibir info del SWAP");
+        close(socket_cliente);
+        return;
+    }
+
+    int offset = 0;
+    memcpy(&swap_block_size, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(&swap_total_size, paquete->buffer->stream + offset, sizeof(uint32_t));
+    eliminar_paquete(paquete);
+
+    // Guardar socket del SWAP
+    socket_swap = socket_cliente;
+
+
+    // Inicializar lista de bloques libres
+    uint32_t cant_bloques = swap_total_size / swap_block_size;
+    pthread_mutex_lock(&mutex_bloques_swap);
+    for (int i = 0; i < cant_bloques; i++) {
+        uint32_t* bloque = malloc(sizeof(uint32_t));
+        *bloque = i;
+        list_add(lista_bloques_libres_swap, bloque);
+    }
+    pthread_mutex_unlock(&mutex_bloques_swap);
+
+    log_info(logger, "## SWAP Conectado - Block Size: %u - Total: %u", swap_block_size, swap_total_size);
+    
+    while (1) {
         t_paquete* paquete = recibir_paquete(socket_cliente);
         if (!paquete) {
             log_warning(logger, "SWAP desconectado");

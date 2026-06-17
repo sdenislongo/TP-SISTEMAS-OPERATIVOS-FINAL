@@ -16,7 +16,6 @@ uint32_t cantidad_bloques;
 
 
 int main(int argc, char* argv[]) {
-    //saludar("swap");
 	
 	if (argc < 2){
 		fprintf(stderr, "Uso: %s [ARCHIVO_CONFIG]\n", argv[0]);

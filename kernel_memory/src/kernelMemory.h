@@ -40,6 +40,15 @@ extern t_list*          lista_sockets_cpu;
 extern pthread_mutex_t  mutex_sockets_cpu;
 
 
+extern t_list*          tabla_swap;
+extern pthread_mutex_t  mutex_swap;
+extern int              socket_swap;
+extern uint32_t         swap_block_size;
+extern uint32_t         swap_total_size;
+extern t_list*          lista_bloques_libres_swap; // lista de uint32_t*
+extern pthread_mutex_t  mutex_bloques_swap;
+extern pthread_mutex_t mutex_socket_swap;
+
 typedef struct {
     uint32_t          PID;
     t_registros registros;
@@ -47,7 +56,12 @@ typedef struct {
     t_list*       instrucciones;    // lista de strings (char*)
 } t_proceso_km;
 
-
+typedef struct {
+    uint32_t pid;
+    uint32_t id_segmento;
+    uint32_t tamanio;
+    t_list*  bloques; // lista de uint32_t*
+} t_segmento_swap;
 
 
 // Hueco libre en memoria global
