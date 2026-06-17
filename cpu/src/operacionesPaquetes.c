@@ -113,6 +113,7 @@ void atender_interrupts(t_paquete* paquete_interrupt){
     case EXEC_PROCESO:
         context_switch(paquete_interrupt);
         eliminar_paquete(paquete_interrupt);
+        alojar_cpu();
         break;
    }
    t_paquete* acknowledgement = crear_paquete(INTERRUPTION_ACK);
