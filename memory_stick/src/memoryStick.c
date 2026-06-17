@@ -10,6 +10,7 @@ int main(int argc, char* argv[]) {
     
     //cambiamos el segundo argumento a un numero entero para usarlo como tamanio de memoria
     int tamanio = atoi(argv[2]);
+
     //Validamos que venga un tamanio de memoria correcto 
     if(tamanio <= 0){
         fprintf(stderr, "El tamanio debe ser un numero mayor a 0\n");
@@ -22,67 +23,21 @@ int main(int argc, char* argv[]) {
     
     log_info(logger, "Iniciando Memory Stick con tamanio: %d bytes", tamanio);
 
-    // Reservar memoria
-    void* memoria = inicializar_memory_stick(tamanio);
+    // Reservar memoria e inicializar memory stick
+    inicializar_memory_stick(tamanio);
 
-    //Se conecta con el kernel_memory
-    int socket_kernel_memory = iniciar_cliente(ip_kernel_memory, puerto_kernel_memory);
-    if (socket_kernel_memory == -1) {
-        log_error(logger, "No se pudo conectar con Kernel Memory");
-        free(memoria);
-        config_destroy(memory_config);
-        log_destroy(logger);
-        return EXIT_FAILURE;
-    }
+    // Conectar a Kernel Memory
+    int socket_kernel_memory = conectar_a_kernel_memory();
 
-    //handshake con kernel_memory diciendo que modulo es 
-    if (!handshake_cliente(socket_kernel_memory, ID_MEMORY_STICK)) {
-        log_error(logger, "Fallo handshake con Kernel Memory");
-        liberar_conexion(socket_kernel_memory);
-        free(memoria);
-        config_destroy(memory_config);
-        log_destroy(logger);
-        return EXIT_FAILURE;
-    }
-    
-    //log obligatorio 
-    log_info(logger, "## Conectado a Kernel Memory");
+    // Enviar tamanio de memoria a Kernel Memory
+    enviar_tamanio_memory_stick(socket_kernel_memory);
 
-    // Enviar tamaño a Kernel Memory
-    enviar_tamanio_memory_stick(socket_kernel_memory, tamanio);
-    
-    log_info(logger, "Tamanio enviado a Kernel Memory");
+    //iniciar servidor para CPUs
+    iniciar_servidor_cpus();
 
-    //ahora va a actuar como servidor para las cpus
-    int socket_servidor = iniciar_servidor(puerto);
-    if (socket_servidor == -1) {
-        log_error(logger, "No se pudo iniciar el servidor para CPUs");
-        liberar_conexion(socket_kernel_memory);
-        free(memoria);
-        config_destroy(memory_config);
-        log_destroy(logger);
-        return EXIT_FAILURE;
-    }
-
-    log_info(logger, "Esperando conexiones de CPU...");
-
-    //entra en un loop infinito esperando clientes (cpus) y atiende sus pedidos
-    while (1) {
-        int socket_cpu = esperar_cliente(socket_servidor);
-
-        if (socket_cpu == -1) {
-            log_error(logger, "Error aceptando conexion");
-            continue;
-        }
-
-        // Crear hilo para atender CPU
-        pthread_t hilo_cpu;
-        int* socket_hilo = malloc(sizeof(int));
-        *socket_hilo = socket_cpu;
-
-        pthread_create(&hilo_cpu, NULL, atender_cpu, socket_hilo);
-        pthread_detach(hilo_cpu);
-    }
+    //Liberar recursos al finalizar
+    liberar_conexion(socket_kernel_memory);
+    liberar_memory_stick();
     
     return 0;
 }
@@ -93,25 +48,50 @@ void* atender_cpu(void* socket_recibido) {
 
     int modulo = handshake_servidor(socket_cpu);
 
-    switch (modulo) {
-        case ID_CPU:
-            // Recibir el ID de CPU
-            int id_cpu;
-            recv(socket_cpu, &id_cpu, sizeof(int), MSG_WAITALL);
-            log_info(logger, "## CPU %d Conectada", id_cpu);
-            break;
-
-        case -1:
-            log_error(logger, "Fallo el handshake con CPU");
-            break;
-
-        default:
-            log_warning(logger, "Conexion rechazada: no era CPU");
-            break;
+    if (modulo == -1) {
+        log_error(logger, "Fallo el handshake con CPU");
+        liberar_conexion(socket_cpu);
+        return NULL;
     }
 
-    liberar_conexion(socket_cpu);
+    if (modulo != ID_CPU) {
+        log_warning(logger, "Conexion rechazada: no era CPU");
+        liberar_conexion(socket_cpu);
+        return NULL;
+    }
+
+    int id_cpu;
+    recv(socket_cpu, &id_cpu, sizeof(int), MSG_WAITALL);
+
+    log_info(logger, "## CPU %d Conectada", id_cpu);
+
+    escuchar_pedidos_cpu(socket_cpu, id_cpu);
+
     return NULL;
+}
+
+void escuchar_pedidos_cpu(int socket_cpu, int id_cpu) {
+    while (1) {
+        int cod_op = recibir_operacion(socket_cpu);
+
+        switch (cod_op) {
+            case LEER_MEMORIA:
+                atender_lectura_memoria(socket_cpu);
+                break;
+
+            case ESCRIBIR_MEMORIA:
+                atender_escritura_memoria(socket_cpu);
+                break;
+
+            case -1:
+                log_info(logger, "CPU %d desconectada", id_cpu);
+                return;
+
+            default:
+                log_warning(logger, "Operacion desconocida de CPU %d", id_cpu);
+                break;
+        }
+    }
 }
 
 void inicializar_configuracion(char* path_config) {
@@ -124,7 +104,8 @@ void inicializar_configuracion(char* path_config) {
 
     //Lee el log level del config
     log_level_str = config_get_string_value(memory_config, "LOG_LEVEL");
-    
+    memory_delay = config_get_int_value(memory_config, "MEMORY_DELAY");
+
     //Leemos los datos de conexion del config
     ip_kernel_memory = config_get_string_value(memory_config, "IP_KERNEL_MEMORY");
     puerto_kernel_memory = config_get_string_value(memory_config, "PUERTO_KERNEL_MEMORY");
@@ -142,25 +123,105 @@ void inicializar_logs() {
 }
 
 //inicializar_memory_stick(tamanio);
-void* inicializar_memory_stick(int tamanio) {
-    void* memoria = malloc(tamanio);
+void inicializar_memory_stick(int tamanio) {
+    tamanio_memoria = tamanio;
+
+    memoria = malloc(tamanio_memoria);
 
     if (memoria == NULL) {
         log_error(logger, "No se pudo reservar memoria para el Memory Stick");
         exit(EXIT_FAILURE);
     }
 
-    memset(memoria, 0, tamanio);
-    log_info(logger, "Memoria reservada correctamente. Tamanio: %d bytes", tamanio);
+    memset(memoria, 0, tamanio_memoria);
 
-    return memoria;
+    pthread_mutex_init(&mutex_memoria, NULL);
+
+    log_info(logger, "Memoria reservada correctamente. Tamanio: %d bytes", tamanio_memoria);
 }
 
-void enviar_tamanio_memory_stick(int socket_kernel_memory, int tamanio) {
+int conectar_a_kernel_memory(void) {
+    int socket_kernel_memory = iniciar_cliente(ip_kernel_memory, puerto_kernel_memory);
+
+    if (socket_kernel_memory == -1) {
+        log_error(logger, "No se pudo conectar con Kernel Memory");
+        liberar_memory_stick();
+        exit(EXIT_FAILURE);
+    }
+
+    if (!handshake_cliente(socket_kernel_memory, ID_MEMORY_STICK)) {
+        log_error(logger, "Fallo handshake con Kernel Memory");
+        liberar_conexion(socket_kernel_memory);
+        liberar_memory_stick();
+        exit(EXIT_FAILURE);
+    }
+
+    log_info(logger, "## Conectado a Kernel Memory");
+
+    return socket_kernel_memory;
+}
+
+void enviar_tamanio_memory_stick(int socket_kernel_memory) {
     t_paquete* paquete = crear_paquete();
-    agregar_a_paquete(paquete, &tamanio, sizeof(int));
+
+    agregar_a_paquete(paquete, &tamanio_memoria, sizeof(int));
     enviar_paquete(paquete, socket_kernel_memory);
     eliminar_paquete(paquete);
 
-    log_info(logger, "Tamanio enviado a Kernel Memory: %d", tamanio);
+    log_info(logger, "Tamanio enviado a Kernel Memory: %d", tamanio_memoria);
+}
+
+void iniciar_servidor_cpus(void) {
+    int socket_servidor = iniciar_servidor(puerto);
+
+    if (socket_servidor == -1) {
+        log_error(logger, "No se pudo iniciar el servidor para CPUs");
+        liberar_memory_stick();
+        exit(EXIT_FAILURE);
+    }
+
+    log_info(logger, "Esperando conexiones de CPU...");
+
+    while (1) {
+        int socket_cpu = esperar_cliente(socket_servidor);
+
+        if (socket_cpu == -1) {
+            log_error(logger, "Error aceptando conexion");
+            continue;
+        }
+
+        // Crear hilo para atender CPU
+        pthread_t hilo_cpu;
+        int* socket_hilo = malloc(sizeof(int));
+
+        if (socket_hilo == NULL) {
+            log_error(logger, "No se pudo reservar memoria para socket CPU");
+            liberar_conexion(socket_cpu);
+            continue;
+        }
+
+        *socket_hilo = socket_cpu;
+
+        pthread_create(&hilo_cpu, NULL, atender_cpu, socket_hilo);
+        pthread_detach(hilo_cpu);
+    }
+}
+
+void liberar_memory_stick(void) {
+    if (memoria != NULL) {
+        free(memoria);
+        memoria = NULL;
+    }
+
+    pthread_mutex_destroy(&mutex_memoria);
+
+    if (memory_config != NULL) {
+        config_destroy(memory_config);
+        memory_config = NULL;
+    }
+
+    if (logger != NULL) {
+        log_destroy(logger);
+        logger = NULL;
+    }
 }
