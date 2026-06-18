@@ -37,4 +37,4 @@ void escuchar_pedidos_cpu(int socket_cpu, int id_cpu);
 
 void liberar_memory_stick(void);
 
-#endif // MEMORY_STICK_MAIN_H`
+#endif // MEMORY_STICK_MAIN_H

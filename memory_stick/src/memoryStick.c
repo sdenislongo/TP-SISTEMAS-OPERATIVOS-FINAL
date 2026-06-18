@@ -1,4 +1,19 @@
 #include "memoryStick.h"
+#include "operaciones.h"
+
+t_config* memory_config = NULL;
+t_log* logger = NULL;
+
+char* ip_kernel_memory = NULL;
+char* puerto_kernel_memory = NULL;
+char* puerto = NULL;
+char* log_level_str = NULL;
+
+void* memoria = NULL;
+int tamanio_memoria = 0;
+int memory_delay = 0;
+
+pthread_mutex_t mutex_memoria;
 
 int main(int argc, char* argv[]) {
     // Validar argumentos
