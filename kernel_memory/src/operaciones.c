@@ -879,11 +879,12 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
 
             if (!resp_swap || resp_swap->codigo_operacion != MEMORIA_OK) {
                 if (resp_swap) eliminar_paquete(resp_swap);
-
+                pthread_mutex_lock(&mutex_huecos);
                 for (int i = 0; i < list_size(huecos_reservados); i++) {
                     t_hueco* h = list_get(huecos_reservados, i);
                     list_add(tabla_huecos, h);
                 }
+                pthread_mutex_unlock(&mutex_huecos);
         
                 consolidar_huecos(tabla_huecos);
                 free(buffer);
