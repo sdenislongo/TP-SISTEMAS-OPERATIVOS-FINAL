@@ -35,6 +35,9 @@ pthread_mutex_t mutex_lista_pseudo_mutex;
 sem_t sem_new;
 sem_t sem_ready;
 sem_t sem_hay_io_en_cola;
+sem_t sem_finalizo_io_stdin;
+sem_t sem_finalizo_io_stdout;
+sem_t sem_finalizo_io_sleep;
 
 int main(int argc, char* argv[]) {
     // Validar argumentos de entrada

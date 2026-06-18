@@ -68,7 +68,7 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             eliminar_paquete(paquete_resultados_a_km);
             free(cadena_escrita);   
 
-            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_stdin->pid); // Aca hay que evaluar si esta suspendido o no
+            sem_post(&sem_finalizo_io_stdin);
 
             free(data_stdin);
             break;
@@ -111,7 +111,7 @@ void atender_IO(uint32_t id_io, int socket_cliente){
 
             eliminar_paquete(paquete_respuesta);
 
-            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_stdout->pid); // Aca hay que evaluar si esta suspendido o no
+            sem_post(&sem_finalizo_io_stdout);
 
             free(data_stdout);
             break;
@@ -137,8 +137,9 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             t_paquete* paquete_respuesta = recibir_paquete(socket_cliente);
             verificar_paquete(paquete_respuesta, IO_FINALIZADA);
             eliminar_paquete(paquete_respuesta); 
-   
-            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_sleep->pid); // Aca hay que evaluar si esta suspendido o no
+
+            sem_post(&sem_finalizo_io_sleep);
+
             free(data_sleep);
             break;  
         }
