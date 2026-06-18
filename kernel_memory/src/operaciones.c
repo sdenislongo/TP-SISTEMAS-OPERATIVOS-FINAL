@@ -889,6 +889,7 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
                 consolidar_huecos(tabla_huecos);
                 free(buffer);
                 list_destroy(segs_swap_proceso);
+                list_destroy(huecos_reservados);
                 pthread_mutex_unlock(&mutex_procesos);
                 pthread_mutex_unlock(&mutex_memoria);
                 log_error(logger, "## Error leyendo bloque %u del SWAP", *nro_bloque);
