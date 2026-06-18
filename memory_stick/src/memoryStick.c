@@ -46,6 +46,9 @@ int main(int argc, char* argv[]) {
     // Enviar tamanio de memoria a Kernel Memory
     enviar_tamanio_memory_stick(socket_kernel_memory);
 
+    // Dejo un hilo escuchando si Kernel Memory quiere leer o escribir memoria
+    iniciar_hilo_kernel_memory(socket_kernel_memory);
+
     //iniciar servidor para CPUs
     iniciar_servidor_cpus();
 
@@ -60,7 +63,7 @@ void* atender_cpu(void* socket_recibido) {
     int socket_cpu = *(int*)socket_recibido;
     free(socket_recibido);
 
-    //verifico que el modulo que se conecto es una CPU
+    // Verifico que quien se conecto sea realmente una CPU
     int cpu = handshake_servidor(socket_cpu);
 
     if (cpu == -1) {
@@ -75,14 +78,20 @@ void* atender_cpu(void* socket_recibido) {
         return NULL;
     }
 
-    // Recibo el ID de la CPU para loguear sus pedidos
+    // Recibo el ID de la CPU para poder identificarla en logs
     int id_cpu;
     recv(socket_cpu, &id_cpu, sizeof(int), MSG_WAITALL);
 
     log_info(logger, "## CPU %d Conectada", id_cpu);
 
-    // Escuchar pedidos de la CPU si quiere leer o escribir memoria
-    escuchar_pedidos_memoria(socket_cpu, id_cpu);
+    // Armo un nombre simple para usar en los logs
+    char* nombre_cliente = string_from_format("CPU %d", id_cpu);
+
+    // A partir de aca, CPU se atiende igual que Kernel Memory:
+    // escucho si quiere leer o escribir memoria
+    escuchar_pedidos_memoria(socket_cpu, nombre_cliente);
+
+    free(nombre_cliente);
 
     return NULL;
 }
@@ -98,25 +107,50 @@ void* atender_kernel_memory(void* socket_recibido) {
     return NULL;
 }
 
-void escuchar_pedidos_memoria(int socket_cpu, int id_cpu) {
+void iniciar_hilo_kernel_memory(int socket_kernel_memory) {
+    pthread_t hilo_kernel_memory;
+
+    // Reservo memoria para pasarle el socket al hilo
+    int* socket_hilo_kernel_memory = malloc(sizeof(int));
+
+    if (socket_hilo_kernel_memory == NULL) {
+        log_error(logger, "No se pudo reservar memoria para atender Kernel Memory");
+
+        liberar_conexion(socket_kernel_memory);
+        liberar_memory_stick();
+
+        exit(EXIT_FAILURE);
+    }
+
+    // Guardo el socket de Kernel Memory para que lo use el hilo
+    *socket_hilo_kernel_memory = socket_kernel_memory;
+
+    // Creo un hilo que va a escuchar si Kernel Memory pide leer o escribir
+    pthread_create(&hilo_kernel_memory, NULL, atender_kernel_memory, socket_hilo_kernel_memory);
+
+    // Lo separo para no tener que esperarlo con pthread_join
+    pthread_detach(hilo_kernel_memory);
+}
+
+void escuchar_pedidos_memoria(int socket_cliente, char* nombre_cliente) {
     while (1) {
-        int cod_op = recibir_operacion(socket_cpu);
+        int cod_op = recibir_operacion(socket_cliente);
 
         switch (cod_op) {
             case LEER_MEMORIA:
-                atender_lectura_memoria(socket_cpu);
+                atender_lectura_memoria(socket_cliente);
                 break;
 
             case ESCRIBIR_MEMORIA:
-                atender_escritura_memoria(socket_cpu);
+                atender_escritura_memoria(socket_cliente);
                 break;
 
             case -1:
-                log_info(logger, "CPU %d desconectada", id_cpu);
+                log_info(logger, "%s desconectado", nombre_cliente);
                 return;
 
             default:
-                log_warning(logger, "Operacion desconocida de CPU %d", id_cpu);
+                log_warning(logger, "Operacion desconocida de %s", nombre_cliente);
                 break;
         }
     }
