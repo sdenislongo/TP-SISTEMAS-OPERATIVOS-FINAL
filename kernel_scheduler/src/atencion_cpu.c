@@ -165,7 +165,9 @@ void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos)
 
     sem_post(&sem_hay_io_en_cola);
 
-    sem_wait(sem_finalizo_io_sleep); // Se espera a que termine la IO y cuando lo haga se desbloquea
+    sem_wait(&sem_finalizo_io_sleep); // Se espera a que termine la IO y cuando lo haga se desbloquea
+    
+    log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", proceso_solicitante->PID); // Aca hay que evaluar si esta suspendido o no
     pasar_block_a_ready(proceso_solicitante);
 }
 
@@ -183,7 +185,9 @@ void atender_stdout(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, uint32_
 
     sem_post(&sem_hay_io_en_cola);
 
-    sem_wait(sem_finalizo_io_stdout); // Se espera a que termine la IO y cuando lo haga se desbloquea
+    sem_wait(&sem_finalizo_io_stdout); // Se espera a que termine la IO y cuando lo haga se desbloquea
+
+    log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", proceso_solicitante->PID); // Aca hay que evaluar si esta suspendido o no
     pasar_block_a_ready(proceso_solicitante);
 }
 
@@ -200,8 +204,9 @@ void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_escribir, uint
 
     sem_post(&sem_hay_io_en_cola);
 
-    sem_wait(sem_finalizo_io_stdin); // Se espera a que termine la IO y cuando lo haga se desbloquea
+    sem_wait(&sem_finalizo_io_stdin); // Se espera a que termine la IO y cuando lo haga se desbloquea
     pasar_block_a_ready(proceso_solicitante);
+    log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", proceso_solicitante->PID); // Aca hay que evaluar si esta suspendido o no
 }
 
 void atender_mem_alloc(uint32_t id_segmento, size_t tamanio){
