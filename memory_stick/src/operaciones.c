@@ -1,25 +1,19 @@
 #include "operaciones.h"
 #include "memoryStick.h"
 
-bool direccion_valida(int direccion_fisica, int tamanio) {
-    if (direccion_fisica < 0) {
-        log_error(logger, "Direccion invalida: direccion fisica negativa (%d)", direccion_fisica);
+bool direccion_valida(uint32_t direccion_fisica, uint32_t tamanio) {
+    if (tamanio == 0) {
+        log_error(logger, "Tamanio invalido: %u", tamanio);
         return false;
     }
 
-    if (tamanio <= 0) {
-        log_error(logger, "Tamanio invalido: %d", tamanio);
+    if (direccion_fisica >= (uint32_t)tamanio_memoria) {
+        log_error(logger, "Direccion fuera de rango - Dir. Fisica: %u - Tamanio Memory Stick: %d", direccion_fisica, tamanio_memoria );
         return false;
     }
 
-    if (direccion_fisica + tamanio > tamanio_memoria) {
-        log_error(
-            logger,
-            "Acceso fuera de rango - Dir. Fisica: %d - Tamanio: %d - Tamanio Memory Stick: %d",
-            direccion_fisica,
-            tamanio,
-            tamanio_memoria
-        );
+    if (direccion_fisica + tamanio > (uint32_t)tamanio_memoria) {
+        log_error(logger, "Acceso fuera de rango - Dir. Fisica: %u - Tamanio: %u - Tamanio Memory Stick: %d", direccion_fisica, tamanio, tamanio_memoria );
         return false;
     }
 

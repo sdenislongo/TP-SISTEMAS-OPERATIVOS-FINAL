@@ -60,31 +60,45 @@ void* atender_cpu(void* socket_recibido) {
     int socket_cpu = *(int*)socket_recibido;
     free(socket_recibido);
 
-    int modulo = handshake_servidor(socket_cpu);
+    //verifico que el modulo que se conecto es una CPU
+    int cpu = handshake_servidor(socket_cpu);
 
-    if (modulo == -1) {
+    if (cpu == -1) {
         log_error(logger, "Fallo el handshake con CPU");
         liberar_conexion(socket_cpu);
         return NULL;
     }
 
-    if (modulo != ID_CPU) {
+    if (cpu != ID_CPU) {
         log_warning(logger, "Conexion rechazada: no era CPU");
         liberar_conexion(socket_cpu);
         return NULL;
     }
 
+    // Recibo el ID de la CPU para loguear sus pedidos
     int id_cpu;
     recv(socket_cpu, &id_cpu, sizeof(int), MSG_WAITALL);
 
     log_info(logger, "## CPU %d Conectada", id_cpu);
 
-    escuchar_pedidos_cpu(socket_cpu, id_cpu);
+    // Escuchar pedidos de la CPU si quiere leer o escribir memoria
+    escuchar_pedidos_memoria(socket_cpu, id_cpu);
 
     return NULL;
 }
 
-void escuchar_pedidos_cpu(int socket_cpu, int id_cpu) {
+void* atender_kernel_memory(void* socket_recibido) {
+    int socket_kernel_memory = *(int*)socket_recibido;
+    free(socket_recibido);
+
+    // Kernel Memory ya esta conectado.
+    // Ahora escucho si me pide leer o escribir.
+    escuchar_pedidos_memoria(socket_kernel_memory, "Kernel Memory");
+
+    return NULL;
+}
+
+void escuchar_pedidos_memoria(int socket_cpu, int id_cpu) {
     while (1) {
         int cod_op = recibir_operacion(socket_cpu);
 
@@ -176,7 +190,7 @@ int conectar_a_kernel_memory(void) {
 }
 
 void enviar_tamanio_memory_stick(int socket_kernel_memory) {
-    t_paquete* paquete = crear_paquete();
+    t_paquete* paquete = crear_paquete(PAQUETE);
 
     agregar_a_paquete(paquete, &tamanio_memoria, sizeof(int));
     enviar_paquete(paquete, socket_kernel_memory);
