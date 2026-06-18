@@ -67,9 +67,9 @@ void inicializar_estructuras_planificador(void)
 
     // Semáforo auxiliar de IO
     sem_init(&sem_hay_io_en_cola, 0, 0);
-    sem_init(sem_finalizo_io_stdin, 0, 0);
-    sem_init(sem_finalizo_io_stdout, 0, 0);
-    sem_init(sem_finalizo_io_sleep, 0, 0);
+    sem_init(&sem_finalizo_io_stdin, 0, 0);
+    sem_init(&sem_finalizo_io_stdout, 0, 0);
+    sem_init(&sem_finalizo_io_sleep, 0, 0);
 
     log_info(logger, "Planificador inicializado - Colas, listas, mutex y semaforos creados");
 }
