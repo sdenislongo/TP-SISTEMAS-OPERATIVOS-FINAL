@@ -9,6 +9,7 @@
 #include <sys/socket.h>
 #include <commons/log.h>
 #include <commons/config.h>
+#include <commons/string.h>
 #include <netdb.h>
 #include <errno.h>
 #include <pthread.h>
@@ -142,6 +143,9 @@ typedef struct {
 
 // --------------------------------------------------------------------------------
 
+void deserializar_cadena(void** stream, char** cadena);
+void deserializar_numero(void** stream, uint32_t* numero);
+
 /*------------------------FUNCTIONS--------------------------- */
 bool handshake_cliente(int socket_cliente, op_code codigo_modulo);
 
@@ -168,6 +172,8 @@ void agregar_a_paquete(t_paquete* paquete, void* valor, uint32_t tamanio);
 void* serializar_paquete(t_paquete* paquete, uint32_t bytes);
 
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
+
+void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado);
 
 void eliminar_paquete(t_paquete* paquete);
 
