@@ -30,6 +30,8 @@ typedef enum {
     HANDSHAKE_FAIL, //7
     MENSAJE,
     PAQUETE,
+    LEER_MEMORIA,
+    ESCRIBIR_MEMORIA,
 } op_code;
 
 /*---------------------STRUCTS--------------------------- */
