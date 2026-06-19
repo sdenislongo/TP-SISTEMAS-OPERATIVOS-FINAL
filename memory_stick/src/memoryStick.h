@@ -11,6 +11,7 @@ extern char* ip_kernel_memory;
 extern char* puerto_kernel_memory;
 extern char* puerto;
 extern char* log_level_str;
+extern char* ip_memory_stick;
 
 extern void* memoria;
 extern int tamanio_memoria;
@@ -32,7 +33,7 @@ void inicializar_memory_stick(int tamanio);
 
 int conectar_a_kernel_memory(void);
 
-void enviar_tamanio_memory_stick(int socket_kernel_memory);
+void enviar_datos_memory_stick(int socket_kernel_memory);
 
 void iniciar_servidor_cpus(void);
 

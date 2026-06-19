@@ -8,6 +8,7 @@ char* ip_kernel_memory = NULL;
 char* puerto_kernel_memory = NULL;
 char* puerto = NULL;
 char* log_level_str = NULL;
+char* ip_memory_stick = NULL;
 
 void* memoria = NULL;
 int tamanio_memoria = 0;
@@ -44,8 +45,8 @@ int main(int argc, char* argv[]) {
     int socket_kernel_memory = conectar_a_kernel_memory();
 
     // Enviar tamanio de memoria a Kernel Memory
-    enviar_tamanio_memory_stick(socket_kernel_memory);
-
+    enviar_datos_memory_stick(socket_kernel_memory);
+    
     // Dejo un hilo escuchando si Kernel Memory quiere leer o escribir memoria
     iniciar_hilo_kernel_memory(socket_kernel_memory);
 
@@ -223,14 +224,32 @@ int conectar_a_kernel_memory(void) {
     return socket_kernel_memory;
 }
 
-void enviar_tamanio_memory_stick(int socket_kernel_memory) {
+void enviar_datos_memory_stick(int socket_kernel_memory) {
     t_paquete* paquete = crear_paquete(PAQUETE);
 
-    agregar_a_paquete(paquete, &tamanio_memoria, sizeof(int));
+    uint32_t tamanio = (uint32_t)tamanio_memoria;
+    uint32_t tamanio_ip = strlen(ip_memory_stick) + 1;
+    uint32_t tamanio_puerto = strlen(puerto) + 1;
+
+    //Mando el tamaño de memoria
+    agregar_a_paquete(paquete, &tamanio, sizeof(uint32_t));
+
+    //Mando el tamaño de la IP
+    agregar_a_paquete(paquete, &tamanio_ip, sizeof(uint32_t));
+
+    //Mando la IP
+    agregar_a_paquete(paquete, ip_memory_stick, tamanio_ip);
+
+    //Mando el tamaño del puerto
+    agregar_a_paquete(paquete, &tamanio_puerto, sizeof(uint32_t));
+
+    //Mando el puerto
+    agregar_a_paquete(paquete, puerto, tamanio_puerto);
+
     enviar_paquete(paquete, socket_kernel_memory);
     eliminar_paquete(paquete);
 
-    log_info(logger, "Tamanio enviado a Kernel Memory: %d", tamanio_memoria);
+    log_info(logger, "Datos enviados a Kernel Memory - Tamanio: %u - IP: %s - Puerto: %s", tamanio, ip_memory_stick, puerto);
 }
 
 void iniciar_servidor_cpus(void) {
