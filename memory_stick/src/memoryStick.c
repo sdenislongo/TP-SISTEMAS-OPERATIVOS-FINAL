@@ -6,7 +6,7 @@ t_log* logger = NULL;
 
 char* ip_kernel_memory = NULL;
 char* puerto_kernel_memory = NULL;
-char* puerto = NULL;
+char* puerto_memory_stick = NULL;
 char* log_level_str = NULL;
 char* ip_memory_stick = NULL;
 
@@ -46,7 +46,7 @@ int main(int argc, char* argv[]) {
 
     // Enviar tamanio de memoria a Kernel Memory
     enviar_datos_memory_stick(socket_kernel_memory);
-    
+
     // Dejo un hilo escuchando si Kernel Memory quiere leer o escribir memoria
     iniciar_hilo_kernel_memory(socket_kernel_memory);
 
@@ -172,7 +172,8 @@ void inicializar_configuracion(char* path_config) {
     //Leemos los datos de conexion del config
     ip_kernel_memory = config_get_string_value(memory_config, "IP_KERNEL_MEMORY");
     puerto_kernel_memory = config_get_string_value(memory_config, "PUERTO_KERNEL_MEMORY");
-    puerto = config_get_string_value(memory_config, "PUERTO");
+    puerto_memory_stick = config_get_string_value(memory_config, "PUERTO_MEMORY_STICK");
+    ip_memory_stick = config_get_string_value(memory_config, "IP_MEMORY_STICK");
 
 }
 
@@ -229,7 +230,7 @@ void enviar_datos_memory_stick(int socket_kernel_memory) {
 
     uint32_t tamanio = (uint32_t)tamanio_memoria;
     uint32_t tamanio_ip = strlen(ip_memory_stick) + 1;
-    uint32_t tamanio_puerto = strlen(puerto) + 1;
+    uint32_t tamanio_puerto = strlen(puerto_memory_stick) + 1;
 
     //Mando el tamaño de memoria
     agregar_a_paquete(paquete, &tamanio, sizeof(uint32_t));
@@ -244,16 +245,16 @@ void enviar_datos_memory_stick(int socket_kernel_memory) {
     agregar_a_paquete(paquete, &tamanio_puerto, sizeof(uint32_t));
 
     //Mando el puerto
-    agregar_a_paquete(paquete, puerto, tamanio_puerto);
+    agregar_a_paquete(paquete, puerto_memory_stick, tamanio_puerto);
 
     enviar_paquete(paquete, socket_kernel_memory);
     eliminar_paquete(paquete);
 
-    log_info(logger, "Datos enviados a Kernel Memory - Tamanio: %u - IP: %s - Puerto: %s", tamanio, ip_memory_stick, puerto);
+    log_info(logger, "Datos enviados a Kernel Memory - Tamanio: %u - IP: %s - Puerto: %s", tamanio, ip_memory_stick, puerto_memory_stick);
 }
 
 void iniciar_servidor_cpus(void) {
-    int socket_servidor = iniciar_servidor(puerto);
+    int socket_servidor = iniciar_servidor(puerto_memory_stick);
 
     if (socket_servidor == -1) {
         log_error(logger, "No se pudo iniciar el servidor para CPUs");

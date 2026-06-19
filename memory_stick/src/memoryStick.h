@@ -9,7 +9,7 @@ extern t_log* logger;
 
 extern char* ip_kernel_memory;
 extern char* puerto_kernel_memory;
-extern char* puerto;
+extern char* puerto_memory_stick;
 extern char* log_level_str;
 extern char* ip_memory_stick;
 
