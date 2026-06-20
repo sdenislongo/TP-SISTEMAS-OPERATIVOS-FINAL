@@ -1,10 +1,8 @@
 #include "schedulerMain.h"
-#include "atencion_io_cpu.h"
 #include "atencion_cpu.h"
 #include "atencion_io.h"
 #include "estructuras.h"
 #include "planificador.h"
-#include "utils/utils.h"
 
 // --- DECLARACIÓN REAL DE LAS VARIABLES GLOBALES ---
 
