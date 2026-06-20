@@ -8,6 +8,13 @@
 
 bool esCMN;
 
+typedef struct {
+    uint32_t pid;
+    int socket_cpu;
+} t_args_quantum_rr;
+
+
+
 void iniciar_hilos_planificadores(void)
 {
     pthread_t hilo_largo_plazo;
@@ -26,6 +33,7 @@ void inicializar_estructuras_planificador(void)
 {
     esCMN = !strcmp(config_get_string_value(config, "PLANIFICATION_ALGORITHM"), "CMN");
     cola_new = queue_create();
+
     if(esCMN){
         char** lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
         char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
@@ -37,7 +45,15 @@ void inicializar_estructuras_planificador(void)
             cola_ready[i] = queue_create();
         }
     }
-    else{
+
+    else {
+        cola_ready = malloc(sizeof(t_queue*));
+
+        if (cola_ready == NULL) {
+            log_error(logger, "No se pudo reservar memoria para cola READY");
+            exit(EXIT_FAILURE);
+        }
+
         cola_ready[0] = queue_create();
     }
 
@@ -337,10 +353,13 @@ void pasar_exec_a_block(t_pcb* proceso)
 void planificar_RR(uint16_t prioridad)
 {
     while (1) {
+        //semaforo para indicar que hay un proceso en ready para planificar
         sem_wait(&sem_ready);
         sem_wait(&sem_cpus_libres);
 
+        //obtenemos el proceso de la cola de ready
         t_pcb* proceso = sacar_de_ready(prioridad);
+        //obtenemos una CPU libre
         int socket_cpu = obtener_cpu_libre(); // Falta definirla 
 
         if (proceso == NULL) {
@@ -354,9 +373,10 @@ void planificar_RR(uint16_t prioridad)
             agregar_ready(proceso);
             continue;
         }
-
+        //pasar el proceso a exec y asignarle la CPU
         pasar_ready_a_exec(proceso, socket_cpu);
 
+        //iniciar el hilo de control de quantum para el proceso
         iniciar_quantum_rr(proceso);
     }
 }
@@ -391,48 +411,110 @@ int planificar_CMN(){
 
 void iniciar_quantum_rr(t_pcb* proceso)
 {
+    //validamos que el proceso no sea NULL
+    if (proceso == NULL) {
+        log_error(logger, "No se puede iniciar quantum RR para proceso NULL");
+        return;
+    }
+
+    //creamos los argumentos para el hilo de control de quantum
+    t_args_quantum_rr* args = malloc(sizeof(t_args_quantum_rr));
+
+    //validamos que se haya podido reservar memoria para los argumentos
+    if (args == NULL) {
+        log_error(logger, "No se pudo reservar memoria para argumentos de quantum RR");
+        return;
+    }
+
+    //seteamos los argumentos para el hilo de control de quantum
+    args->pid = proceso->PID;
+    args->socket_cpu = proceso->socket_cpu;
+
+    //creamos el hilo de control de quantum para el proceso
     pthread_t hilo_quantum;
 
-    t_pcb* proceso_quantum = proceso;
+    //validamos que se haya podido crear el hilo de control de quantum
+    if (pthread_create(&hilo_quantum, NULL, controlar_quantum_rr, args) != 0) {
+        log_error(logger, "No se pudo crear hilo de quantum RR para PID %u", proceso->PID);
+        free(args);
+        return;
+    }
 
-    pthread_create(&hilo_quantum, NULL, controlar_quantum_rr, proceso_quantum);
     pthread_detach(hilo_quantum);
 
-    log_debug(logger,
-              "Quantum RR iniciado para PID %u",
-              proceso->PID);
+    log_debug(logger, "Quantum RR iniciado para PID %u", proceso->PID);
 }
 
 void* controlar_quantum_rr(void* arg)
 {
-    t_pcb* proceso = (t_pcb*) arg;
+    //argumentos para el hilo de control de quantum
+    t_args_quantum_rr* args = (t_args_quantum_rr*) arg;
 
+    //quantum en milisegundos definido en el archivo de configuración
     int quantum = config_get_int_value(config, "RR_QUANTUM");
 
+    //esperamos a que el quantum se cumpla
     usleep(quantum * 1000);
 
-    if (proceso->estado == ESTADO_EXEC) {
-        log_info(logger, "## (%u) - Desalojado por fin de quantum", proceso->PID);
+    //validamos que el proceso siga en exec después de que se cumpla el quantum
+    if (proceso_sigue_en_exec(args->pid, args->socket_cpu)) {
+        log_info(logger, "## (%u) - Desalojado por fin de quantum", args->pid);
 
-        enviar_interrupcion_fin_quantum(proceso);
+        enviar_interrupcion_fin_quantum(args->pid, args->socket_cpu);
     }
+
+    //liberamos la memoria de los argumentos
+    free(args);
 
     return NULL;
 }
 
-void enviar_interrupcion_fin_quantum(t_pcb* proceso)
+//controlamos el quantum
+static bool proceso_sigue_en_exec(uint32_t pid, int socket_cpu)
 {
+    //validamos que el proceso siga en exec después de que se cumpla el quantum
+    bool sigue_en_exec = false;
+
+    //semaforo para controlar el acceso a la lista de exec
+    pthread_mutex_lock(&mutex_exec);
+
+    //
+    for (int i = 0; i < list_size(lista_exec); i++) {
+        t_pcb* proceso = list_get(lista_exec, i);
+
+        if (proceso->PID == pid &&
+            proceso->socket_cpu == socket_cpu &&
+            proceso->estado == ESTADO_EXEC) {
+            sigue_en_exec = true;
+            break;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_exec);
+
+    return sigue_en_exec;
+}
+
+void enviar_interrupcion_fin_quantum(uint32_t pid, int socket_cpu)
+{
+    //validamos que el socket CPU no sea invalido
+    if (socket_cpu == -1) {
+        log_warning(logger, "No se puede enviar interrupción RR: socket CPU inválido para PID %u", pid);
+        return;
+    }
+
+    //creamos el paquete para enviar la interrupción de fin de quantum a la CPU
     t_paquete* paquete = crear_paquete(DESALOJO_CPU);
 
-    agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
+    //agregamos el PID del proceso al paquete
+    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
 
-    log_debug(logger,
-              "Enviando interrupción FIN_QUANTUM a CPU - PID %u - Socket CPU %d",
-              proceso->PID,
-              proceso->socket_cpu);
+    log_debug(logger, "Enviando interrupción FIN_QUANTUM a CPU - PID %u - Socket CPU %d", pid, socket_cpu);
 
-    enviar_paquete(paquete, proceso->socket_cpu);
+    //enviamos el paquete a la CPU para que desaloje el proceso por el socket
+    enviar_paquete(paquete, socket_cpu);
 
+    //liberamos la memoria del paquete
     eliminar_paquete(paquete);
 }
 
