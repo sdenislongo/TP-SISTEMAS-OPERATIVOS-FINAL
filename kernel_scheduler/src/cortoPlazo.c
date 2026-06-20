@@ -1,3 +1,8 @@
+#include "cortoPlazo.h"
+#include "planificador.h"
+#include "procesos.h"
+#include "schedulerMain.h"
+
 void* planificador_corto_plazo(void* arg)
 {
     log_debug(logger, "Hilo de corto plazo iniciado");

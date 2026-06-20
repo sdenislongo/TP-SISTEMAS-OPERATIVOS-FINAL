@@ -1,10 +1,9 @@
 #include "planificador.h"
-#include "estructuras.h"
-#include "schedulerMain.h"
+#include "largoPlazo.h"
+#include "cortoPlazo.h"
 #include "procesos.h"
 #include "schedulerMain.h"
-#include "atencion_cpu.h"
-#include "atencion_io_cpu.h"
+
 
 bool esCMN;
 

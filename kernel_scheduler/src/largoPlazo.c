@@ -1,3 +1,8 @@
+#include "largoPlazo.h"
+#include "planificador.h"
+#include "procesos.h"
+#include "schedulerMain.h"
+
 void* planificador_largo_plazo(void* arg)
 {
     while (1) {

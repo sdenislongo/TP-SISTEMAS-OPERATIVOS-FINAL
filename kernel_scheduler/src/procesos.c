@@ -1,6 +1,5 @@
 #include "procesos.h"
 #include "schedulerMain.h"
-#include "estructuras.h"
 #include "planificador.h"
 
 uint32_t contador_procesos = 0;
