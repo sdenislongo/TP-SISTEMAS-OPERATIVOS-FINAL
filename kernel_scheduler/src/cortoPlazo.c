@@ -11,7 +11,7 @@ void* planificador_corto_plazo(void* arg)
     char* algoritmo = config_get_string_value(config, "PLANIFICATION_ALGORITHM");
 
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
-
+    
     //Si el algoritmo es FIFO, se llama a la función de planificacion FIFO
     if (strcmp(algoritmo, "FIFO") == 0) {
         planificar_FIFO(0);
@@ -30,70 +30,67 @@ void* planificador_corto_plazo(void* arg)
     return NULL;
 }
 
-void planificar_FIFO(uint16_t prioridad)
-{
-    while (1) {
-        //semaforo para indicar que hay un proceso en ready para planificar
-        sem_wait(&sem_ready);
-        //semaforo para indicar que hay una CPU libre para planificar
-        sem_wait(&sem_cpus_libres);
+bool planificar_FIFO(uint16_t prioridad){
+    //semaforo para indicar que hay un proceso en ready para planificar
+    sem_wait(&sem_ready);
+    //semaforo para indicar que hay una CPU libre para planificar
+    sem_wait(&sem_cpus_libres);
 
-        //obtenemos el proceso de la cola de ready
-        t_pcb* proceso = sacar_de_ready(prioridad);
+    //obtenemos el proceso de la cola de ready
+    t_pcb* proceso = sacar_de_ready(prioridad);
 
-        //obtenemos una CPU libre
-        int socket_cpu = obtener_cpu_libre();
+    //obtenemos una CPU libre
+    int socket_cpu = obtener_cpu_libre();
 
-        //si no hay procesos en ready, devolvemos la CPU libre y seguimos esperando
-        if (proceso == NULL) {
-            log_warning(logger, "No se pudo planificar FIFO: no hay procesos en la cola de READY");
-            devolver_cpu_libre(socket_cpu);
-            continue;
-        }
-
-        //si no hay CPU libre, agregamos el proceso de nuevo a ready y seguimos esperando
-        if (socket_cpu == -1) {
-            log_warning(logger, "No se pudo planificar FIFO: no hay CPU libre");
-            agregar_ready(proceso);
-            continue;
-        }
-
-        pasar_ready_a_exec(proceso, socket_cpu);
+    //si no hay procesos en ready, devolvemos la CPU libre y seguimos esperando
+    if (proceso == NULL) {
+        log_warning(logger, "No se pudo planificar FIFO: no hay procesos en la cola de READY");
+        devolver_cpu_libre(socket_cpu);
+        return false;
     }
+
+    //si no hay CPU libre, agregamos el proceso de nuevo a ready y seguimos esperando
+    if (socket_cpu == -1) {
+        log_warning(logger, "No se pudo planificar FIFO: no hay CPU libre");
+        agregar_ready(proceso);
+        return false;
+    }
+
+    pasar_ready_a_exec(proceso, socket_cpu);
+    return true;
 }
 
 void planificar_RR(uint16_t prioridad)
 {
-    while (1) {
-        //semaforo para indicar que hay un proceso en ready para planificar
-        sem_wait(&sem_ready);
-        sem_wait(&sem_cpus_libres);
+    //semaforo para indicar que hay un proceso en ready para planificar
+    sem_wait(&sem_ready);
+    sem_wait(&sem_cpus_libres);
 
-        //obtenemos el proceso de la cola de ready
-        t_pcb* proceso = sacar_de_ready(prioridad);
-        //obtenemos una CPU libre
-        int socket_cpu = obtener_cpu_libre(); // Falta definirla 
+    //obtenemos el proceso de la cola de ready
+    t_pcb* proceso = sacar_de_ready(prioridad);
+    //obtenemos una CPU libre
+    int socket_cpu = obtener_cpu_libre(); // Falta definirla 
 
-        if (proceso == NULL) {
-            log_warning(logger, "No se pudo planificar RR: proceso NULL");
-            devolver_cpu_libre(socket_cpu);
-            continue;
-        }
-
-        if (socket_cpu == -1) {
-            log_warning(logger, "No se pudo planificar RR: no hay CPU libre");
-            agregar_ready(proceso);
-            continue;
-        }
-        //pasar el proceso a exec y asignarle la CPU
-        pasar_ready_a_exec(proceso, socket_cpu);
-
-        //iniciar el hilo de control de quantum para el proceso
-        iniciar_quantum_rr(proceso);
+    if (proceso == NULL) {
+        log_warning(logger, "No se pudo planificar RR: proceso NULL");
+        devolver_cpu_libre(socket_cpu);
+        return false;
     }
+
+    if (socket_cpu == -1) {
+        log_warning(logger, "No se pudo planificar RR: no hay CPU libre");
+        agregar_ready(proceso);
+        return false;
+    }
+    //pasar el proceso a exec y asignarle la CPU
+    pasar_ready_a_exec(proceso, socket_cpu);
+
+    //iniciar el hilo de control de quantum para el proceso
+    iniciar_quantum_rr(proceso);
+    return true;
 }
 
-int planificar_CMN(){
+int planificar_CMN(int socket_cpu){
     char** lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
     char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
     bool hay_desalojo_entre_colas;
@@ -117,6 +114,22 @@ int planificar_CMN(){
         }
         /* Aca hay que trabajar con algo de las prioridades y 
         tener en cuenta lo de desalojo_entre_colas. FALTA BASTANTE */
+    }
+    if(hay_desalojo_entre_colas){
+        t_pcb* proceso_a_desalojar = buscar_pcb_por_socket_cpu(socket_cpu);        
+
+        for(int i = 0; i<proceso_a_desalojar->PID; i++){
+            if(queue_size(cola_ready[i]) > 0 ){
+                pasar_exec_a_ready(proceso_a_desalojar);
+                //creamos el paquete para enviar la interrupción de fin de quantum a la CPU
+                t_paquete* paquete = crear_paquete(DESALOJO_CPU);
+
+                //agregamos el PID del proceso al paquete
+                agregar_a_paquete(paquete, proceso_a_desalojar->PID, sizeof(uint32_t));
+
+                log_debug(logger, "Enviando interrupción DESALOJO_ENTRE_COLAS a CPU - PID %u - Socket CPU %d", proceso_a_desalojar->PID, socket_cpu);
+            }
+        }
     }
     string_array_destroy(lista_algoritmos_CMN);
 }
