@@ -74,6 +74,8 @@ void pasar_block_a_ready(t_pcb* proceso);
 
 void pasar_exec_a_block(t_pcb* proceso);
 
+void pasar_exec_a_ready(t_pcb* proceso)
+
 // ------------------ Envío a CPU -----------------------
 
 void enviar_proceso_a_cpu(t_pcb* proceso, int socket_cpu);

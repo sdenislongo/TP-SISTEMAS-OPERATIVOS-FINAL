@@ -233,6 +233,24 @@ void pasar_ready_a_exec(t_pcb* proceso, int socket_cpu)
     enviar_proceso_a_cpu(proceso, socket_cpu);
 }
 
+void pasar_exec_a_ready(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede pasar EXEC -> READY: proceso NULL");
+        return;
+    }
+
+    pthread_mutex_lock(&mutex_exec);
+    list_remove_element(lista_exec, proceso);
+    pthread_mutex_unlock(&mutex_exec);
+
+    proceso->socket_cpu = -1;
+
+    cambiar_estado(proceso, ESTADO_READY);
+
+    agregar_ready(proceso);
+}
+
 void enviar_proceso_a_cpu(t_pcb* proceso, int socket_cpu)
 {
     //validamos que el proceso no sea NULL
@@ -264,8 +282,7 @@ void pasar_block_a_ready(t_pcb* proceso)
     }
 
     pthread_mutex_lock(&mutex_block);
-    list_remove_by_condition(lista_block, (void*) proceso);
-    // list_remove_element(lista_block, proceso);
+    list_remove_element(lista_block, proceso);
     pthread_mutex_unlock(&mutex_block);
 
     cambiar_estado(proceso, ESTADO_READY);
