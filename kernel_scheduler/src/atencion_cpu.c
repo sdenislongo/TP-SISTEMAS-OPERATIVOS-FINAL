@@ -16,7 +16,14 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
 
     while(1){
         t_paquete* syscall = recibir_paquete(socket_cpu);
+
+        if (syscall == NULL) {
+            log_warning(logger, "CPU %d desconectada", id_cpu);
+        return;
+        }
+
         op_code tipo_syscall = syscall->codigo_operacion;
+
         void* stream = syscall->buffer->stream;
 
         t_pcb* proceso_actual = buscar_pcb_por_socket_cpu(socket_cpu);
@@ -30,15 +37,18 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
             case EXIT:{
                 atender_exit(socket_cpu);
-                agregar_cpu_libre(socket_cpu);
                 break;
             }
+            //REVISAAARR HAY QUE PASAAR EL PROCESO A READY?
             case INIT_PROC:{
                 char* path_instrucciones;
                 deserializar_cadena(&stream, &path_instrucciones);
+
                 uint32_t prioridad;
                 deserializar_numero(&stream, &prioridad);
+
                 atender_iniciar_proceso(socket_cpu, path_instrucciones, prioridad);
+
                 free(path_instrucciones);
                 break;
             }
@@ -100,6 +110,7 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 atender_mem_free(id_segmento);
                 break;
             }
+            //REVISAAAARR NO SE ESTA PASANDO A READY EL PROCESO
             case MUTEX_CREATE:{
                 char* nombre_mutex;
                 deserializar_cadena(&stream, &nombre_mutex);
@@ -116,9 +127,11 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 free(nombre_mutex);
                 break;
             }
+            //REVISAR NO HAY QUE PASARLO A READY?
             case MUTEX_UNLOCK:{
                 char* nombre_mutex;
                 deserializar_cadena(&stream, &nombre_mutex);
+                
                 atender_unlock_mutex(nombre_mutex, proceso_actual); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 free(nombre_mutex);
                 break;
@@ -146,6 +159,7 @@ void atender_exit(int socket_cpu){
     agregar_cpu_libre(socket_cpu);
 }
 
+//REVISAAAAAAAAR ESTA 
 void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t prioridad){
     crear_proceso(path_instrucciones, prioridad, socket_cpu);
 }

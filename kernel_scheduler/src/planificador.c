@@ -265,6 +265,7 @@ void pasar_block_a_ready(t_pcb* proceso)
 
     pthread_mutex_lock(&mutex_block);
     list_remove_by_condition(lista_block, (void*) proceso);
+    // list_remove_element(lista_block, proceso);
     pthread_mutex_unlock(&mutex_block);
 
     cambiar_estado(proceso, ESTADO_READY);
