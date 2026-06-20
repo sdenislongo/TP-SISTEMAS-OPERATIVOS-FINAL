@@ -33,13 +33,13 @@ void* planificador_corto_plazo(void* arg)
 
         // Seleccionamos el próximo proceso según el algoritmo configurado.
         if (strcmp(algoritmo, "FIFO") == 0) {
-            proceso = seleccionar_fifo(0, &usa_quantum);
+            proceso = planificar_FIFO(0, &usa_quantum);
         }
         else if (strcmp(algoritmo, "RR") == 0) {
-            proceso = seleccionar_rr(0, &usa_quantum);
+            proceso = planificar_RR(0, &usa_quantum);
         }
         else if (strcmp(algoritmo, "CMN") == 0) {
-            proceso = seleccionar_cmn(&usa_quantum);
+            proceso = planificar_cmn(&usa_quantum);
         }
         else {
             log_error(logger, "Algoritmo de planificación no soportado: %s", algoritmo);
@@ -69,7 +69,7 @@ void* planificador_corto_plazo(void* arg)
     return NULL;
 }
 
-t_pcb* seleccionar_fifo(uint16_t prioridad, bool* usa_quantum)
+t_pcb* planificar_FIFO(uint16_t prioridad, bool* usa_quantum)
 {
     // FIFO no usa quantum.
     *usa_quantum = false;
@@ -111,7 +111,7 @@ void planificar_FIFO(uint16_t prioridad)
     }
 }*/
 
-t_pcb* seleccionar_rr(uint16_t prioridad, bool* usa_quantum)
+t_pcb* planificar_RR(uint16_t prioridad, bool* usa_quantum)
 {
     // RR sí usa quantum.
     *usa_quantum = true;
@@ -153,7 +153,7 @@ t_pcb* seleccionar_rr(uint16_t prioridad, bool* usa_quantum)
     }
 }*/
 
-t_pcb* seleccionar_cmn(bool* usa_quantum)
+t_pcb* planificar_cmn(bool* usa_quantum)
 {
     // CMN busca la cola READY más prioritaria que tenga procesos.
     // Asumimos que prioridad 0 es la más alta.
