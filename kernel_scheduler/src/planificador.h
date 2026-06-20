@@ -42,6 +42,14 @@ extern sem_t sem_ready;
 extern sem_t sem_cpus_libres;
 extern sem_t sem_hay_io_en_cola; 
 
+extern pthread_mutex_t mutex_cola_io;
+extern sem_t sem_hay_io_en_cola; 
+extern t_queue* cola_io;
+
+extern sem_t sem_finalizo_io_stdin;
+extern sem_t sem_finalizo_io_stdout;
+extern sem_t sem_finalizo_io_sleep;
+
 // ------------------ Funciones de inicialización -----------------------
 
 void inicializar_estructuras_planificador(void);
@@ -88,6 +96,6 @@ void* controlar_quantum_rr(void* arg);
 
 void enviar_interrupcion_fin_quantum(uint32_t pid, int socket_cpu);
 
-static bool proceso_sigue_en_exec(uint32_t pid, int socket_cpu);
+bool proceso_sigue_en_exec(uint32_t pid, int socket_cpu);
 
 #endif

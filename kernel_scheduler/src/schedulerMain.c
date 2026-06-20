@@ -145,7 +145,6 @@ char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
 
 }
 
-
 //Aceptamos al cliente CPU o IO, por cada cliente se crea un hilo para atenderlo
 void aceptar_cliente() {
 

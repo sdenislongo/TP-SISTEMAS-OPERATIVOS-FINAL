@@ -5,26 +5,6 @@
 
 uint32_t contador_procesos = 0;
 
-//para crear el proceso llamando al PCB y enviarlo a KM
-void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM)
-{    
-    
-    t_pcb* proceso = crear_pcb(archivo_de_instrucciones, prioridad);
-
-    if (proceso == NULL) {
-        return;
-    }
-    
-    // Enviamos PID + path a KM para que cree el contexto del proceso
-    enviar_proceso_nuevo(proceso, socket_KM);
-
-    //envio el proceso al final de la cola de new
-    agregar_new(proceso);
-
-    log_info(logger, "## (%u) Se crea el proceso - Estado: NEW", proceso->PID);
-
-}
-
 //creamos el PCB 
 t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
 {
@@ -58,21 +38,25 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
     return nuevoPCB;
 }
 
-//Cambiar el Estado del proceso 
-void cambiar_estado(t_pcb* proceso, estado_proceso nuevo_estado)
-{
+//para crear el proceso llamando al PCB y enviarlo a KM
+void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM)
+{    
+    
+    t_pcb* proceso = crear_pcb(archivo_de_instrucciones, prioridad);
+
     if (proceso == NULL) {
-        log_error(logger, "No se puede cambiar el estado de un proceso NULL");
         return;
     }
+    
+    // Enviamos PID + path a KM para que cree el contexto del proceso
+    enviar_proceso_nuevo(proceso, socket_KM);
 
-    //tomamos el estado anterior y luego cambiamos el estado del proceso al nuevo estado
-    estado_proceso estado_anterior = proceso->estado;
-    proceso->estado = nuevo_estado;
+    //envio el proceso al final de la cola de new
+    agregar_new(proceso);
 
-    log_info(logger,"## (%u) Pasa del estado %s al estado %s", proceso->PID, estado_to_string(estado_anterior), estado_to_string(nuevo_estado));
+    log_info(logger, "## (%u) Se crea el proceso - Estado: NEW", proceso->PID);
+
 }
-
 
 //Funcion enviar proceso a KM 
 void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
@@ -97,6 +81,22 @@ void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
     eliminar_paquete(paquete);
 }
 
+//Cambiar el Estado del proceso 
+void cambiar_estado(t_pcb* proceso, estado_proceso nuevo_estado)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede cambiar el estado de un proceso NULL");
+        return;
+    }
+
+    //tomamos el estado anterior y luego cambiamos el estado del proceso al nuevo estado
+    estado_proceso estado_anterior = proceso->estado;
+    proceso->estado = nuevo_estado;
+
+    log_info(logger,"## (%u) Pasa del estado %s al estado %s", proceso->PID, estado_to_string(estado_anterior), estado_to_string(nuevo_estado));
+}
+
+
 char* estado_to_string(estado_proceso estado)
 {
     switch (estado) {
@@ -117,6 +117,23 @@ char* estado_to_string(estado_proceso estado)
         default:
             return "DESCONOCIDO";
     }
+}
+
+t_pcb* buscar_pcb_por_socket_cpu(int socket_cpu)
+{
+    pthread_mutex_lock(&mutex_exec);
+
+    for (int i = 0; i < list_size(lista_exec); i++) {
+        t_pcb* proceso = list_get(lista_exec, i);
+
+        if (proceso->socket_cpu == socket_cpu) {
+            pthread_mutex_unlock(&mutex_exec);
+            return proceso;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_exec);
+    return NULL;
 }
 
 void finalizar_proceso(int socket, char* motivo){
@@ -152,23 +169,6 @@ void finalizar_proceso(int socket, char* motivo){
     free(proceso);
 }
 
-t_pcb* buscar_pcb_por_socket_cpu(int socket_cpu)
-{
-    pthread_mutex_lock(&mutex_exec);
-
-    for (int i = 0; i < list_size(lista_exec); i++) {
-        t_pcb* proceso = list_get(lista_exec, i);
-
-        if (proceso->socket_cpu == socket_cpu) {
-            pthread_mutex_unlock(&mutex_exec);
-            return proceso;
-        }
-    }
-
-    pthread_mutex_unlock(&mutex_exec);
-    return NULL;
-}
-
 void destruir_pcb(t_pcb* proceso)
 {
     if (proceso == NULL) {
@@ -179,6 +179,7 @@ void destruir_pcb(t_pcb* proceso)
     free(proceso->path_proceso);
     free(proceso);
 }
+
 
 void* obtener_prioridad_mayor(void* a, void* b){
     t_pcb* proceso_a = (t_pcb*) a;

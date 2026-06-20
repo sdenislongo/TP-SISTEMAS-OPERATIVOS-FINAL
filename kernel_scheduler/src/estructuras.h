@@ -24,10 +24,10 @@ typedef struct {
     pthread_mutex_t mutex_estado;   // Mutex para proteger el acceso al estado del proceso
 }t_pcb;
 
-/*typedef struct {
-    t_pcb* proceso;
-    t_cpu* cpu;
-} t_quantum;*/
+typedef struct {
+    uint32_t pid;
+    int socket_cpu;
+} t_quantum_rr;
 
 typedef struct {
     tipo_de_io tipo;       // SLEEP, STDIN, STDOUT

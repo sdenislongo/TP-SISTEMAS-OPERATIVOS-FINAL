@@ -131,7 +131,7 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
             case MUTEX_UNLOCK:{
                 char* nombre_mutex;
                 deserializar_cadena(&stream, &nombre_mutex);
-                
+
                 atender_unlock_mutex(nombre_mutex, proceso_actual); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 free(nombre_mutex);
                 break;
@@ -157,11 +157,6 @@ void atender_exit(int socket_cpu){
 
     //Se marco la CPU como libre para que el planificador pueda usarla para otro proceso
     agregar_cpu_libre(socket_cpu);
-}
-
-//REVISAAAAAAAAR ESTA 
-void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t prioridad){
-    crear_proceso(path_instrucciones, prioridad, socket_cpu);
 }
 
 void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos)
@@ -229,6 +224,11 @@ void atender_mem_alloc(uint32_t id_segmento, size_t tamanio){
 
 void atender_mem_free(uint32_t id_segmento){
 
+}
+
+//REVISAAAAAAAAR ESTA 
+void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t prioridad){
+    crear_proceso(path_instrucciones, prioridad, socket_cpu);
 }
 
 void atender_creacion_mutex(char* nombre_mutex){
