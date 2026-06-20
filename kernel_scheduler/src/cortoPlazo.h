@@ -11,7 +11,7 @@ void planificar_FIFO(uint16_t prioridad);
 
 void planificar_RR(uint16_t prioridad);
 
-int planificar_CMN(void);*/
+int planificar_CMN(void);
 
 //-----------------Round Robin-----------------
 void iniciar_quantum_rr(t_pcb* proceso);

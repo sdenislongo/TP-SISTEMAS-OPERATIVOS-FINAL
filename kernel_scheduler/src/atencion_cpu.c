@@ -1,10 +1,8 @@
 #include "atencion_cpu.h"
 #include "schedulerMain.h"
 #include "procesos.h"
-#include "atencion_io_cpu.h"
 #include "planificador.h"
 #include "mutex.h"
-
 #include "estructuras.h"
 
 t_queue* cola_cpus_libres;

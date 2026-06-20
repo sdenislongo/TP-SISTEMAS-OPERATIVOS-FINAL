@@ -7,29 +7,78 @@ void* planificador_corto_plazo(void* arg)
 {
     log_debug(logger, "Hilo de corto plazo iniciado");
 
-    //obtenemos el algoritmo de planificación del archivo de configuración
+    // El algoritmo se lee una vez al iniciar el hilo.
+    // Según el enunciado, no cambia durante la prueba.
     char* algoritmo = config_get_string_value(config, "PLANIFICATION_ALGORITHM");
 
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
 
-    //Si el algoritmo es FIFO, se llama a la función de planificacion FIFO
-    if (strcmp(algoritmo, "FIFO") == 0) {
-        planificar_FIFO(0);
-    }
-    //Si el algoritmo es RR, se llama a la función de planificacion RR
-    else if (strcmp(algoritmo, "RR") == 0) {
-        planificar_RR(0);
-    }
-    else if (strcmp(algoritmo, "CMN") == 0) {
-        planificar_CMN();
-    }
-    else {
-        log_error(logger, "Algoritmo de planificación no soportado: %s", algoritmo);
+    while (1) {
+        // Esperamos hasta que haya al menos un proceso READY.
+        sem_wait(&sem_ready);
+
+        // Esperamos hasta que haya una CPU libre.
+        sem_wait(&sem_cpus_libres);
+
+        // Tomamos una CPU libre.
+        int socket_cpu = obtener_cpu_libre();
+
+        if (socket_cpu == -1) {
+            log_warning(logger, "No hay CPU libre aunque sem_cpus_libres fue liberado");
+            continue;
+        }
+
+        t_pcb* proceso = NULL;
+        bool usa_quantum = false;
+
+        // Seleccionamos el próximo proceso según el algoritmo configurado.
+        if (strcmp(algoritmo, "FIFO") == 0) {
+            proceso = seleccionar_fifo(0, &usa_quantum);
+        }
+        else if (strcmp(algoritmo, "RR") == 0) {
+            proceso = seleccionar_rr(0, &usa_quantum);
+        }
+        else if (strcmp(algoritmo, "CMN") == 0) {
+            proceso = seleccionar_cmn(&usa_quantum);
+        }
+        else {
+            log_error(logger, "Algoritmo de planificación no soportado: %s", algoritmo);
+            devolver_cpu_libre(socket_cpu);
+            continue;
+        }
+
+        // Si por alguna inconsistencia el semáforo despertó pero no encontramos proceso,
+        // devolvemos la CPU para no perderla.
+        if (proceso == NULL) {
+            log_warning(logger, "No se encontró proceso para planificar");
+            devolver_cpu_libre(socket_cpu);
+            continue;
+        }
+
+        log_debug(logger, "Corto plazo seleccionó PID %u - CPU socket %d - Usa quantum: %s", proceso->PID, socket_cpu, usa_quantum ? "SI" : "NO");
+
+        // Pasamos READY -> EXEC y enviamos el proceso a CPU.
+        pasar_ready_a_exec(proceso, socket_cpu);
+
+        // Si el algoritmo elegido requiere quantum, iniciamos el contador RR.
+        if (usa_quantum) {
+            iniciar_quantum_rr(proceso);
+        }
     }
 
     return NULL;
 }
 
+t_pcb* seleccionar_fifo(uint16_t prioridad, bool* usa_quantum)
+{
+    // FIFO no usa quantum.
+    *usa_quantum = false;
+
+    log_debug(logger, "Seleccionando proceso por FIFO desde READY[%u]", prioridad);
+
+    return sacar_de_ready(prioridad);
+}
+/*
 void planificar_FIFO(uint16_t prioridad)
 {
     while (1) {
@@ -60,9 +109,20 @@ void planificar_FIFO(uint16_t prioridad)
 
         pasar_ready_a_exec(proceso, socket_cpu);
     }
+}*/
+
+t_pcb* seleccionar_rr(uint16_t prioridad, bool* usa_quantum)
+{
+    // RR sí usa quantum.
+    *usa_quantum = true;
+
+    log_debug(logger, "Seleccionando proceso por RR desde READY[%u]", prioridad);
+
+    return sacar_de_ready(prioridad);
 }
 
-void planificar_RR(uint16_t prioridad)
+
+/*void planificar_RR(uint16_t prioridad)
 {
     while (1) {
         //semaforo para indicar que hay un proceso en ready para planificar
@@ -91,8 +151,50 @@ void planificar_RR(uint16_t prioridad)
         //iniciar el hilo de control de quantum para el proceso
         iniciar_quantum_rr(proceso);
     }
+}*/
+
+t_pcb* seleccionar_cmn(bool* usa_quantum)
+{
+    // CMN busca la cola READY más prioritaria que tenga procesos.
+    // Asumimos que prioridad 0 es la más alta.
+    pthread_mutex_lock(&mutex_ready);
+
+    for (int prioridad = 0; prioridad < cantidad_colas_ready; prioridad++) {
+        if (!queue_is_empty(cola_ready[prioridad])) {
+            t_pcb* proceso = queue_pop(cola_ready[prioridad]);
+
+            char* algoritmo_cola = algoritmos_colas_cmn[prioridad];
+
+            if (strcmp(algoritmo_cola, "RR") == 0) {
+                *usa_quantum = true;
+            }
+            else if (strcmp(algoritmo_cola, "FIFO") == 0) {
+                *usa_quantum = false;
+            }
+            else {
+                pthread_mutex_unlock(&mutex_ready);
+
+                log_error(logger, "Algoritmo inválido en QUEUES_ALGORITHMS[%d]: %s", prioridad, algoritmo_cola);
+
+                return NULL;
+            }
+
+            log_debug(logger, "CMN seleccionó PID %u desde READY[%d] - Algoritmo interno: %s - Tamaño restante: %d", proceso->PID, prioridad, algoritmo_cola, queue_size(cola_ready[prioridad]));
+
+            pthread_mutex_unlock(&mutex_ready);
+
+            return proceso;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_ready);
+
+    log_warning(logger, "CMN no encontró procesos en ninguna cola READY");
+
+    return NULL;
 }
 
+/*
 int planificar_CMN(){
     char** lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
     char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
@@ -117,9 +219,9 @@ int planificar_CMN(){
         }
         /* Aca hay que trabajar con algo de las prioridades y 
         tener en cuenta lo de desalojo_entre_colas. FALTA BASTANTE */
-    }
-    string_array_destroy(lista_algoritmos_CMN);
-}
+    //}
+    //string_array_destroy(lista_algoritmos_CMN);
+//}*/
 
 void iniciar_quantum_rr(t_pcb* proceso)
 {
@@ -130,7 +232,7 @@ void iniciar_quantum_rr(t_pcb* proceso)
     }
 
     //creamos los argumentos para el hilo de control de quantum
-    t_args_quantum_rr* args = malloc(sizeof(t_args_quantum_rr));
+    t_quantum_rr* args = malloc(sizeof(t_quantum_rr));
 
     //validamos que se haya podido reservar memoria para los argumentos
     if (args == NULL) {
@@ -160,7 +262,7 @@ void iniciar_quantum_rr(t_pcb* proceso)
 void* controlar_quantum_rr(void* arg)
 {
     //argumentos para el hilo de control de quantum
-    t_args_quantum_rr* args = (t_args_quantum_rr*) arg;
+    t_quantum_rr* args = (t_quantum_rr*) arg;
 
     //quantum en milisegundos definido en el archivo de configuración
     int quantum = config_get_int_value(config, "RR_QUANTUM");

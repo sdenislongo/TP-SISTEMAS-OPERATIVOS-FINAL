@@ -4,8 +4,10 @@
 #include "procesos.h"
 #include "schedulerMain.h"
 
-
 bool esCMN;
+
+int cantidad_colas_ready = 1;
+char** algoritmos_colas_cmn = NULL;
 
 void iniciar_hilos_planificadores(void)
 {
@@ -23,22 +25,50 @@ void iniciar_hilos_planificadores(void)
 
 void inicializar_estructuras_planificador(void)
 {
-    esCMN = !strcmp(config_get_string_value(config, "PLANIFICATION_ALGORITHM"), "CMN");
+    //leemos el algoritmo principal 
+    char* algoritmo_planificacion = config_get_string_value(config, "PLANIFICATION_ALGORITHM");
+
+    //CMN necesita varias colas de ready 
+    esCMN = strcmp(algoritmo_planificacion, "CMN") == 0;
+
+    log_debug(logger, "Inicializando estructuras del planificador con algoritmo: %s", algoritmo_planificacion);
+
+    //cola new si es comun en todos los algoritmos
     cola_new = queue_create();
 
-    if(esCMN){
-        char** lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
-        char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
+    if (esCMN) {
+        // Para Colas Multinivel, QUEUES_ALGORITHMS define cuántas colas hay
+        // y qué algoritmo usa cada cola.
+        algoritmos_colas_cmn = config_get_array_value(config, "QUEUES_ALGORITHMS");
 
-        int cantidad_colas = string_array_size(lista_algoritmos_CMN);
-        cola_ready = malloc(cantidad_colas * sizeof(t_queue*));
-        
-        for (int i = 0; i < cantidad_colas; i++){
+        cantidad_colas_ready = string_array_size(algoritmos_colas_cmn);
+
+        log_debug(logger, "CMN habilitado - Cantidad de colas READY: %d", cantidad_colas_ready);
+
+        // Reservamos un array de colas.
+        cola_ready = malloc(cantidad_colas_ready * sizeof(t_queue*));
+
+        if (cola_ready == NULL) {
+            log_error(logger, "No se pudo reservar memoria para colas READY CMN");
+            exit(EXIT_FAILURE);
+        }
+
+        // Creamos una cola READY por cada nivel de prioridad.
+        for (int i = 0; i < cantidad_colas_ready; i++) {
             cola_ready[i] = queue_create();
+
+            log_debug(logger,
+                      "READY[%d] creada - Algoritmo interno: %s",
+                      i,
+                      algoritmos_colas_cmn[i]);
         }
     }
-
     else {
+        // FIFO y RR usan una sola cola READY.
+        // Como cola_ready es t_queue**, creamos un array de una sola posición.
+        cantidad_colas_ready = 1;
+        algoritmos_colas_cmn = NULL;
+
         cola_ready = malloc(sizeof(t_queue*));
 
         if (cola_ready == NULL) {
@@ -47,8 +77,11 @@ void inicializar_estructuras_planificador(void)
         }
 
         cola_ready[0] = queue_create();
+
+        log_debug(logger, "READY[0] creada para algoritmo %s", algoritmo_planificacion);
     }
 
+    //listas de estados 
     lista_exec = list_create();
     lista_block = list_create();
 
@@ -105,46 +138,62 @@ void agregar_new(t_pcb* proceso) {
 
 void agregar_ready(t_pcb* proceso)
 {
-    //validamos que el proceso no sea NULL
     if (proceso == NULL) {
         log_error(logger, "No se puede agregar a READY un proceso NULL");
         return;
     }
-    
-    //semaforo para controlar el acceso a la cola de ready
+
     pthread_mutex_lock(&mutex_ready);
 
-    //agregamos el proceso a la cola de ready
-    if(esCMN){
+    if (esCMN) {
+        // En CMN, la prioridad del proceso indica a qué cola READY entra.
+        if (proceso->prioridad_actual >= cantidad_colas_ready) {
+            pthread_mutex_unlock(&mutex_ready);
+
+            log_error(logger, "PID %u con prioridad %u fuera del rango de colas CMN. Cantidad de colas: %d",proceso->PID,proceso->prioridad_actual,cantidad_colas_ready);
+
+            return;
+        }
+
         queue_push(cola_ready[proceso->prioridad_actual], proceso);
-        log_debug(logger, "PID %u agregado a cola READY - Tamaño cola READY: %d",proceso->PID, queue_size(cola_ready[proceso->prioridad_actual]));
+
+        log_debug(logger,"PID %u agregado a READY[%u] - Tamaño READY[%u]: %d", proceso->PID,proceso->prioridad_actual,proceso->prioridad_actual,queue_size(cola_ready[proceso->prioridad_actual]));
     }
-    else{
+    else {
+        // FIFO y RR ignoran prioridad, por eso usan siempre READY[0].
         queue_push(cola_ready[0], proceso);
-        log_debug(logger, "PID %u agregado a cola READY - Tamaño cola READY: %d",proceso->PID, queue_size(cola_ready[0]));
+
+        log_debug(logger,"PID %u agregado a READY[0] - Tamaño READY[0]: %d",proceso->PID,queue_size(cola_ready[0]));
     }
 
     pthread_mutex_unlock(&mutex_ready);
 
-    //semaforo para indicar que hay un proceso en ready para planificar
+    // Avisamos al corto plazo que hay un proceso READY.
     sem_post(&sem_ready);
 }
 
 t_pcb* sacar_de_ready(uint16_t prioridad)
 {
-    //semaforo para controlar el acceso a la cola de ready
-    pthread_mutex_lock(&mutex_ready);
-    //obtenemos el proceso de la cola de ready
-    t_pcb* proceso = queue_pop(cola_ready[prioridad]);
-    pthread_mutex_unlock(&mutex_ready);
+    if (prioridad >= cantidad_colas_ready) {
+        log_error(logger,"No se puede sacar de READY[%u] porque está fuera de rango. Cantidad de colas: %d",prioridad,cantidad_colas_ready);
 
-    //si no hay procesos en ready, devolvemos NULL
-    if (proceso == NULL) {
-        log_warning(logger, "Se intentó sacar de READY, pero cola_ready estaba vacía");
         return NULL;
     }
 
-    log_debug(logger, "PID %u sacado de cola READY - Tamaño cola READY: %d", proceso->PID, queue_size(cola_ready[prioridad]));
+    pthread_mutex_lock(&mutex_ready);
+
+    t_pcb* proceso = queue_pop(cola_ready[prioridad]);
+
+    if (proceso != NULL) {
+        log_debug(logger, "PID %u sacado de READY[%u] - Tamaño READY[%u]: %d", proceso->PID, prioridad, prioridad, queue_size(cola_ready[prioridad]));
+    }
+
+    pthread_mutex_unlock(&mutex_ready);
+
+    if (proceso == NULL) {
+        log_warning(logger, "Se intentó sacar de READY[%u], pero estaba vacía", prioridad);
+        return NULL;
+    }
 
     return proceso;
 }
