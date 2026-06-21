@@ -1,10 +1,8 @@
 #include "schedulerMain.h"
-#include "atencion_io_cpu.h"
 #include "atencion_cpu.h"
 #include "atencion_io.h"
 #include "estructuras.h"
 #include "planificador.h"
-#include "utils/utils.h"
 
 // --- DECLARACIÓN REAL DE LAS VARIABLES GLOBALES ---
 
@@ -144,7 +142,6 @@ char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
     log_info(logger, "Kernel Scheduler escuchando conexiones en puerto %s", puerto_escucha);
 
 }
-
 
 //Aceptamos al cliente CPU o IO, por cada cliente se crea un hilo para atenderlo
 void aceptar_cliente() {

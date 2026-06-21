@@ -3,7 +3,7 @@
 #include "atencion_io.h"
 #include "schedulerMain.h"
 #include "procesos.h"
-#include "atencion_io_cpu.h"
+#include "planificador.h"
 #include "estructuras.h"
 
 void atender_IO(uint32_t id_io, int socket_cliente){
