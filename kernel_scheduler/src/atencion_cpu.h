@@ -11,7 +11,7 @@ extern sem_t sem_cpus_libres;
 extern pthread_mutex_t mutex_cpus_libres;
 
 // Funciones de atención de clientes
-void atender_CPU(int32_t id_cpu, int socket_cpu);
+int atender_CPU(int32_t id_cpu, int socket_cpu);
 void agregar_cpu_libre(int socket_cpu);
 
 // Funciones de atención de syscalls
@@ -24,6 +24,7 @@ void atender_mem_alloc(uint32_t id_segmento, size_t tamanio);
 void atender_mem_free(uint32_t id_segmento);
 void atender_creacion_mutex(char* nombre_mutex);
 void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu);
+//bool atender_lock_mutex(char* nombre_mutex, t_pcb* proceso);
 void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso);
 
 // Funciones auxiliares

@@ -19,6 +19,8 @@ void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socke
 
 void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM);
 
+//----------------Estados-----------------------
+
 void cambiar_estado(t_pcb* proceso, estado_proceso nuevo_estado);
 
 char* estado_to_string(estado_proceso estado);

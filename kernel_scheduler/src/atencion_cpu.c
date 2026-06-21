@@ -1,22 +1,27 @@
 #include "atencion_cpu.h"
 #include "schedulerMain.h"
 #include "procesos.h"
-#include "atencion_io_cpu.h"
 #include "planificador.h"
 #include "mutex.h"
-
 #include "estructuras.h"
 
 t_queue* cola_cpus_libres;
 sem_t sem_cpus_libres; 
 pthread_mutex_t mutex_cpus_libres;
 
-void atender_CPU(int32_t id_cpu, int socket_cpu){
+int atender_CPU(int32_t id_cpu, int socket_cpu){
     agregar_cpu_libre(socket_cpu);
 
     while(1){
         t_paquete* syscall = recibir_paquete(socket_cpu);
+
+        if (syscall == NULL) {
+            log_warning(logger, "CPU %d desconectada", id_cpu);
+        return -1;
+        }
+
         op_code tipo_syscall = syscall->codigo_operacion;
+
         void* stream = syscall->buffer->stream;
 
         t_pcb* proceso_actual = buscar_pcb_por_socket_cpu(socket_cpu);
@@ -29,16 +34,22 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
 
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
             case EXIT:{
+                char* motivo_exit;
+                deserializar_cadena(&stream, &motivo_exit);
                 atender_exit(socket_cpu);
-                agregar_cpu_libre(socket_cpu);
+                log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso_actual->PID, motivo_exit);
                 break;
             }
+            //REVISAAARR HAY QUE PASAAR EL PROCESO A READY?
             case INIT_PROC:{
                 char* path_instrucciones;
                 deserializar_cadena(&stream, &path_instrucciones);
+
                 uint32_t prioridad;
                 deserializar_numero(&stream, &prioridad);
+
                 atender_iniciar_proceso(socket_cpu, path_instrucciones, prioridad);
+
                 free(path_instrucciones);
                 break;
             }
@@ -100,6 +111,7 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 atender_mem_free(id_segmento);
                 break;
             }
+            //REVISAAAARR NO SE ESTA PASANDO A READY EL PROCESO
             case MUTEX_CREATE:{
                 char* nombre_mutex;
                 deserializar_cadena(&stream, &nombre_mutex);
@@ -116,19 +128,31 @@ void atender_CPU(int32_t id_cpu, int socket_cpu){
                 free(nombre_mutex);
                 break;
             }
+            //REVISAR NO HAY QUE PASARLO A READY?
             case MUTEX_UNLOCK:{
                 char* nombre_mutex;
                 deserializar_cadena(&stream, &nombre_mutex);
+
                 atender_unlock_mutex(nombre_mutex, proceso_actual); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
                 free(nombre_mutex);
                 break;
             }
             case INTERRUPTION_ACK:{
+                uint32_t pid;
+                deserializar_numero(&stream, &pid);
 
+                if(pid == proceso_actual->PID){
+                    pasar_exec_a_ready(proceso_actual);
+                    agregar_cpu_libre(socket_cpu);
+                }
+                else{
+                    log_error(logger, "NO SE PUDO DESALOJAR EL PROCESO, PID RECIBIDO: %d != PID PROCESO_ACTUAL: %d",pid, proceso_actual->PID);
+                    return EXIT_FAILURE;
+                }
             }
             default:{
                 log_warning(logger, "SYSCALL no valida o CPU %d desconectada", id_cpu);
-                return;
+                return EXIT_FAILURE;
             }
         
         }
@@ -144,10 +168,6 @@ void atender_exit(int socket_cpu){
 
     //Se marco la CPU como libre para que el planificador pueda usarla para otro proceso
     agregar_cpu_libre(socket_cpu);
-}
-
-void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t prioridad){
-    crear_proceso(path_instrucciones, prioridad, socket_cpu);
 }
 
 void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos)
@@ -217,6 +237,11 @@ void atender_mem_free(uint32_t id_segmento){
 
 }
 
+//REVISAAAAAAAAR ESTA 
+void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t prioridad){
+    crear_proceso(path_instrucciones, prioridad, socket_cpu);
+}
+
 void atender_creacion_mutex(char* nombre_mutex){
     
     pthread_mutex_lock(&mutex_lista_pseudo_mutex);
@@ -257,9 +282,25 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
     if(se_bloquea){
-        pasar_exec_a_block(proceso);
-        setear_herencia_de_prioridades(mutex, proceso); //SE CHEQUEA SI HAY INVERSION DE PRIORIDADES (POR OBVIAMENTE FALTABA)
-        agregar_cpu_libre(cpu);
+        //creamos el paquete para enviar la interrupción de fin de quantum a la CPU
+        t_paquete* paquete = crear_paquete(DESALOJO_CPU);
+
+        //agregamos el PID del proceso al paquete
+        agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
+        enviar_paquete(paquete, cpu);
+        eliminar_paquete(paquete);
+
+        t_paquete* paquete_mutex_bloqueado = recibir_paquete(cpu); // Se espera a que CPU acknowledgee la idea
+        if(paquete_mutex_bloqueado->codigo_operacion == INTERRUPTION_ACK){
+            pasar_exec_a_block(proceso);
+            setear_herencia_de_prioridades(mutex, proceso); //SE CHEQUEA SI HAY INVERSION DE PRIORIDADES (POR OBVIAMENTE FALTABA)
+            agregar_cpu_libre(cpu);
+        }
+    }
+    else {
+        t_paquete* paquete_mutex_no_bloqueado = crear_paquete(MUTEX_NO_BLOQUEADO);
+        enviar_paquete(paquete_mutex_no_bloqueado, cpu);
+        eliminar_paquete(paquete_mutex_no_bloqueado);
     }
 
     return;
@@ -296,12 +337,17 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
 
 
 
+
 // Funciones auxiliares
 
 void setear_herencia_de_prioridades(pseudo_mutex_t* mutex, t_pcb* proceso){
     t_pcb* proceso_con_prioridad_maxima = list_get_maximum(mutex->lista, obtener_prioridad_mayor);
     uint16_t mayor_prioridad = proceso_con_prioridad_maxima->prioridad_original;
-    if(proceso->prioridad_actual < mayor_prioridad) proceso->prioridad_actual = mayor_prioridad;
+    if(proceso->prioridad_actual < mayor_prioridad) {
+
+        log_info(logger, "## %u Cambio de prioridad: %u - %u", proceso->PID, proceso->prioridad_actual, mayor_prioridad);
+        proceso->prioridad_actual = mayor_prioridad;
+    }
 }
 
 void quitear_herencia_de_prioridades(t_pcb* proceso){
