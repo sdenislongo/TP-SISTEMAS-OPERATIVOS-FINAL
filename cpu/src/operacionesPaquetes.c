@@ -108,14 +108,15 @@ void atender_interrupts(t_paquete* paquete_interrupt){
    switch(paquete_interrupt->codigo_operacion){
     case DESALOJO_CPU:
         desalojar_cpu();
-        eliminar_paquete(paquete_interrupt);
         break;
     case EXEC_PROCESO:
         context_switch(paquete_interrupt);
-        eliminar_paquete(paquete_interrupt);
+        alojar_cpu();
+    case MUTEX_NO_BLOQUEADO:
         alojar_cpu();
         break;
    }
+   eliminar_paquete(paquete_interrupt);
    t_paquete* acknowledgement = crear_paquete(INTERRUPTION_ACK);
    agregar_a_paquete(acknowledgement, &PID, sizeof(PID));
    enviar_paquete(acknowledgement, conexion_kernel_scheduler);
