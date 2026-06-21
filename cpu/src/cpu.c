@@ -144,6 +144,10 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
             instruccion->valor1 = (void*)operandostring1;
             instruccion->size1 = (strlen(operandostring1)+1);
             instruccion->puedofreear1 = true;
+            break;
+        default:
+            break;
+        
     }
     ////////////////////////////////////////////////
     switch(instruccion->opcode){ //chequear para decodificar registros como el primer operando

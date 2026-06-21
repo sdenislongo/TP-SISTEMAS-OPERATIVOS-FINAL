@@ -158,7 +158,7 @@ void* inicializar_memory_stick(uint32_t tamanio) {
 }
 
 void enviar_tamanio_memory_stick(int socket_kernel_memory, uint32_t tamanio) {
-    t_paquete* paquete = crear_paquete();
+    t_paquete* paquete = crear_paquete(PAQUETE);
     agregar_a_paquete(paquete, &tamanio, sizeof(uint32_t));
     enviar_paquete(paquete, socket_kernel_memory);
     eliminar_paquete(paquete);
