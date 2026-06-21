@@ -143,7 +143,7 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
             i++;
             instruccion->valor1 = (void*)operandostring1;
             instruccion->size1 = (strlen(operandostring1)+1);
-            instruccion->puedofreear1 = true;            if (exploto) desalojar_cpu();
+            instruccion->puedofreear1 = true;
     }
     ////////////////////////////////////////////////
     switch(instruccion->opcode){ //chequear para decodificar registros como el primer operando
@@ -218,8 +218,9 @@ void execute(t_instruccion* instruccion){
             jnz(instruccion->valor1, instruccion->size1, *(uint32_t*)(instruccion->valor2));
             registros->PC--;
             break;
-        case MUTEX_CREATE:
         case MUTEX_LOCK:
+        desalojar_cpu();
+        case MUTEX_CREATE:
         case MUTEX_UNLOCK:
             mutex(instruccion->valor1, instruccion->size1, instruccion->opcode);
             break;

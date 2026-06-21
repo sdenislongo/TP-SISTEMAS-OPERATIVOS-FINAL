@@ -115,6 +115,8 @@ void atender_interrupts(t_paquete* paquete_interrupt){
     case MUTEX_NO_BLOQUEADO:
         alojar_cpu();
         break;
+    default:
+        break;
    }
    eliminar_paquete(paquete_interrupt);
    t_paquete* acknowledgement = crear_paquete(INTERRUPTION_ACK);
