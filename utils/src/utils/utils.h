@@ -9,6 +9,7 @@
 #include <sys/socket.h>
 #include <commons/log.h>
 #include <commons/config.h>
+#include <commons/string.h>
 #include <netdb.h>
 #include <errno.h>
 #include <pthread.h>
@@ -41,10 +42,15 @@ typedef enum {
     SUSPENDER_PROCESO,
     DES_SUSPENDER_PROCESO,
     CPUS_DESALOJADAS,
+    DESALOJO_CPU,
+    MUTEX_NO_BLOQUEADO,
+    INTERRUPTION_ACK,
     // Operaciones CPU -> KM
     FETCH_INSTRUCCION,
     PEDIR_CONTEXTO,
     GUARDAR_CONTEXTO,
+    TAM_MAX,
+    LISTA_MS,
     // Operaciones genéricas de memoria
     LEER_MEMORIA,
     ESCRIBIR_MEMORIA,
@@ -61,6 +67,8 @@ typedef enum {
     FIN_COMPACTACION,
     LEER_MS,
     ESCRIBIR_MS,
+    LEER_BLOQUE,    // KM -> SWAP: leer un bloque
+    ESCRIBIR_BLOQUE, // KM -> SWAP: escribir un bloque
     // Operaciones KS <-> IO
     DATA_IO,
     IO_FINALIZADA,
@@ -125,7 +133,19 @@ typedef struct {
     uint32_t limite; //tamaño del segmento, a partir de la base
 } t_segmento;
 
+typedef struct {
+    int id;
+    uint32_t base_global; // Inicio dentro de la memoria global
+    uint32_t tamanio;
+    char* ip;
+    char* puerto;
+    int socket;
+} t_memory_stick;
+
 // --------------------------------------------------------------------------------
+
+void deserializar_cadena(void** stream, char** cadena);
+void deserializar_numero(void** stream, uint32_t* numero);
 
 /*------------------------FUNCTIONS--------------------------- */
 bool handshake_cliente(int socket_cliente, op_code codigo_modulo);
@@ -153,6 +173,8 @@ void agregar_a_paquete(t_paquete* paquete, void* valor, uint32_t tamanio);
 void* serializar_paquete(t_paquete* paquete, uint32_t bytes);
 
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
+
+void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado);
 
 void eliminar_paquete(t_paquete* paquete);
 

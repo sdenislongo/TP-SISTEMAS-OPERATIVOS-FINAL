@@ -6,6 +6,7 @@
 t_log* logger;
 char*   path_pseudocodigos;
 int     instruction_delay_ms;
+char*  log_level_str;
 uint32_t memoria_total;
 uint32_t memoria_libre_total;
 uint32_t proxima_base_global;
@@ -23,6 +24,16 @@ pthread_mutex_t mutex_compactacion;
 pthread_cond_t  cond_compactacion;
 int             compaction_delay_ms;
 uint32_t segment_max_size;
+t_list*          lista_sockets_cpu;
+pthread_mutex_t  mutex_sockets_cpu;
+t_list*          tabla_swap;
+pthread_mutex_t  mutex_swap;
+int              socket_swap;
+uint32_t         swap_block_size;
+uint32_t         swap_total_size;
+t_list*          lista_bloques_libres_swap;
+pthread_mutex_t  mutex_bloques_swap;
+pthread_mutex_t mutex_socket_swap;
 
 
 int main(int argc, char* argv[]) {
@@ -32,17 +43,20 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    //Iniciamos el logger
-    logger = log_create("kernel_memory.log", "KERNEL_MEMORY", true, LOG_LEVEL_DEBUG);
-      if (logger == NULL) {
-        printf("No se pudo crear el logger\n");
-        return EXIT_FAILURE;
-    }
 
     t_config* config = config_create(argv[1]);
     if (config == NULL) {
         log_error(logger, "No se pudo leer el archivo de configuración");
         log_destroy(logger);
+        return EXIT_FAILURE;
+    }
+
+    log_level_str = config_get_string_value(config, "LOG_LEVEL");
+
+    //Iniciamos el logger
+    logger = log_create("kernel_memory.log", "KERNEL_MEMORY", true, log_level_from_string(log_level_str));
+      if (logger == NULL) {
+        printf("No se pudo crear el logger\n");
         return EXIT_FAILURE;
     }
 
@@ -66,9 +80,18 @@ int main(int argc, char* argv[]) {
     socket_kernel_scheduler = -1;
     pthread_mutex_init(&mutex_socket_ks, NULL);
 
+    lista_sockets_cpu = list_create();
+    pthread_mutex_init(&mutex_sockets_cpu, NULL);
+
     pthread_mutex_init(&mutex_memoria, NULL);
     pthread_mutex_init(&mutex_compactacion, NULL);
     pthread_cond_init(&cond_compactacion, NULL);
+
+    tabla_swap = list_create();
+    lista_bloques_libres_swap = list_create();
+    pthread_mutex_init(&mutex_swap, NULL);
+    pthread_mutex_init(&mutex_bloques_swap, NULL);
+    pthread_mutex_init(&mutex_socket_swap, NULL);
 
     memoria_total = 0;
     memoria_libre_total = 0;
@@ -176,7 +199,6 @@ void atender_kernel_scheduler(int socket_cliente) {
 
         switch (paquete->codigo_operacion) {
             case CREAR_PROCESO: op_crear_proceso(socket_cliente, paquete); break;
-            case ESPACIO_LIBRE: op_espacio_libre(socket_cliente, paquete); break;
             case LECTURA_STDOUT: op_leer_memoria(socket_cliente, paquete);      break;
             case ESCRITURA_STDIN:  op_escribir_memoria(socket_cliente, paquete);  break;
             case MEM_ALLOC: op_mem_alloc(socket_cliente, paquete); break; //Nuevo segmento
@@ -187,8 +209,8 @@ void atender_kernel_scheduler(int socket_cliente) {
                 pthread_cond_signal(&cond_compactacion);
                 pthread_mutex_unlock(&mutex_compactacion);
                 break;
-            case SUSPENDER_PROCESO: ; break;//Para mas adelante
-            case DES_SUSPENDER_PROCESO: ; break;//Para mas adelante
+            case SUSPENDER_PROCESO: op_suspender_proceso(socket_cliente, paquete); break;
+            case DES_SUSPENDER_PROCESO: op_des_suspender_proceso(socket_cliente, paquete); break;//Para mas adelante
             default:
                 log_warning(logger, "Operación desconocida del KS: %d", paquete->codigo_operacion);
                 break;
@@ -200,6 +222,23 @@ void atender_kernel_scheduler(int socket_cliente) {
 
 
 void atender_cpu(int socket_cliente, int32_t id_cpu) {
+
+     // Registrar el socket de esta CPU
+    int* sock_ptr = malloc(sizeof(int));
+    *sock_ptr = socket_cliente;
+    pthread_mutex_lock(&mutex_sockets_cpu);
+    list_add(lista_sockets_cpu, sock_ptr);
+    pthread_mutex_unlock(&mutex_sockets_cpu);
+
+    // Mandar segment_max_size
+    t_paquete* config_paquete = crear_paquete(TAM_MAX);
+    agregar_a_paquete(config_paquete, &segment_max_size, sizeof(uint32_t));
+    enviar_paquete(config_paquete, socket_cliente);
+    eliminar_paquete(config_paquete);
+
+    // Mandar lista de MS actual
+    enviar_lista_ms(socket_cliente);
+
     while (1) {
         t_paquete* paquete = recibir_paquete(socket_cliente);
         if (!paquete) {
@@ -218,8 +257,14 @@ void atender_cpu(int socket_cliente, int32_t id_cpu) {
         }
         eliminar_paquete(paquete);
     }
-    
+
+    // Al desconectarse, sacar el socket de la lista
+    pthread_mutex_lock(&mutex_sockets_cpu);
+    list_remove_element(lista_sockets_cpu, sock_ptr);
+    free(sock_ptr);
+    pthread_mutex_unlock(&mutex_sockets_cpu);
 }
+
 
 void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
 
@@ -289,7 +334,6 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
     log_info(logger, "## Memory Stick %d conectado - Base: %u - Tamaño: %u", ms->id, ms->base_global, ms->tamanio);
 
     // Avisar al Kernel Scheduler que hay más memoria disponible
-
     pthread_mutex_lock(&mutex_socket_ks);
     t_paquete* aviso = crear_paquete(NUEVA_MEMORIA);
     agregar_a_paquete(aviso, &ms->tamanio, sizeof(uint32_t));
@@ -298,6 +342,26 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
     enviar_paquete(aviso, socket_kernel_scheduler);
     eliminar_paquete(aviso);
     pthread_mutex_unlock(&mutex_socket_ks);
+
+    // Notificar a todas las CPUs el nuevo MS
+    pthread_mutex_lock(&mutex_sockets_cpu);
+    for (int i = 0; i < list_size(lista_sockets_cpu); i++) {
+        int* socket_cpu = list_get(lista_sockets_cpu, i);
+        uint32_t len_ip     = strlen(ms->ip) +1;
+        uint32_t len_puerto = strlen(ms->puerto) +1;
+
+        t_paquete* aviso = crear_paquete(LISTA_MS);
+        agregar_a_paquete(aviso, &ms->id, sizeof(uint32_t));
+        agregar_a_paquete(aviso, &ms->base_global, sizeof(uint32_t));
+        agregar_a_paquete(aviso, &ms->tamanio,     sizeof(uint32_t));
+        agregar_a_paquete(aviso, &len_ip,     sizeof(uint32_t));
+        agregar_a_paquete(aviso, ms->ip,      len_ip);
+        agregar_a_paquete(aviso, &len_puerto, sizeof(uint32_t));
+        agregar_a_paquete(aviso, ms->puerto,  len_puerto);
+        enviar_paquete(aviso, *socket_cpu);
+        eliminar_paquete(aviso);
+    }
+    pthread_mutex_unlock(&mutex_sockets_cpu);
 
     while (1) {
 
@@ -330,7 +394,38 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
 
 
 void atender_swap(int socket_cliente) {
-   while (1) {
+
+    // Recibir block_size y swap_file_size del SWAP
+    t_paquete* paquete = recibir_paquete(socket_cliente);
+    if (!paquete) {
+        log_error(logger, "Error al recibir info del SWAP");
+        close(socket_cliente);
+        return;
+    }
+
+    int offset = 0;
+    memcpy(&swap_block_size, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(&swap_total_size, paquete->buffer->stream + offset, sizeof(uint32_t));
+    eliminar_paquete(paquete);
+
+    // Guardar socket del SWAP
+    socket_swap = socket_cliente;
+
+
+    // Inicializar lista de bloques libres
+    uint32_t cant_bloques = swap_total_size / swap_block_size;
+    pthread_mutex_lock(&mutex_bloques_swap);
+    for (int i = 0; i < cant_bloques; i++) {
+        uint32_t* bloque = malloc(sizeof(uint32_t));
+        *bloque = i;
+        list_add(lista_bloques_libres_swap, bloque);
+    }
+    pthread_mutex_unlock(&mutex_bloques_swap);
+
+    log_info(logger, "## SWAP Conectado - Block Size: %u - Total: %u", swap_block_size, swap_total_size);
+    
+    while (1) {
         t_paquete* paquete = recibir_paquete(socket_cliente);
         if (!paquete) {
             log_warning(logger, "SWAP desconectado");

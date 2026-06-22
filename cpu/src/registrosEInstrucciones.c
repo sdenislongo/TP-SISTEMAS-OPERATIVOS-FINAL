@@ -1,4 +1,6 @@
-#include <registrosEInstrucciones.h>
+#include "registrosEInstrucciones.h"
+#include "operacionesMemoria.h"
+
 
 void set(void *reg, const void* valor, size_t size){
     switch(size){
@@ -9,6 +11,7 @@ void set(void *reg, const void* valor, size_t size){
             *(uint32_t*)reg = *(uint32_t*)valor;
             break;
     }
+
 }
 
 void sum(void *reg_destino, void *reg_origen, size_t size_destino, size_t size_origen){
@@ -76,7 +79,7 @@ void jnz(void *reg, size_t size, uint32_t instruccion){
     }
 }
 
-void mutex(void *nombre, size_t size, op_code operacion, int conexion_kernel_scheduler){
+void mutex(void *nombre, size_t size, op_code operacion){
     t_paquete* paquete = crear_paquete(operacion);
     agregar_a_paquete(paquete, &size, sizeof(uint32_t));
     agregar_a_paquete(paquete, nombre, size);
@@ -84,17 +87,27 @@ void mutex(void *nombre, size_t size, op_code operacion, int conexion_kernel_sch
     eliminar_paquete(paquete);
 }
 
-void io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio, op_code operacion, int conexion_kernel_scheduler){
+void io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio, op_code operacion){
     t_paquete* paquete = crear_paquete(operacion);
     switch(sizedir){
         case 1:{
             uint8_t* dirlogica = regdirlogica;
             uint32_t loquesemanda = *dirlogica;
-            agregar_a_paquete(paquete, &loquesemanda, sizeof(uint32_t));
+            segfaultcheck* dir_fisica_8 = mmu(loquesemanda, 0);
+            if (dir_fisica_8->hubo_segfault){
+                exit_syscall("SEGMENTATION FAULT");
+                return true;
+            }
+            agregar_a_paquete(paquete, &dir_fisica_8->direccion_fisica, sizeof(uint32_t));
             break;}
         case 4:{
             uint32_t* dirlogica32 = regdirlogica;
-            agregar_a_paquete(paquete, dirlogica32, sizeof(uint32_t));
+            segfaultcheck* dir_fisica_32 = mmu(dirlogica32, 0);
+            if (dir_fisica_32->hubo_segfault){
+                exit_syscall("SEGMENTATION FAULT");
+                return true;
+            }
+            agregar_a_paquete(paquete, &dir_fisica_32->direccion_fisica, sizeof(uint32_t));
             break;}
     }
     switch(sizetamanio){
@@ -112,7 +125,7 @@ void io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio
     eliminar_paquete(paquete);
 }
 
-void mem_alloc(uint32_t idsegmento, uint32_t tamaniosegmento, int conexion_kernel_scheduler){
+void mem_alloc(uint32_t idsegmento, uint32_t tamaniosegmento){
     t_paquete* paquete = crear_paquete(MEM_ALLOC);
     agregar_a_paquete(paquete, &idsegmento, sizeof(uint32_t));
     agregar_a_paquete(paquete, &tamaniosegmento, sizeof(uint32_t));
@@ -120,27 +133,30 @@ void mem_alloc(uint32_t idsegmento, uint32_t tamaniosegmento, int conexion_kerne
     eliminar_paquete(paquete);
 }
 
-void mem_free(uint32_t idsegmento, int conexion_kernel_scheduler){
+void mem_free(uint32_t idsegmento){
     t_paquete* paquete = crear_paquete(MEM_FREE);
     agregar_a_paquete(paquete, &idsegmento, sizeof(uint32_t));
     enviar_paquete(paquete, conexion_kernel_scheduler);
     eliminar_paquete(paquete);
 }
 
-void sleep_syscall(uint32_t time, int conexion_kernel_scheduler){
+void sleep_syscall(uint32_t time){
     t_paquete* paquete = crear_paquete(SLEEP);
     agregar_a_paquete(paquete, &time, sizeof(uint32_t));
     enviar_paquete(paquete, conexion_kernel_scheduler);
     eliminar_paquete(paquete);
 }
 
-void exit_syscall(int conexion_kernel_scheduler){
+void exit_syscall(char* razon){
     t_paquete* paquete = crear_paquete(EXIT);
+    uint32_t longitud_string_razon = strlen(razon) + 1;
+    agregar_a_paquete(paquete, &longitud_string_razon, sizeof(uint32_t));
+    agregar_a_paquete(paquete, razon, longitud_string_razon);
     enviar_paquete(paquete, conexion_kernel_scheduler);
     eliminar_paquete(paquete);
 }
 
-void init_proc(void* nombrearchivo, size_t sizenombre, uint32_t prioridad, int conexion_kernel_scheduler){
+void init_proc(void* nombrearchivo, size_t sizenombre, uint32_t prioridad){
     t_paquete* paquete = crear_paquete(INIT_PROC);
     agregar_a_paquete(paquete, &sizenombre, sizeof(uint32_t));
     agregar_a_paquete(paquete, nombrearchivo, sizenombre);
@@ -149,4 +165,65 @@ void init_proc(void* nombrearchivo, size_t sizenombre, uint32_t prioridad, int c
     eliminar_paquete(paquete);
 }
 
+bool mov_in(void *reg, size_t size){
+    segfaultcheck* dir_fisica = mmu(registros->SI, size - 1);
+    if (dir_fisica->hubo_segfault){
+        exit_syscall("SEGMENTATION FAULT");
+        return true;
+    }
+    switch(size){
+        case 1:{
+            *(uint8_t*) reg = *(uint8_t*) leer_de_memoria(dir_fisica->direccion_fisica, 1);
+            break;}
+        case 4:{
+            *(uint32_t*) reg = *(uint32_t*) leer_de_memoria(dir_fisica->direccion_fisica, 4);
+            break;}
+    }
+    return false;
+}
+
+bool mov_out(void *reg, size_t size){
+    segfaultcheck* dir_fisica = mmu(registros->DI, size - 1);
+    if (dir_fisica->hubo_segfault){
+        exit_syscall("SEGMENTATION FAULT");
+        return true;
+    }
+    switch(size){
+        case 1:{
+            escribir_en_memoria(dir_fisica->direccion_fisica, reg, 1);
+            break;}
+        case 4:{
+            escribir_en_memoria(dir_fisica->direccion_fisica, reg, 4);
+            break;}
+    }
+    return false;
+}
+
+
+bool copy_mem(void *reg, size_t size){
+    segfaultcheck* dir_fisica_leer = mmu(registros->SI, size - 1);
+    if (dir_fisica_leer->hubo_segfault){
+        exit_syscall("SEGMENTATION FAULT");
+        return true;
+    }
+    segfaultcheck* dir_fisica_escribir = mmu(registros->SI, size - 1);
+    if (dir_fisica_escribir->hubo_segfault){
+        exit_syscall("SEGMENTATION FAULT");
+        return true;
+    }
+
+    switch(size){
+        case 1:{
+            void* buffer_escritura = leer_de_memoria(dir_fisica_leer->direccion_fisica, *(uint8_t*)reg);
+            escribir_en_memoria(dir_fisica_escribir->direccion_fisica, buffer_escritura, *(uint8_t*)reg);
+            break;}
+        case 4:{
+            void* buffer_escritura = leer_de_memoria(dir_fisica_leer->direccion_fisica, *(uint32_t*)reg);
+            escribir_en_memoria(dir_fisica_escribir->direccion_fisica, buffer_escritura, *(uint8_t*)reg);
+            break;}
+    }
+
+    return false;
+
+}
 

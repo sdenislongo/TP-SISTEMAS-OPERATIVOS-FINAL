@@ -1,25 +1,63 @@
 #include "schedulerMain.h"
-#include "atencion_io_cpu.h"
 #include "atencion_cpu.h"
 #include "atencion_io.h"
+#include "estructuras.h"
+#include "planificador.h"
 
+// --- DECLARACIÓN REAL DE LAS VARIABLES GLOBALES ---
+
+// Variables generales y logs
+t_log* logger;
+t_config* config;
+char* archivo_config;
+char* path_proceso_inicial;
+int socket_km_servidor;
+int socket_servidor;
+
+// Listas y Colas
+t_list* lista_pseudo_mutex;
+t_queue* cola_new;
+t_queue** cola_ready;
+t_list* lista_exec;
+t_list* lista_block;
+t_queue* cola_io;
+
+// Semáforos y Mutex de hilos
+pthread_mutex_t mutex_new;
+pthread_mutex_t mutex_ready;
+pthread_mutex_t mutex_exec;
+pthread_mutex_t mutex_block;
+pthread_mutex_t mutex_cola_io;
+pthread_mutex_t mutex_lista_pseudo_mutex;
+
+sem_t sem_new;
+sem_t sem_ready;
+sem_t sem_hay_io_en_cola;
+sem_t sem_finalizo_io_stdin;
+sem_t sem_finalizo_io_stdout;
+sem_t sem_finalizo_io_sleep;
 
 int main(int argc, char* argv[]) {
-
+    // Validar argumentos de entrada
     validarArgumentos(argc, argv);
 
     archivo_config = argv[1];
     path_proceso_inicial = argv[2];
 
+    // Inicializar Kernel Scheduler: config, logger y path proceso inicial
     inicializarScheduler();
 
+    // Inicializar estructuras del planificador: colas, listas, mutex y semaforos
+    inicializar_estructuras_planificador();
+
+    // Conectarnos con Kernel Memory, hacer handshake y validar la conexión
     conexionKernelMemory();
 
+    // Iniciar el servidor del Kernel Scheduler para aceptar conexiones de CPUs e IOs
     iniciarServidorScheduler();
     
-    inicializar_planificador();
-
-    iniciar_planificadores();
+    // Iniciar los hilos de planificación de largo y corto plazo
+    iniciar_hilos_planificadores();
 
     crear_proceso(path_proceso_inicial, 0, socket_km_servidor);
 
@@ -105,26 +143,6 @@ char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
 
 }
 
-
- void inicializar_planificador(){
-    
-    //Inicializar colas y listas
-    cola_io = queue_create();
-    cola_cpus_libres = queue_create();
-    lista_pseudo_mutex = list_create();
-    
-    //Inicializar mutex's
-    pthread_mutex_init(&mutex_cola_io, NULL);
-    pthread_mutex_init(&mutex_cpus_libres, NULL);
-    pthread_mutex_init(&mutex_lista_pseudo_mutex, NULL);
-
-    //Inicializar semaforos
-    sem_init(&sem_hay_io_en_cola,0,0);
-    sem_init(&sem_cpus_libres,0,0);
-    
- }
-
-
 //Aceptamos al cliente CPU o IO, por cada cliente se crea un hilo para atenderlo
 void aceptar_cliente() {
 
@@ -147,6 +165,7 @@ void aceptar_cliente() {
     }
 }
 
+//Atender al cliente CPU o IO según el handshake, se recibe el id del modulo y se llama a la función de atención correspondiente
 void* atender_cliente(void* socket_recibido) {
     int socket_cliente = *(int*)socket_recibido;
     free(socket_recibido);
@@ -177,36 +196,3 @@ void* atender_cliente(void* socket_recibido) {
     close(socket_cliente);
     return NULL;
 }
-
-
-
-<<<<<<< HEAD
-
-=======
-// Funciones de deserializacion -------------------------------------------------------------------------------------------------
-
-void deserializar_cadena(void** stream, char** cadena){
-    size_t tamanio_path;
-    memcpy(&tamanio_path, *stream, sizeof(size_t));
-    *stream += sizeof(size_t);
-                
-    *cadena = malloc(tamanio_path);
-    memcpy(*cadena, *stream, tamanio_path);
-    *stream += tamanio_path;
-}
-
-void deserializar_numero(void** stream, uint32_t* numero){
-    memcpy(numero, *stream, sizeof(uint32_t));
-    *stream+= sizeof(uint32_t);
-} 
-
-void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado){
-    if(paquete_recibido->codigo_operacion != codigo_esperado){
-        log_error(logger, "ERROR AL RECIBIR PAQUETE: - Se esperaba op_code %d pero se recibió %d", codigo_esperado, paquete_recibido->codigo_operacion);
-        eliminar_paquete(paquete_recibido);
-        exit(EXIT_FAILURE);
-    }
-}
->>>>>>> a0b744a86f9c1f64327622a37c2e2f323ef4f7cb
-
-

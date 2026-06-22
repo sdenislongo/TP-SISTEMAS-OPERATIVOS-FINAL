@@ -7,6 +7,7 @@ extern t_log* logger;
 extern char*   path_pseudocodigos;
 extern int     instruction_delay_ms;
 extern uint32_t segment_max_size;
+extern char*            log_level_str;
 
 // Memoria global
 extern uint32_t memoria_total;
@@ -35,7 +36,18 @@ extern pthread_cond_t  cond_compactacion;
 extern int             compaction_delay_ms;
 
 extern char* allocation_strategy;
+extern t_list*          lista_sockets_cpu;
+extern pthread_mutex_t  mutex_sockets_cpu;
 
+
+extern t_list*          tabla_swap;
+extern pthread_mutex_t  mutex_swap;
+extern int              socket_swap;
+extern uint32_t         swap_block_size;
+extern uint32_t         swap_total_size;
+extern t_list*          lista_bloques_libres_swap; // lista de uint32_t*
+extern pthread_mutex_t  mutex_bloques_swap;
+extern pthread_mutex_t mutex_socket_swap;
 
 typedef struct {
     uint32_t          PID;
@@ -44,16 +56,13 @@ typedef struct {
     t_list*       instrucciones;    // lista de strings (char*)
 } t_proceso_km;
 
-
-
 typedef struct {
-    int id;
-    uint32_t base_global; // Inicio dentro de la memoria global
+    uint32_t pid;
+    uint32_t id_segmento;
     uint32_t tamanio;
-    char* ip;
-    char* puerto;
-    int socket;
-} t_memory_stick;
+    t_list*  bloques; // lista de uint32_t*
+} t_segmento_swap;
+
 
 // Hueco libre en memoria global
 typedef struct {

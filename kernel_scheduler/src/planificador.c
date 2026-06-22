@@ -1,6 +1,15 @@
 #include "planificador.h"
+#include "largoPlazo.h"
+#include "cortoPlazo.h"
+#include "procesos.h"
+#include "schedulerMain.h"
 
-void iniciar_planificadores(void)
+bool esCMN;
+
+int cantidad_colas_ready = 1;
+char** algoritmos_colas_cmn = NULL;
+
+void iniciar_hilos_planificadores(void)
 {
     pthread_t hilo_largo_plazo;
     pthread_t hilo_corto_plazo;
@@ -14,27 +23,99 @@ void iniciar_planificadores(void)
     log_debug(logger, "Planificadores de largo y corto plazo iniciados");
 }
 
-void inicializar_planificador(void)
+void inicializar_estructuras_planificador(void)
 {
+    //leemos el algoritmo principal 
+    char* algoritmo_planificacion = config_get_string_value(config, "PLANIFICATION_ALGORITHM");
+
+    //CMN necesita varias colas de ready 
+    esCMN = strcmp(algoritmo_planificacion, "CMN") == 0;
+
+    log_debug(logger, "Inicializando estructuras del planificador con algoritmo: %s", algoritmo_planificacion);
+
+    //cola new si es comun en todos los algoritmos
     cola_new = queue_create();
-    cola_ready = queue_create();
+
+    if (esCMN) {
+        // Para Colas Multinivel, QUEUES_ALGORITHMS define cuántas colas hay
+        // y qué algoritmo usa cada cola.
+        algoritmos_colas_cmn = config_get_array_value(config, "QUEUES_ALGORITHMS");
+
+        cantidad_colas_ready = string_array_size(algoritmos_colas_cmn);
+
+        log_debug(logger, "CMN habilitado - Cantidad de colas READY: %d", cantidad_colas_ready);
+
+        // Reservamos un array de colas.
+        cola_ready = malloc(cantidad_colas_ready * sizeof(t_queue*));
+
+        if (cola_ready == NULL) {
+            log_error(logger, "No se pudo reservar memoria para colas READY CMN");
+            exit(EXIT_FAILURE);
+        }
+
+        // Creamos una cola READY por cada nivel de prioridad.
+        for (int i = 0; i < cantidad_colas_ready; i++) {
+            cola_ready[i] = queue_create();
+
+            log_debug(logger,
+                      "READY[%d] creada - Algoritmo interno: %s",
+                      i,
+                      algoritmos_colas_cmn[i]);
+        }
+    }
+    else {
+        // FIFO y RR usan una sola cola READY.
+        // Como cola_ready es t_queue**, creamos un array de una sola posición.
+        cantidad_colas_ready = 1;
+        algoritmos_colas_cmn = NULL;
+
+        cola_ready = malloc(sizeof(t_queue*));
+
+        if (cola_ready == NULL) {
+            log_error(logger, "No se pudo reservar memoria para cola READY");
+            exit(EXIT_FAILURE);
+        }
+
+        cola_ready[0] = queue_create();
+
+        log_debug(logger, "READY[0] creada para algoritmo %s", algoritmo_planificacion);
+    }
+
+    //listas de estados 
     lista_exec = list_create();
     lista_block = list_create();
-    lista_cpus_libres = list_create();
 
+    // Colas/listas auxiliares
+    cola_io = queue_create();
+    cola_cpus_libres = queue_create();
+    lista_pseudo_mutex = list_create();
+
+    // Mutex principales
     pthread_mutex_init(&mutex_new, NULL);
     pthread_mutex_init(&mutex_ready, NULL);
     pthread_mutex_init(&mutex_exec, NULL);
     pthread_mutex_init(&mutex_block, NULL);
-    pthread_mutex_init(&mutex_cpus_libres, NULL);
 
+    // Mutex auxiliares
+    pthread_mutex_init(&mutex_cola_io, NULL);
+    pthread_mutex_init(&mutex_cpus_libres, NULL);
+    pthread_mutex_init(&mutex_lista_pseudo_mutex, NULL);
+
+    // Semáforos principales
     sem_init(&sem_new, 0, 0);
     sem_init(&sem_ready, 0, 0);
     sem_init(&sem_cpus_libres, 0, 0);
 
-    log_info(logger, "Planificador inicializado - Colas, listas, mutexes y semáforos creados");
+    // Semáforo auxiliar de IO
+    sem_init(&sem_hay_io_en_cola, 0, 0);
+    sem_init(&sem_finalizo_io_stdin, 0, 0);
+    sem_init(&sem_finalizo_io_stdout, 0, 0);
+    sem_init(&sem_finalizo_io_sleep, 0, 0);
+
+    log_info(logger, "Planificador inicializado - Colas, listas, mutex y semaforos creados");
 }
 
+//agregamos un proceso a la cola de new, se llama desde el planificador de largo plazo
 void agregar_new(t_pcb* proceso) {
     if (proceso == NULL) {
         log_error(logger, "No se puede agregar a NEW un proceso NULL");
@@ -55,101 +136,109 @@ void agregar_new(t_pcb* proceso) {
     sem_post(&sem_new);
 }
 
-void* planificador_largo_plazo(void* arg)
-{
-    while (1) {
-        //semafaro para indicar que hay un proceso en new para planificar
-        sem_wait(&sem_new);
-
-        //semaforo para controlar el acceso a la cola de new
-        pthread_mutex_lock(&mutex_new);
-        //obtenemos el proceso de la cola de new
-        t_pcb* proceso = queue_pop(cola_new);
-        pthread_mutex_unlock(&mutex_new);
-
-        if (proceso == NULL) {
-            log_warning(logger, "sem_new despertó, pero cola_new estaba vacía");
-            continue;
-        }
-        
-        //cambiar el estado del proceso a ready
-        cambiar_estado(proceso, ESTADO_READY);
-
-        //lo agregamos a la cola de ready
-        agregar_ready(proceso);
-    }
-
-    return NULL;
-}
-
 void agregar_ready(t_pcb* proceso)
 {
     if (proceso == NULL) {
         log_error(logger, "No se puede agregar a READY un proceso NULL");
         return;
     }
-    
-    //semaforo para controlar el acceso a la cola de ready
+
     pthread_mutex_lock(&mutex_ready);
 
-    //agregamos el proceso a la cola de ready
-    queue_push(cola_ready, proceso);
+    if (esCMN) {
+        // En CMN, la prioridad del proceso indica a qué cola READY entra.
+        if (proceso->prioridad_actual >= cantidad_colas_ready) {
+            pthread_mutex_unlock(&mutex_ready);
 
-    log_debug(logger, "PID %u agregado a cola READY - Tamaño cola READY: %d",proceso->PID,queue_size(cola_ready));
+            log_error(logger, "PID %u con prioridad %u fuera del rango de colas CMN. Cantidad de colas: %d",proceso->PID,proceso->prioridad_actual,cantidad_colas_ready);
+
+            return;
+        }
+
+        queue_push(cola_ready[proceso->prioridad_actual], proceso);
+
+        log_debug(logger,"PID %u agregado a READY[%u] - Tamaño READY[%u]: %d", proceso->PID,proceso->prioridad_actual,proceso->prioridad_actual,queue_size(cola_ready[proceso->prioridad_actual]));
+    }
+    else {
+        // FIFO y RR ignoran prioridad, por eso usan siempre READY[0].
+        queue_push(cola_ready[0], proceso);
+
+        log_debug(logger,"PID %u agregado a READY[0] - Tamaño READY[0]: %d",proceso->PID,queue_size(cola_ready[0]));
+    }
 
     pthread_mutex_unlock(&mutex_ready);
 
-    //semaforo para indicar que hay un proceso en ready para planificar
+    // Avisamos al corto plazo que hay un proceso READY.
     sem_post(&sem_ready);
 }
 
-/*void pasar_new_ready(){
-    t_pcb* proceso = queue_pop(cola_new);
-    
-    proceso->estado = ESTADO_READY;
+t_pcb* sacar_de_ready(uint16_t prioridad)
+{
+    if (prioridad >= cantidad_colas_ready) {
+        log_error(logger,"No se puede sacar de READY[%u] porque está fuera de rango. Cantidad de colas: %d",prioridad,cantidad_colas_ready);
 
-    log_info(logger, "## (%d) Pasa del estado NEW al estado READY");
-    queue_push(cola_ready, proceso);
-}*/
+        return NULL;
+    }
 
-/*void ejecutar_proceso(int socket_cpu){
-    t_pcb* proceso = queue_pop(cola_ready);
+    pthread_mutex_lock(&mutex_ready);
 
-    t_paquete* paquete = crear_paquete(EXEC_PROCESO);
+    t_pcb* proceso = queue_pop(cola_ready[prioridad]);
 
-    agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
-    enviar_paquete(paquete, socket_cpu);
-    eliminar_paquete(paquete);
-    list_add(lista_exec, proceso);
+    if (proceso != NULL) {
+        log_debug(logger, "PID %u sacado de READY[%u] - Tamaño READY[%u]: %d", proceso->PID, prioridad, prioridad, queue_size(cola_ready[prioridad]));
+    }
 
-    log_info(logger, "## (%d) Pasa del estado READY al estado EXEC", proceso->PID);
-    proceso->estado = ESTADO_EXEC;
-    proceso->socket_cpu = socket_cpu; // Se le asigna el socket donde esta ejecutando el proceso
+    pthread_mutex_unlock(&mutex_ready);
 
-}*/
+    if (proceso == NULL) {
+        log_warning(logger, "Se intentó sacar de READY[%u], pero estaba vacía", prioridad);
+        return NULL;
+    }
+
+    return proceso;
+}
 
 void pasar_ready_a_exec(t_pcb* proceso, int socket_cpu)
 {
-    if (proceso == NULL) {
-        log_error(logger, "No se puede pasar READY -> EXEC: proceso NULL");
-        return;
-    }
-
-    cambiar_estado(proceso, ESTADO_EXEC);
-
+    //asignamos la CPU al proceso
     proceso->socket_cpu = socket_cpu;
 
+    //cambiamos el estado del proceso a exec
+    cambiar_estado(proceso, ESTADO_EXEC);
+
+    //semaforo para controlar el acceso a la lista de exec
     pthread_mutex_lock(&mutex_exec);
+    //agregamos el proceso a la lista de exec
     list_add(lista_exec, proceso);
     pthread_mutex_unlock(&mutex_exec);
 
-    log_debug(logger,
-              "PID %u agregado a lista EXEC - Socket CPU: %d - Tamaño lista EXEC: %d",
-              proceso->PID,
-              socket_cpu,
-              list_size(lista_exec));
+    log_debug(logger, "PID %u agregado a lista EXEC - Socket CPU: %d - Tamaño lista EXEC: %d", proceso->PID,socket_cpu,list_size(lista_exec));
 
+    //enviamos el proceso a la CPU para que comience su ejecución
     enviar_proceso_a_cpu(proceso, socket_cpu);
+}
+
+void pasar_exec_a_block(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede pasar EXEC -> BLOCK un proceso NULL");
+        return;
+    }
+    
+    //semaforo para controlar el acceso a la lista de exec
+    pthread_mutex_lock(&mutex_exec);
+    //removemos el proceso de la lista de exec
+    list_remove_element(lista_exec, proceso);
+    pthread_mutex_unlock(&mutex_exec);
+
+    //cambiamos el estado del proceso a block
+    cambiar_estado(proceso, ESTADO_BLOCK);
+
+    //semaforo para controlar el acceso a la lista de block
+    pthread_mutex_lock(&mutex_block);
+    //agregamos el proceso a la lista de block
+    list_add(lista_block, proceso);
+    pthread_mutex_unlock(&mutex_block);
 }
 
 void pasar_block_a_ready(t_pcb* proceso)
@@ -159,159 +248,57 @@ void pasar_block_a_ready(t_pcb* proceso)
         return;
     }
 
-    cambiar_estado(proceso, ESTADO_READY);
-
     pthread_mutex_lock(&mutex_block);
-    list_remove_by_condition(lista_block, (void*) proceso);
+    list_remove_element(lista_block, proceso);
     pthread_mutex_unlock(&mutex_block);
 
-    log_debug(logger,
-              "PID %u removido de lista BLOCK - Tamaño lista BLOCK: %d",
-              proceso->PID,
-              list_size(lista_block));
+    cambiar_estado(proceso, ESTADO_READY);
+
+    log_debug(logger, "PID %u removido de lista BLOCK - Tamaño lista BLOCK: %d", proceso->PID, list_size(lista_block));
 
     agregar_ready(proceso);
 }
 
-
-void* planificador_corto_plazo(void* arg)
+void enviar_proceso_a_cpu(t_pcb* proceso, int socket_cpu)
 {
-    char* algoritmo = config_get_string_value(config_kernel, "PLANIFICATION_ALGORITHM");
-
-    log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
-
-    if (strcmp(algoritmo, "FIFO") == 0) {
-        planificar_FIFO();
-    }
-    else if (strcmp(algoritmo, "RR") == 0) {
-        planificar_RR();
-    }
-    else {
-        log_error(logger, "Algoritmo de planificación no soportado: %s", algoritmo);
-    }
-
-    return NULL;
-}
-
-void planificar_FIFO(void)
-{
-    while (1) {
-        sem_wait(&sem_ready);
-        sem_wait(&sem_cpus_libres);
-
-        t_pcb* proceso = sacar_de_ready();
-
-        int socket_cpu = obtener_cpu_libre();
-
-        if (proceso == NULL) {
-            log_warning(logger, "No se pudo planificar FIFO: proceso NULL");
-            devolver_cpu_libre(socket_cpu);
-            continue;
-        }
-
-        if (socket_cpu == -1) {
-            log_warning(logger, "No se pudo planificar FIFO: no hay CPU libre");
-            agregar_ready(proceso);
-            continue;
-        }
-
-        pasar_ready_a_exec(proceso, socket_cpu);
-    }
-}
-
-t_pcb* sacar_de_ready(void)
-{
-    pthread_mutex_lock(&mutex_ready);
-    t_pcb* proceso = queue_pop(cola_ready);
-    pthread_mutex_unlock(&mutex_ready);
-
+    //validamos que el proceso no sea NULL
     if (proceso == NULL) {
-        log_warning(logger, "Se intentó sacar de READY, pero cola_ready estaba vacía");
-        return NULL;
+        log_error(logger, "No se puede enviar a CPU un proceso NULL");
+        return;
     }
 
-    log_debug(logger, "PID %u removido de cola READY - Tamaño cola READY: %d",
-              proceso->PID,
-              queue_size(cola_ready));
+    //creamos el paquete para enviar el proceso a la CPU
+    t_paquete* paquete = crear_paquete(EXEC_PROCESO);
 
-    return proceso;
-}
-
-
-void planificar_RR(void)
-{
-    while (1) {
-        sem_wait(&sem_ready);
-        sem_wait(&sem_cpus_libres);
-
-        t_pcb* proceso = sacar_de_ready();
-        int socket_cpu = obtener_cpu_libre();
-
-        if (proceso == NULL) {
-            log_warning(logger, "No se pudo planificar RR: proceso NULL");
-            devolver_cpu_libre(socket_cpu);
-            continue;
-        }
-
-        if (socket_cpu == -1) {
-            log_warning(logger, "No se pudo planificar RR: no hay CPU libre");
-            agregar_ready(proceso);
-            continue;
-        }
-
-        pasar_ready_a_exec(proceso, socket_cpu);
-
-        iniciar_quantum_rr(proceso);
-    }
-}
-
-void iniciar_quantum_rr(t_pcb* proceso)
-{
-    pthread_t hilo_quantum;
-
-    t_pcb* proceso_quantum = proceso;
-
-    pthread_create(&hilo_quantum, NULL, controlar_quantum_rr, proceso_quantum);
-    pthread_detach(hilo_quantum);
-
-    log_debug(logger,
-              "Quantum RR iniciado para PID %u",
-              proceso->PID);
-}
-
-void* controlar_quantum_rr(void* arg)
-{
-    t_pcb* proceso = (t_pcb*) arg;
-
-    int quantum = config_get_int_value(config_kernel, "RR_QUANTUM");
-
-    usleep(quantum * 1000);
-
-    if (proceso->estado == ESTADO_EXEC) {
-        log_info(logger, "## (%u) - Desalojado por fin de quantum", proceso->PID);
-
-        enviar_interrupcion_fin_quantum(proceso);
-    }
-
-    return NULL;
-}
-
-void enviar_interrupcion_fin_quantum(t_pcb* proceso)
-{
-    t_paquete* paquete = crear_paquete(INTERRUPCION_FIN_QUANTUM);
-
+    //agregamos el PID del proceso al paquete
     agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
 
-    log_debug(logger,
-              "Enviando interrupción FIN_QUANTUM a CPU - PID %u - Socket CPU %d",
-              proceso->PID,
-              proceso->socket_cpu);
+    //enviamos el paquete a la CPU para que ejecute el proceso por el socket
+    enviar_paquete(paquete, socket_cpu);
 
-    enviar_paquete(paquete, proceso->socket_cpu);
-
+    //liberamos la memoria del paquete
     eliminar_paquete(paquete);
+
+    log_debug(logger,"PID %u enviado a CPU por socket %d",proceso->PID,socket_cpu);
 }
 
+void pasar_exec_a_ready(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede pasar EXEC -> READY: proceso NULL");
+        return;
+    }
+
+    pthread_mutex_lock(&mutex_exec);
+    list_remove_element(lista_exec, proceso);
+    pthread_mutex_unlock(&mutex_exec);
+
+    proceso->socket_cpu = -1;
+
+    cambiar_estado(proceso, ESTADO_READY);
+
+    agregar_ready(proceso);
+}
 
 // Funciones auxiliares para otras --------------------------------------------------------
 

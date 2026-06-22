@@ -1,8 +1,10 @@
-#include "atencion_io.h"
+#include "utils/utils.h"
 
+#include "atencion_io.h"
 #include "schedulerMain.h"
 #include "procesos.h"
-#include "atencion_io_cpu.h"
+#include "planificador.h"
+#include "estructuras.h"
 
 void atender_IO(uint32_t id_io, int socket_cliente){
     t_paquete* tipo_io = recibir_paquete(socket_cliente); 
@@ -55,7 +57,8 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             /* Le manda al KM la direccion logica fisica y la cadena a escribir
             (tamanio = cantidad de caracteres a escribir) */
             t_paquete* paquete_resultados_a_km = crear_paquete(ESCRITURA_STDIN);
-            uint32_t tamanio_escrito + 1 = strlen(cadena_escrita);
+            uint32_t tamanio_escrito = strlen(cadena_escrita);
+            tamanio_escrito++;
             agregar_a_paquete(paquete_resultados_a_km, &tamanio_escrito, sizeof(uint32_t));
             agregar_a_paquete(paquete_resultados_a_km, cadena_escrita, tamanio_escrito);
             agregar_a_paquete(paquete_resultados_a_km, &data_stdin->direccion_logica, sizeof(uint32_t));
@@ -65,7 +68,7 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             eliminar_paquete(paquete_resultados_a_km);
             free(cadena_escrita);   
 
-            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_stdin->pid); // Aca hay que evaluar si esta suspendido o no
+            sem_post(&sem_finalizo_io_stdin);
 
             free(data_stdin);
             break;
@@ -108,7 +111,7 @@ void atender_IO(uint32_t id_io, int socket_cliente){
 
             eliminar_paquete(paquete_respuesta);
 
-            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_stdout->pid); // Aca hay que evaluar si esta suspendido o no
+            sem_post(&sem_finalizo_io_stdout);
 
             free(data_stdout);
             break;
@@ -134,13 +137,14 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             t_paquete* paquete_respuesta = recibir_paquete(socket_cliente);
             verificar_paquete(paquete_respuesta, IO_FINALIZADA);
             eliminar_paquete(paquete_respuesta); 
-   
-            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_sleep->pid); // Aca hay que evaluar si esta suspendido o no
+
+            sem_post(&sem_finalizo_io_sleep);
+
             free(data_sleep);
             break;  
         }
         default:{
-            log_error(logger, "La IO %s no pertenece a ningun tipo de IO o no llego bien el paquete", id_io);
+            log_error(logger, "La IO %d no pertenece a ningun tipo de IO o no llego bien el paquete", id_io);
             break;
         }
         }
