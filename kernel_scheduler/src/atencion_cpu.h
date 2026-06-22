@@ -1,0 +1,31 @@
+#ifndef ATENCION_CPU_H
+#define ATENCION_CPU_H
+
+#include "utils/utils.h"
+#include "mutex.h"
+#include <stdint.h>
+#include <stddef.h>
+
+extern t_queue* cola_cpus_libres;
+extern sem_t sem_cpus_libres; 
+extern pthread_mutex_t mutex_cpus_libres;
+
+// Funciones de atención de clientes
+void atender_CPU(int32_t id_cpu, int socket_cpu);
+void agregar_cpu_libre(int socket_cpu);
+
+// Funciones de atención de syscalls
+void atender_exit(int socket_cpu);
+void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t prioridad);
+void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos);
+void atender_stdout(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, char* direccion_logica);
+void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, char* direccion_logica);
+void atender_mem_alloc(uint32_t id_segmento, size_t tamanio);
+void atender_mem_free(uint32_t id_segmento);
+void atender_creacion_mutex(char* nombre_mutex);
+void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu);
+void atender_unlock_mutex(char* nombre_mutex);
+
+
+
+#endif // ATENCION_CPU_H

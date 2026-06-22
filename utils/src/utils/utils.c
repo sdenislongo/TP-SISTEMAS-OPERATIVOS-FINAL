@@ -112,10 +112,10 @@ int esperar_cliente(int socket_servidor)
     return socket_cliente;
 };
 
-t_paquete *crear_paquete(void)
+t_paquete *crear_paquete(op_code tipo)
 {
 	t_paquete *paquete = malloc(sizeof(t_paquete));
-	paquete->codigo_operacion = PAQUETE;
+	paquete->codigo_operacion = tipo;
 	crear_buffer(paquete);
 	return paquete;
 }
@@ -127,25 +127,24 @@ void crear_buffer(t_paquete *paquete)
 	paquete->buffer->stream = NULL;
 }
 
-void agregar_a_paquete(t_paquete *paquete, void *valor, int tamanio)
+void agregar_a_paquete(t_paquete *paquete, void *valor, uint32_t tamanio)
 {
-	paquete->buffer->stream = realloc(paquete->buffer->stream, paquete->buffer->size + tamanio + sizeof(int));
+	paquete->buffer->stream = realloc(paquete->buffer->stream, paquete->buffer->size + tamanio);
 
-	memcpy(paquete->buffer->stream + paquete->buffer->size, &tamanio, sizeof(int));
-	memcpy(paquete->buffer->stream + paquete->buffer->size + sizeof(int), valor, tamanio);
+	memcpy(paquete->buffer->stream + paquete->buffer->size, valor, tamanio);
 
-	paquete->buffer->size += tamanio + sizeof(int);
+	paquete->buffer->size += tamanio;
 }
 
-void *serializar_paquete(t_paquete *paquete, int bytes)
+void *serializar_paquete(t_paquete *paquete, uint32_t bytes)
 {
 	void *magic = malloc(bytes);
 	int desplazamiento = 0;
 
-	memcpy(magic + desplazamiento, &(paquete->codigo_operacion), sizeof(int));
-	desplazamiento += sizeof(int);
-	memcpy(magic + desplazamiento, &(paquete->buffer->size), sizeof(int));
-	desplazamiento += sizeof(int);
+	memcpy(magic + desplazamiento, &(paquete->codigo_operacion), sizeof(op_code));
+	desplazamiento += sizeof(op_code);
+	memcpy(magic + desplazamiento, &(paquete->buffer->size), sizeof(uint32_t));
+	desplazamiento += sizeof(uint32_t);
 	memcpy(magic + desplazamiento, paquete->buffer->stream, paquete->buffer->size);
 	desplazamiento += paquete->buffer->size;
 
@@ -158,7 +157,8 @@ void enviar_paquete(t_paquete *paquete, int socket_cliente)
 	void *a_enviar = serializar_paquete(paquete, bytes);
 
 	send(socket_cliente, a_enviar, bytes, 0);
-
+	//Que pasa si no se llega a envíar bien?
+	
 	free(a_enviar);
 }
 
@@ -245,7 +245,7 @@ t_paquete *recibir_paquete(int socket_cliente)
 
 	// Recibir el tamaño del buffer
 	paquete->buffer = malloc(sizeof(t_buffer));
-	if (recv(socket_cliente, &(paquete->buffer->size), sizeof(int), 0) <= 0)
+	if (recv(socket_cliente, &(paquete->buffer->size), sizeof(uint32_t), 0) <= 0)
 	{
 		free(paquete->buffer);
 		free(paquete);

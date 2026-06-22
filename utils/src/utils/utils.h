@@ -14,6 +14,9 @@
 #include <pthread.h>
 #include <stdbool.h>
 #include <commons/collections/list.h>
+#include <commons/collections/queue.h>
+#include <readline/readline.h>
+#include <semaphore.h>
 
 extern t_log* logger;
 
@@ -30,13 +33,70 @@ typedef enum {
     HANDSHAKE_FAIL, //7
     MENSAJE,
     PAQUETE,
+    // Operaciones KS -> KM o CPU (sobre procesos)
+    CREAR_PROCESO,
+    FINALIZAR_PROCESO,
+    EXEC_PROCESO,
+    BLOCK_PROCESO,
+    SUSPENDER_PROCESO,
+    DES_SUSPENDER_PROCESO,
+    CPUS_DESALOJADAS,
+    // Operaciones CPU -> KM
+    FETCH_INSTRUCCION,
+    PEDIR_CONTEXTO,
+    GUARDAR_CONTEXTO,
+    // Operaciones genéricas de memoria
     LEER_MEMORIA,
     ESCRIBIR_MEMORIA,
+    ESPACIO_LIBRE,
+    LECTURA_STDOUT,
+    ESCRITURA_STDIN,
+    // Respuestas KM
+    MEMORIA_CORRUPTA,
+    NUEVA_MEMORIA,
+    MEMORIA_OK,
+    INSTRUCCION_RESP,
+    CONTEXTO_RESP,
+    INICIAR_COMPACTACION,
+    FIN_COMPACTACION,
+    LEER_MS,
+    ESCRIBIR_MS,
+    // Operaciones KS <-> IO
+    DATA_IO,
+    IO_FINALIZADA,
+    TIPO_IO,
+    // Instrucciones CPU
+    NOOP,
+    SET,
+    MOV_IN,
+    MOV_OUT,
+    SUM,
+    SUB,
+    JNZ,
+    // Syscalls CPU -> KS
+    COPY_MEM,
+    MUTEX_CREATE,
+    MUTEX_LOCK,
+    MUTEX_UNLOCK,
+    MEM_ALLOC,
+    MEM_FREE,
+    SLEEP,
+    STDOUT,
+    STDIN,
+    INIT_PROC,
+    EXIT,
 } op_code;
+
+typedef enum {
+    IO_STDIN,
+    IO_STDOUT,
+    IO_SLEEP
+} tipo_de_io; //Esto recibe el kernel scheduler por parte del modulo de IO para saber que tipo de IO maneja
 
 /*---------------------STRUCTS--------------------------- */
 typedef struct {
-    int size;
+    uint32_t size;
+    uint32_t offset; // Desplazamiento dentro del payload
     void* stream;
 } t_buffer;
 
@@ -44,6 +104,28 @@ typedef struct {
     op_code codigo_operacion;
     t_buffer* buffer;
 } t_paquete;
+
+typedef struct{
+    uint32_t PC;
+    uint8_t AX;
+    uint8_t BX;
+    uint8_t CX;
+    uint8_t DX;
+    uint32_t EAX;
+    uint32_t EBX;
+    uint32_t ECX;
+    uint32_t EDX;
+    uint32_t SI;
+    uint32_t DI;
+}t_registros;
+
+typedef struct {
+    uint32_t id_segmento;
+    uint32_t base; // Dirección física global
+    uint32_t limite; //tamaño del segmento, a partir de la base
+} t_segmento;
+
+// --------------------------------------------------------------------------------
 
 /*------------------------FUNCTIONS--------------------------- */
 bool handshake_cliente(int socket_cliente, op_code codigo_modulo);
@@ -62,13 +144,13 @@ t_log* iniciar_logger(char* archivo_log, char* nombre_proceso, t_log_level level
 
 t_config* iniciar_config(char *nombreconfig);
 
-t_paquete* crear_paquete(void);
-
 void crear_buffer(t_paquete* paquete);
 
-void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
+t_paquete* crear_paquete(op_code tipo);
 
-void* serializar_paquete(t_paquete* paquete, int bytes);
+void agregar_a_paquete(t_paquete* paquete, void* valor, uint32_t tamanio);
+
+void* serializar_paquete(t_paquete* paquete, uint32_t bytes);
 
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
 

@@ -24,8 +24,8 @@ int main(int argc, char* argv[]) {
     }
     
     //cambiamos el segundo argumento a un numero entero para usarlo como tamanio de memoria
-    int tamanio = atoi(argv[2]);
-
+    uint32_t tamanio = atoi(argv[2]);
+    
     //Validamos que venga un tamanio de memoria correcto 
     if(tamanio <= 0){
         fprintf(stderr, "El tamanio debe ser un numero mayor a 0\n");
