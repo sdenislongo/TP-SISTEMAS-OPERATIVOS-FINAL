@@ -24,6 +24,9 @@ void* planificador_largo_plazo(void* arg)
         
         log_debug(logger, "Planificador largo plazo tomó PID %u de cola NEW", proceso->PID);
 
+        /* PROBLEMON, ACA SOLO PUEDE PASAR A READY CUANDO SE QUE MEMORIA LO CREO,
+         EN LAS PRUEBAS MEMORIA NO PUEDE GUARDARLE MEMORIA Y KERNEL_SCHEDULER NO SABE ESO */
+
         //cambiar el estado del proceso a ready
         cambiar_estado(proceso, ESTADO_READY);
 
