@@ -98,7 +98,8 @@ typedef enum {
 typedef enum {
     IO_STDIN,
     IO_STDOUT,
-    IO_SLEEP
+    IO_SLEEP,
+    FAIL
 } tipo_de_io; //Esto recibe el kernel scheduler por parte del modulo de IO para saber que tipo de IO maneja
 
 /*---------------------STRUCTS--------------------------- */

@@ -33,7 +33,7 @@ uint32_t         swap_block_size;
 uint32_t         swap_total_size;
 t_list*          lista_bloques_libres_swap;
 pthread_mutex_t  mutex_bloques_swap;
-pthread_mutex_t mutex_socket_swap;
+pthread _mutex_t mutex_socket_swap;
 
 
 int main(int argc, char* argv[]) {
