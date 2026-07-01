@@ -405,3 +405,10 @@ void enviar_lista_ms(int socket_cpu) {
     eliminar_paquete(paquete);
 }
 
+void destruir_memory_stick(void* elem) {
+    t_memory_stick* ms = elem;
+
+    free(ms->ip);
+    free(ms->puerto);
+    free(ms);
+}

@@ -33,7 +33,7 @@ uint32_t         swap_block_size;
 uint32_t         swap_total_size;
 t_list*          lista_bloques_libres_swap;
 pthread_mutex_t  mutex_bloques_swap;
-pthread _mutex_t mutex_socket_swap;
+pthread_mutex_t mutex_socket_swap;
 
 
 int main(int argc, char* argv[]) {
@@ -141,7 +141,7 @@ int main(int argc, char* argv[]) {
     pthread_mutex_destroy(&mutex_compactacion);
     pthread_cond_destroy(&cond_compactacion);
     list_destroy_and_destroy_elements(lista_procesos, (void*)liberar_proceso);
-    list_destroy_and_destroy_elements(lista_memory_sticks, free);
+    list_destroy_and_destroy_elements(lista_memory_sticks, destruir_memory_stick);
     list_destroy_and_destroy_elements(tabla_huecos, free);
     close(socket_servidor);
     log_destroy(logger);
@@ -170,10 +170,38 @@ void* atender_cliente(void* socket_recibido) {
         atender_cpu(socket_cliente, id_cpu);
 
     } else if (tipo_modulo == ID_MEMORY_STICK) {
+        t_paquete* paquete = recibir_paquete(socket_cliente);
+        int offset = 0;
+
+        if (!paquete) {
+            log_error(logger, "Error al recibir información del Memory Stick");
+            close(socket_cliente);
+        return;
+        }
+
         uint32_t tamanio;
-        recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
+        memcpy(&tamanio, paquete->buffer->stream + offset, sizeof(uint32_t));
+        offset += sizeof(uint32_t);
+
+        uint32_t len_ip;
+        memcpy(&len_ip, paquete->buffer->stream + offset, sizeof(uint32_t));
+        offset += sizeof(uint32_t);
+        char* ip = malloc(len_ip);
+        memcpy(ip, paquete->buffer->stream + offset, len_ip);
+        ip[len_ip] = '\0';
+        offset += len_ip;
+
+        uint32_t len_puerto;
+        memcpy(&len_puerto, paquete->buffer->stream + offset, sizeof(uint32_t));
+        offset += sizeof(uint32_t);
+        char* puerto = malloc(len_puerto);
+        memcpy(puerto, paquete->buffer->stream + offset, len_puerto);
+        puerto[len_puerto] = '\0';
+
+        eliminar_paquete(paquete);
+        
         log_info(logger, "## Memory Stick de %d bytes Conectada", tamanio);
-        atender_memory_stick(socket_cliente, tamanio);
+        atender_memory_stick(socket_cliente, tamanio, ip, puerto);
 
     } else if (tipo_modulo == ID_SWAP) {
         log_info(logger, "## SWAP Conectado");
@@ -266,29 +294,8 @@ void atender_cpu(int socket_cliente, int32_t id_cpu) {
 }
 
 
-void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
+void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* puerto) {
 
-    // Recibir IP y puerto en un paquete
-    t_paquete* paquete = recibir_paquete(socket_cliente);
-    int offset = 0;
-
-    uint32_t len_ip;
-    memcpy(&len_ip, paquete->buffer->stream + offset, sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-    char* ip = malloc(len_ip + 1);
-    memcpy(ip, paquete->buffer->stream + offset, len_ip);
-    ip[len_ip] = '\0';
-    offset += len_ip;
-
-    uint32_t len_puerto;
-    memcpy(&len_puerto, paquete->buffer->stream + offset, sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-    char* puerto = malloc(len_puerto + 1);
-    memcpy(puerto, paquete->buffer->stream + offset, len_puerto);
-    puerto[len_puerto] = '\0';
-    offset += len_puerto;
-
-    eliminar_paquete(paquete);
 
     t_memory_stick* ms = malloc(sizeof(t_memory_stick));
 
@@ -383,6 +390,8 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio) {
             eliminar_paquete(aviso);
             pthread_mutex_unlock(&mutex_socket_ks);
 
+            free(ms->ip);
+            free(ms->puerto);
             free(ms);
             break;
         }
