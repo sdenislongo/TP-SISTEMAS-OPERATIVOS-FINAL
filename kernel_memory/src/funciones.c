@@ -302,7 +302,7 @@ void* leer_de_memoria(uint32_t base_global, uint32_t tamanio) {
 
         // Recibir respuesta
         t_paquete* respuesta = recibir_paquete(socket_ms);
-        if (!respuesta) {
+        if (!respuesta || respuesta->codigo_operacion != MEMORIA_OK) {
             log_error(logger, "Error al leer del Memory Stick %d", id_ms);
             free(buffer);
             return NULL;

@@ -150,11 +150,7 @@ void escuchar_pedidos_memoria(int socket_cliente, char* nombre_cliente) {
             case ESCRIBIR_MS:
                 atender_escritura_memoria(socket_cliente, paquete);
                 break;
-
-            case -1:
-                log_info(logger, "%s desconectado", nombre_cliente);
-                return;
-
+                
             default:
                 log_warning(logger, "Operacion desconocida de %s", nombre_cliente);
                 break;
