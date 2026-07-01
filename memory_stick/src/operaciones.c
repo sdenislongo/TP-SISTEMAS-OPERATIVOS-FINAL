@@ -20,39 +20,25 @@ bool direccion_valida(uint32_t direccion_fisica, uint32_t tamanio) {
     return true;
 }
 
-void atender_lectura_memoria(int socket_cliente) {
-    int tamanio_buffer;
-
-    // Recibo los datos que vinieron dentro del paquete
-    void* buffer = recibir_buffer(&tamanio_buffer, socket_cliente);
-
-    if (buffer == NULL) {
-        int respuesta = -1;
-        send(socket_cliente, &respuesta, sizeof(int), 0);
-        log_error(logger, "No se pudo recibir el paquete de lectura");
-        return;
-    }
-
-    // Uso stream para ir leyendo los datos del paquete en orden
-    void* stream = buffer;
+void atender_lectura_memoria(int socket_cliente, t_paquete* paquete) {
+    
+    int offset = 0;
 
     uint32_t direccion_fisica;
+    memcpy(&direccion_fisica, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
     uint32_t tamanio_a_leer;
-
-    // El paquete trae primero la direccion y despues el tamaño
-    deserializar_numero(&stream, &direccion_fisica);
-    deserializar_numero(&stream, &tamanio_a_leer);
-
-    // Ya saque los datos que necesitaba del paquete
-    free(buffer);
+    memcpy(&tamanio_a_leer, paquete->buffer->stream + offset, sizeof(uint32_t));
 
     // Simulo el tiempo que tarda la memoria en responder
     usleep(memory_delay * 1000);
 
     // Antes de leer, verifico que no me pidan una posicion invalida
     if (!direccion_valida(direccion_fisica, tamanio_a_leer)) {
-        int respuesta = -1;
-        send(socket_cliente, &respuesta, sizeof(int), 0);
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
         return;
     }
 
@@ -72,50 +58,37 @@ void atender_lectura_memoria(int socket_cliente) {
     pthread_mutex_unlock(&mutex_memoria);
 
     // Aviso que salio bien y mando los bytes leidos
-    int respuesta = 1;
-    send(socket_cliente, &respuesta, sizeof(int), 0);
-    send(socket_cliente, &tamanio_a_leer, sizeof(uint32_t), 0);
-    send(socket_cliente, datos_leidos, tamanio_a_leer, 0);
+    t_paquete* resp = crear_paquete(MEMORIA_OK);
+    agregar_a_paquete(resp, datos_leidos, tamanio_a_leer);
+    enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
 
     log_info(logger, "## Lectura de %u bytes", tamanio_a_leer);
 
     free(datos_leidos);
 }
 
-void atender_escritura_memoria(int socket_cliente) {
-    int tamanio_buffer;
-
-    // Recibo los datos que vinieron dentro del paquete
-    void* buffer = recibir_buffer(&tamanio_buffer, socket_cliente);
-
-    if (buffer == NULL) {
-        int respuesta = -1;
-        send(socket_cliente, &respuesta, sizeof(int), 0);
-        log_error(logger, "No se pudo recibir el paquete de escritura");
-        return;
-    }
-
-    // Uso stream para ir leyendo el paquete en orden
-    void* stream = buffer;
+void atender_escritura_memoria(int socket_cliente, t_paquete* paquete) {
+    int offset = 0;
 
     uint32_t direccion_fisica;
+    memcpy(&direccion_fisica, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
     uint32_t tamanio_a_escribir;
+    memcpy(&tamanio_a_escribir, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
 
-    // El paquete trae direccion, tamaño y luego los bytes a escribir
-    deserializar_numero(&stream, &direccion_fisica);
-    deserializar_numero(&stream, &tamanio_a_escribir);
-
-    // En este punto, stream ya apunta al contenido
-    void* contenido = stream;
+    void* contenido = paquete->buffer->stream + offset;
 
     // Simulo el tiempo que tarda la memoria en responder
     usleep(memory_delay * 1000);
 
     // Antes de escribir, verifico que la direccion sea valida
     if (!direccion_valida(direccion_fisica, tamanio_a_escribir)) {
-        int respuesta = -1;
-        send(socket_cliente, &respuesta, sizeof(int), 0);
-        free(buffer);
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
         return;
     }
 
@@ -125,10 +98,10 @@ void atender_escritura_memoria(int socket_cliente) {
     pthread_mutex_unlock(&mutex_memoria);
 
     // Aviso que la escritura salio bien
-    int respuesta = 1;
-    send(socket_cliente, &respuesta, sizeof(int), 0);
+    t_paquete* resp = crear_paquete(MEMORIA_OK);
+    enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
 
     log_info(logger, "## Escritura de %u bytes", tamanio_a_escribir);
 
-    free(buffer);
 }

@@ -366,7 +366,7 @@ void escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
 
         // Recibir confirmación
         t_paquete* respuesta = recibir_paquete(socket_ms);
-        if (!respuesta) {
+        if (!respuesta || respuesta->codigo_operacion != MEMORIA_OK) {
             log_error(logger, "Error al escribir en Memory Stick %d", id_ms);
             return;
         }

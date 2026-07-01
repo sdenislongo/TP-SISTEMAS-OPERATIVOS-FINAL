@@ -135,15 +135,20 @@ void iniciar_hilo_kernel_memory(int socket_kernel_memory) {
 
 void escuchar_pedidos_memoria(int socket_cliente, char* nombre_cliente) {
     while (1) {
-        int cod_op = recibir_operacion(socket_cliente);
+        t_paquete* paquete = recibir_paquete(socket_cliente);
 
-        switch (cod_op) {
-            case LEER_MEMORIA:
-                atender_lectura_memoria(socket_cliente);
+        if (!paquete) {
+            log_info(logger, "%s desconectado", nombre_cliente);
+            return;
+        }
+
+        switch (paquete->codigo_operacion) {
+            case LEER_MS:
+                atender_lectura_memoria(socket_cliente, paquete);
                 break;
 
-            case ESCRIBIR_MEMORIA:
-                atender_escritura_memoria(socket_cliente);
+            case ESCRIBIR_MS:
+                atender_escritura_memoria(socket_cliente, paquete);
                 break;
 
             case -1:
@@ -154,6 +159,7 @@ void escuchar_pedidos_memoria(int socket_cliente, char* nombre_cliente) {
                 log_warning(logger, "Operacion desconocida de %s", nombre_cliente);
                 break;
         }
+        eliminar_paquete(paquete);
     }
 }
 
