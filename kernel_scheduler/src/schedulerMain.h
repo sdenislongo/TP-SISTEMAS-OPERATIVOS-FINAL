@@ -14,9 +14,6 @@ extern char* path_proceso_inicial;
 extern int socket_km_servidor;
 extern int socket_servidor;
 
-extern bool hay_compactacion;
-extern bool finalizo_compactacion;
-
 // ------------------ Funciones -----------------------
 
 void validarArgumentos(int argc, char* argv[]);

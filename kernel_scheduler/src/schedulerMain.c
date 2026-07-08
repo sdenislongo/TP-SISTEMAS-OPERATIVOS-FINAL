@@ -29,6 +29,7 @@ pthread_mutex_t mutex_exec;
 pthread_mutex_t mutex_block;
 pthread_mutex_t mutex_cola_io;
 pthread_mutex_t mutex_lista_pseudo_mutex;
+pthread_mutex_t mutex_compactacion;
 
 sem_t sem_new;
 sem_t sem_ready;
@@ -36,6 +37,8 @@ sem_t sem_hay_io_en_cola;
 sem_t sem_finalizo_io_stdin;
 sem_t sem_finalizo_io_stdout;
 sem_t sem_finalizo_io_sleep;
+sem_t sem_termino_planificar;
+
 
 int main(int argc, char* argv[]) {
     // Validar argumentos de entrada
@@ -174,10 +177,15 @@ void* atender_cliente(void* socket_recibido) {
 
     switch (tipo_modulo){
         case ID_IO:{
-            int32_t id_io;
-            recv(socket_cliente, &id_io, sizeof(int32_t), MSG_WAITALL);
-            log_info(logger, "## IO %d Conectado", id_io);
-            atender_IO(id_io, socket_cliente);
+            t_paquete* paquete_tipo_io = recibir_paquete(socket_cliente);
+            verificar_paquete(paquete_tipo_io,TIPO_IO);
+
+            tipo_de_io tipo_io;
+            memcpy(&tipo_io, paquete_tipo_io->buffer->stream, sizeof(tipo_de_io));
+
+            log_info(logger, "## IO %d Conectado", tipo_io);
+
+            atender_IO(tipo_io, socket_cliente);
             break;
         }
         case ID_CPU:{

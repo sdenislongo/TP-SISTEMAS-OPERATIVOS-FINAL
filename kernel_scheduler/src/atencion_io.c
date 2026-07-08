@@ -6,19 +6,12 @@
 #include "planificador.h"
 #include "estructuras.h"
 
-void atender_IO(uint32_t id_io, int socket_cliente){
-    t_paquete* tipo_io = recibir_paquete(socket_cliente); 
-    verificar_paquete(tipo_io,TIPO_IO);
-
-    void* stream = tipo_io->buffer->stream;
-    tipo_de_io tipo;
-    memcpy(&tipo, stream, sizeof(tipo_de_io));
-    eliminar_paquete(tipo_io);
+void atender_IO(tipo_de_io tipo_io, int socket_io){
 
     while(1){
 /*  LA IMPLEMENTACION SOLO FUNCIONA SI HAY UNA SOLA INSTANCIA POR TIPO DE IO, 
     SI NO SE TENDRIAN QUE HACER UNA COLA POR TIPO DE IO Y POPEAR DIRECTO EN ESA */
-        switch (tipo){
+        switch (tipo_io){
         case IO_STDIN:{
             sem_wait(&sem_hay_io_en_cola);
             pthread_mutex_lock(&mutex_cola_io);
@@ -36,13 +29,13 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             t_paquete* paquete_a_io = crear_paquete(DATA_IO);
             agregar_a_paquete(paquete_a_io, &data_stdin->pid, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_io, &data_stdin->tamanio, sizeof(uint32_t));
-            enviar_paquete(paquete_a_io, socket_cliente);
+            enviar_paquete(paquete_a_io, socket_io);
             /* Le manda al IO el tamanio a leer y la direccion logica fisica
             (tamanio = cantidad de caracteres a escribir) */
             eliminar_paquete(paquete_a_io);
 
             // Recibo datos de STDIN de la IO finalizada
-            t_paquete* paquete_datos_de_stdin = recibir_paquete(socket_cliente);
+            t_paquete* paquete_datos_de_stdin = recibir_paquete(socket_io);
             verificar_paquete(paquete_datos_de_stdin, IO_FINALIZADA);
 
             void* stream = paquete_datos_de_stdin->buffer->stream;
@@ -100,11 +93,11 @@ void atender_IO(uint32_t id_io, int socket_cliente){
     // -------- Recibir paquete de kernel memory con los datos que debo enviar a IO ---------------------------------------------------
             t_paquete* paquete_datos_stdout_km = recibir_paquete(socket_km_servidor); // Recibo PID, Tamanio de cadena y cadena (en ese orden)
             verificar_paquete(paquete_datos_stdout_km, MEMORIA_OK);
-            enviar_paquete(paquete_datos_stdout_km, socket_cliente);
+            enviar_paquete(paquete_datos_stdout_km, socket_io);
             eliminar_paquete(paquete_datos_stdout_km);
                 
     // --------- Esperar respuesta de IO -------------------------------------------------------------------------------------------
-            t_paquete* paquete_respuesta = recibir_paquete(socket_cliente);
+            t_paquete* paquete_respuesta = recibir_paquete(socket_io);
             verificar_paquete(paquete_respuesta, IO_FINALIZADA);
 
                 // HAGO ALGO CON EL PAQUETE?
@@ -131,10 +124,10 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             t_paquete* paquete_sleep = crear_paquete(DATA_IO);
             agregar_a_paquete(paquete_sleep, &data_sleep->pid, sizeof(uint32_t));
             agregar_a_paquete(paquete_sleep, &data_sleep->milisegundos, sizeof(uint32_t));
-            enviar_paquete(paquete_sleep, socket_cliente);
+            enviar_paquete(paquete_sleep, socket_io);
             eliminar_paquete(paquete_sleep);
 
-            t_paquete* paquete_respuesta = recibir_paquete(socket_cliente);
+            t_paquete* paquete_respuesta = recibir_paquete(socket_io);
             verificar_paquete(paquete_respuesta, IO_FINALIZADA);
             eliminar_paquete(paquete_respuesta); 
 
@@ -144,7 +137,7 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             break;  
         }
         default:{
-            log_error(logger, "La IO %d no pertenece a ningun tipo de IO o no llego bien el paquete", id_io);
+            log_error(logger, "La IO %d no pertenece a ningun tipo de IO o no llego bien el paquete", tipo_io);
             break;
         }
         }

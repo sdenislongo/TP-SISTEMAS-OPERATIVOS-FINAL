@@ -50,7 +50,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 uint32_t prioridad;
                 deserializar_numero(&stream, &prioridad);
 
-                atender_iniciar_proceso(socket_cpu, path_instrucciones, prioridad);
+                atender_iniciar_proceso(path_instrucciones, prioridad);
 
                 free(path_instrucciones);
                 break;
@@ -240,7 +240,7 @@ void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_escribir, uint
     log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", proceso_solicitante->PID); // Aca hay que evaluar si esta suspendido o no
 }
 
-void atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
+int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
     //Se crea y envia el paquete con el pid, el id del segmento a modificar y el tamanio que se aloja
     t_paquete* paquete_mem_alloc = crear_paquete(MEM_ALLOC);
 
@@ -259,9 +259,10 @@ void atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
         }
         case INICIAR_COMPACTACION:{
             
-            pthread_mutex_lock(mutex_compactacion);
+            pthread_mutex_lock(&mutex_compactacion);
+            sem_wait(&sem_termino_planificar);
 
-            desalojar_toda_cpu();
+            desalojar_toda_cpu(); // FALTA HACER
 
             t_paquete* paquete_cpus_desalojadas = crear_paquete(CPUS_DESALOJADAS);
             enviar_paquete(paquete_cpus_desalojadas, socket_km_servidor);
@@ -271,7 +272,8 @@ void atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
 
             t_paquete* respuesta_km_compactacion = recibir_paquete(socket_km_servidor);
             if(respuesta_km_compactacion->codigo_operacion == FIN_COMPACTACION){
-                pthread_mutex_unlock(mutex_compactacion);
+                pthread_mutex_unlock(&mutex_compactacion);
+                sem_post(&sem_termino_planificar);
             }
             else{
                 log_error(logger, "No se ha recibido una respuesta correcta del Kernel Memory al finalizar compactacion");
@@ -292,7 +294,7 @@ void atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
     } 
 }
 
-void atender_mem_free(uint32_t pid, uint32_t id_segmento){
+int atender_mem_free(uint32_t pid, uint32_t id_segmento){
     //Se crea y envia paquete con pid y id del segmento donde se liberara la memoria
     t_paquete* paquete_mem_free = crear_paquete(MEM_FREE);
 
@@ -313,8 +315,8 @@ void atender_mem_free(uint32_t pid, uint32_t id_segmento){
 }
 
 //REVISAAAAAAAAR ESTA, por que? atte valen
-void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t prioridad){
-    crear_proceso(path_instrucciones, prioridad, socket_cpu);
+void atender_iniciar_proceso(char* path_instrucciones, uint32_t prioridad){
+    crear_proceso(path_instrucciones, prioridad, socket_km_servidor);
 }
 
 void atender_creacion_mutex(char* nombre_mutex){

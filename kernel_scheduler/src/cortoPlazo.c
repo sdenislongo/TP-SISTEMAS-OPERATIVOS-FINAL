@@ -31,12 +31,12 @@ void* planificador_corto_plazo(void* arg)
 
         // SE DEJA DE PLANIFICAR SI HAY COMPACTACION
 
-        pthread_mutex_lock(mutex_compactacion);
-        pthread_mutex_unlock(mutex_compactacion);
+        pthread_mutex_lock(&mutex_compactacion);
+        pthread_mutex_unlock(&mutex_compactacion);
 
         /////////////////////////////////////////////
 
-        sem_post(&sem_termino_planificar);
+        sem_wait(&sem_termino_planificar);
 
         // Seleccionamos el próximo proceso según el algoritmo configurado.
         if (strcmp(algoritmo, "FIFO") == 0) {
@@ -310,7 +310,7 @@ void desalojar_toda_cpu(){
     no utilizo la funcion pasar_exec_a_ready porque tiene un mutex interno que puede 
     llegar a, en este caso, generar problemas de sincronizacion */
     pthread_mutex_lock(&mutex_exec);
-    for(int i = 0; i<list_size(lista_exec), i++){
+    for(int i = 0; i<list_size(lista_exec); i++){
         	t_pcb* proceso = list_get(lista_exec, i);
             if (proceso == NULL) {
                 log_error(logger, "No se puede desalojar por compactacion un proceso: proceso NULL");
@@ -320,7 +320,8 @@ void desalojar_toda_cpu(){
             list_remove_element(lista_exec, proceso);
             
             t_paquete* paquete_desalojo_por_compactacion = crear_paquete(DESALOJO_CPU);
-            enviar_paquete(proceso->socket_cpu);
+            enviar_paquete(paquete_desalojo_por_compactacion, proceso->socket_cpu);
+            eliminar_paquete(paquete_desalojo_por_compactacion);
 
             devolver_cpu_libre(proceso->socket_cpu);
             proceso->socket_cpu = -1;

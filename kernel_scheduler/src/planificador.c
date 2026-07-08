@@ -112,10 +112,6 @@ void inicializar_estructuras_planificador(void)
     sem_init(&sem_finalizo_io_stdout, 0, 0);
     sem_init(&sem_finalizo_io_sleep, 0, 0);
 
-    //Booleanos para compactacion
-    hay_compactacion = false;
-    finalizo_compactacion = false;
-
     log_info(logger, "Planificador inicializado - Colas, listas, mutex y semaforos creados");
 }
 
@@ -140,8 +136,7 @@ void agregar_new(t_pcb* proceso) {
     sem_post(&sem_new);
 }
 
-void agregar_ready(t_pcb* proceso)
-{
+void agregar_ready(t_pcb* proceso){
     if (proceso == NULL) {
         log_error(logger, "No se puede agregar a READY un proceso NULL");
         return;
