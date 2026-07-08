@@ -259,15 +259,30 @@ void atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
         }
         case INICIAR_COMPACTACION:{
             
+            pthread_mutex_lock(mutex_compactacion);
+
             desalojar_toda_cpu();
+
+            t_paquete* paquete_cpus_desalojadas = crear_paquete(CPUS_DESALOJADAS);
+            enviar_paquete(paquete_cpus_desalojadas, socket_km_servidor);
+            eliminar_paquete(paquete_cpus_desalojadas);
             
             log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC creando el segmento %d de tamanio %d", pid, id_segmento, tamanio);
+
+            t_paquete* respuesta_km_compactacion = recibir_paquete(socket_km_servidor);
+            if(respuesta_km_compactacion->codigo_operacion == FIN_COMPACTACION){
+                pthread_mutex_unlock(mutex_compactacion);
+            }
+            else{
+                log_error(logger, "No se ha recibido una respuesta correcta del Kernel Memory al finalizar compactacion");
+                return EXIT_FAILURE;
+            }
         }
         case MEMORIA_CORRUPTA:{
             //FALTA
         }
         default:{
-            //FALTA
+            log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", pid);
         }
     }
     
@@ -292,7 +307,7 @@ void atender_mem_free(uint32_t pid, uint32_t id_segmento){
             log_info(logger,"## El proceso (%d) ha realizado un MEM_FREE del segmento %d", pid, id_segmento);
         }
         default:{
-            //FALTA
+            log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", pid);
         }
     }
 }

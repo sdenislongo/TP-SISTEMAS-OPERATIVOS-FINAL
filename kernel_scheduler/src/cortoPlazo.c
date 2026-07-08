@@ -29,6 +29,15 @@ void* planificador_corto_plazo(void* arg)
             continue;
         }
 
+        // SE DEJA DE PLANIFICAR SI HAY COMPACTACION
+
+        pthread_mutex_lock(mutex_compactacion);
+        pthread_mutex_unlock(mutex_compactacion);
+
+        /////////////////////////////////////////////
+
+        sem_post(&sem_termino_planificar);
+
         // Seleccionamos el próximo proceso según el algoritmo configurado.
         if (strcmp(algoritmo, "FIFO") == 0) {
             planificar_FIFO(0);
@@ -44,6 +53,7 @@ void* planificador_corto_plazo(void* arg)
             devolver_cpu_libre(socket_cpu);
             continue;
         }
+        sem_post(&sem_termino_planificar);
 
         /*
         // Si por alguna inconsistencia el semáforo despertó pero no encontramos proceso,
@@ -294,3 +304,30 @@ void enviar_interrupcion_fin_quantum(uint32_t pid, int socket_cpu)
     //liberamos la memoria del paquete
     eliminar_paquete(paquete);
 }
+
+void desalojar_toda_cpu(){
+    /* Aca recorro toda la lista_exec y paso 1 a 1 todos sus procesos a ready,
+    no utilizo la funcion pasar_exec_a_ready porque tiene un mutex interno que puede 
+    llegar a, en este caso, generar problemas de sincronizacion */
+    pthread_mutex_lock(&mutex_exec);
+    for(int i = 0; i<list_size(lista_exec), i++){
+        	t_pcb* proceso = list_get(lista_exec, i);
+            if (proceso == NULL) {
+                log_error(logger, "No se puede desalojar por compactacion un proceso: proceso NULL");
+                return;
+            }
+
+            list_remove_element(lista_exec, proceso);
+            
+            t_paquete* paquete_desalojo_por_compactacion = crear_paquete(DESALOJO_CPU);
+            enviar_paquete(proceso->socket_cpu);
+
+            devolver_cpu_libre(proceso->socket_cpu);
+            proceso->socket_cpu = -1;
+
+            cambiar_estado(proceso, ESTADO_READY);
+
+            agregar_ready(proceso);
+    }
+    pthread_mutex_unlock(&mutex_exec);
+} // Creo que esta bien, tengo miedo de problemas de sincro
