@@ -81,10 +81,11 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             pthread_mutex_unlock(&mutex_cola_io);
 
     // -------- Enviar paquete a kernel memory para leer de memoria la cadena que debo enviar a IO ---------------------------------------------------
+            
             t_paquete* paquete_a_kernel_memory = crear_paquete(LECTURA_STDOUT);
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->pid, sizeof(uint32_t));
-            agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->tamanio, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->direccion_logica, sizeof(uint32_t));
+            agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->tamanio, sizeof(uint32_t));
             enviar_paquete(paquete_a_kernel_memory, socket_km_servidor);
             /* Le manda al kernel memory el tamanio a leer y la direccion logica fisica
             (tamanio = tamanio a leer, direccion_logica = direccion logica fisica) */
