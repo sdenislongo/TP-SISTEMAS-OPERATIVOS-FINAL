@@ -252,7 +252,13 @@ t_paquete *recibir_paquete(int socket_cliente)
 		return NULL;
 	}
 
-	// Reservar y recibir el stream
+	// Reservar y recibir el stream, si el paquete trae payload.
+	if (paquete->buffer->size == 0)
+	{
+		paquete->buffer->stream = NULL;
+		return paquete;
+	}
+
 	paquete->buffer->stream = malloc(paquete->buffer->size);
 	if (recv(socket_cliente, paquete->buffer->stream, paquete->buffer->size, 0) <= 0)
 	{
