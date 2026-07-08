@@ -26,7 +26,7 @@ void op_crear_proceso(int socket_cliente, t_paquete* paquete) {
     t_list* instrucciones = cargar_instrucciones(path_absoluto);
     if (!instrucciones) {
         log_error(logger, "## PID: %d - No se pudo cargar: %s", pid, path_absoluto);
-        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        t_paquete* resp = crear_paquete(MEMORIA_NO_OK);
         enviar_paquete(resp, socket_cliente);
         eliminar_paquete(resp);
         return;
@@ -170,7 +170,7 @@ void op_guardar_contexto(int socket_cliente, t_paquete* paquete) {
 
 
 
-void op_leer_memoria(int socket_cliente, t_paquete* paquete) {   //Operacion de STDOUT
+void op_leer_memoria(int socket_cliente, t_paquete* paquete) { 
     int offset = 0;
 
     uint32_t pid;
