@@ -20,8 +20,8 @@ void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t 
 void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos);
 void atender_stdout(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, uint32_t direccion_logica);
 void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, uint32_t direccion_logica);
-void atender_mem_alloc(uint32_t id_segmento, size_t tamanio);
-void atender_mem_free(uint32_t id_segmento);
+void atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio);
+void atender_mem_free(uint32_t pid, uint32_t id_segmento);
 void atender_creacion_mutex(char* nombre_mutex);
 void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu);
 //bool atender_lock_mutex(char* nombre_mutex, t_pcb* proceso);
