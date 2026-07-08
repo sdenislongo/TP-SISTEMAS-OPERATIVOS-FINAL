@@ -268,8 +268,8 @@ t_paquete *recibir_paquete(int socket_cliente)
 //------------------Funciones deserializacion------------------
 void deserializar_cadena(void** stream, char** cadena){
     size_t tamanio_path;
-    memcpy(&tamanio_path, *stream, sizeof(size_t));
-    *stream += sizeof(size_t);
+    memcpy(&tamanio_path, *stream, sizeof(uint32_t));
+    *stream += sizeof(uint32_t);
                 
     *cadena = malloc(tamanio_path);
     memcpy(*cadena, *stream, tamanio_path);
