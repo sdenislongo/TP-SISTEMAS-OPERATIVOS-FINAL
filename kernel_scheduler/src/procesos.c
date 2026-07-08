@@ -78,6 +78,13 @@ void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
 
     //libera la memoria del paquete
     eliminar_paquete(paquete);
+
+    //Recibo confirmacion de si se puede crear el proceso o no en memoria
+    t_paquete* respuesta_creacion = recibir_paquete(socket_KM);
+    if(respuesta_creacion->codigo_operacion != MEMORIA_OK){
+        log_error(logger, "No se ha podido crear el proceso");
+        return EXIT_FAILURE;
+    }
 }
 
 //Cambiar el Estado del proceso 
