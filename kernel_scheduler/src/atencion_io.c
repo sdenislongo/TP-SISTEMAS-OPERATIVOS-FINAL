@@ -91,8 +91,9 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             eliminar_paquete(paquete_a_kernel_memory);
 
     // -------- Recibir paquete de kernel memory con los datos que debo enviar a IO ---------------------------------------------------
+            
             t_paquete* paquete_datos_stdout_km = recibir_paquete(socket_km_servidor); // Recibo PID, Tamanio de cadena y cadena (en ese orden)
-            verificar_paquete(paquete_datos_stdout_km, MEMORIA_OK);
+            verificar_paquete(paquete_datos_stdout_km, LECTURA_STDOUT);
             enviar_paquete(paquete_datos_stdout_km, socket_io);
             eliminar_paquete(paquete_datos_stdout_km);
                 
