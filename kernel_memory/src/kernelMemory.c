@@ -358,13 +358,15 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* 
         uint32_t len_puerto = strlen(ms->puerto) +1;
 
         t_paquete* aviso = crear_paquete(LISTA_MS);
+        uint32_t cant_ms = 1;
+        agregar_a_paquete(aviso, &cant_ms, sizeof(uint32_t));
         agregar_a_paquete(aviso, &ms->id, sizeof(uint32_t));
         agregar_a_paquete(aviso, &ms->base_global, sizeof(uint32_t));
-        agregar_a_paquete(aviso, &ms->tamanio,     sizeof(uint32_t));
-        agregar_a_paquete(aviso, &len_ip,     sizeof(uint32_t));
-        agregar_a_paquete(aviso, ms->ip,      len_ip);
+        agregar_a_paquete(aviso, &ms->tamanio, sizeof(uint32_t));
+        agregar_a_paquete(aviso, &len_ip, sizeof(uint32_t));
+        agregar_a_paquete(aviso, ms->ip, len_ip);
         agregar_a_paquete(aviso, &len_puerto, sizeof(uint32_t));
-        agregar_a_paquete(aviso, ms->puerto,  len_puerto);
+        agregar_a_paquete(aviso, ms->puerto, len_puerto);
         enviar_paquete(aviso, *socket_cpu);
         eliminar_paquete(aviso);
     }

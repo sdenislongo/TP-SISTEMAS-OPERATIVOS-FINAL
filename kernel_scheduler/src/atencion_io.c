@@ -52,9 +52,11 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             t_paquete* paquete_resultados_a_km = crear_paquete(ESCRITURA_STDIN);
             uint32_t tamanio_escrito = strlen(cadena_escrita);
             tamanio_escrito++;
+            agregar_a_paquete(paquete_resultados_a_km, &pid , sizeof(uint32_t));
+            agregar_a_paquete(paquete_resultados_a_km, &data_stdin->direccion_logica, sizeof(uint32_t));
             agregar_a_paquete(paquete_resultados_a_km, &tamanio_escrito, sizeof(uint32_t));
             agregar_a_paquete(paquete_resultados_a_km, cadena_escrita, tamanio_escrito);
-            agregar_a_paquete(paquete_resultados_a_km, &data_stdin->direccion_logica, sizeof(uint32_t));
+            
 
             enviar_paquete(paquete_resultados_a_km, socket_km_servidor);
 

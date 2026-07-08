@@ -237,6 +237,8 @@ void op_leer_memoria(int socket_cliente, t_paquete* paquete) {
     }
 
     t_paquete* lectura = crear_paquete(LECTURA_STDOUT);
+    agregar_a_paquete(lectura, &pid, sizeof(uint32_t));
+    agregar_a_paquete(lectura, &tamanio_a_leer, sizeof(uint32_t));
     agregar_a_paquete(lectura, buffer, tamanio_a_leer);
     free(buffer);
     enviar_paquete(lectura, socket_cliente);
