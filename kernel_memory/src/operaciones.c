@@ -11,11 +11,13 @@ void op_crear_proceso(int socket_cliente, t_paquete* paquete) {
     memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
+    uint32_t len_path;
+    memcpy(&len_path, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
     // Leer path relativo
-    int tam_path = paquete->buffer->size - offset;
-    char* path_relativo = malloc(tam_path + 1);
-    memcpy(path_relativo, paquete->buffer->stream + offset, tam_path);
-    path_relativo[tam_path] = '\0';
+    char* path_relativo = malloc(len_path);
+    memcpy(path_relativo, paquete->buffer->stream + offset, len_path);
 
 
     // Construir path absoluto
