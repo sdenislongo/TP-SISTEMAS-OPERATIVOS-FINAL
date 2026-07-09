@@ -461,7 +461,10 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
 
         // Esperar confirmación del KS de que desalojó las CPUs
         pthread_mutex_lock(&mutex_compactacion);
-        pthread_cond_wait(&cond_compactacion, &mutex_compactacion);
+        while (!cpus_desalojadas) {
+            pthread_cond_wait(&cond_compactacion, &mutex_compactacion);
+        }
+        cpus_desalojadas = false; 
         pthread_mutex_unlock(&mutex_compactacion);
 
         // Compactar

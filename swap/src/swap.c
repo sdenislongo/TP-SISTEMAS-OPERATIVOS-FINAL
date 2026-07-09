@@ -61,7 +61,7 @@ int main(int argc, char* argv[]) {
 
         return EXIT_FAILURE;
     }
-	log_info(logger, "## Conectado a KernelMemory");
+	log_info(logger, "## Conectado a Kernel Memory");
 
 	cantidad_bloques = swap_file_size / block_size;
 
@@ -134,6 +134,10 @@ void op_leer_bloque(int socket_km, t_paquete* paquete) {
 
 	if (nro_bloque >= cantidad_bloques) {
     	log_error(logger, "Bloque inválido: %u", nro_bloque);
+
+        t_paquete* resp = crear_paquete(MEMORIA_NO_OK);
+        enviar_paquete(resp, socket_km);
+        eliminar_paquete(resp);
     	return;
 	}
 
@@ -147,6 +151,11 @@ void op_leer_bloque(int socket_km, t_paquete* paquete) {
 
 	if(leidos != block_size){
 		log_error(logger, "Error leyendo bloque %u", nro_bloque);
+        t_paquete* resp = crear_paquete(MEMORIA_NO_OK);
+        enviar_paquete(resp, socket_km);
+        eliminar_paquete(resp);
+        free(buffer);
+        return;
 	}
     pthread_mutex_unlock(&mutex_swap_file);
 
@@ -170,6 +179,9 @@ void op_escribir_bloque(int socket_km, t_paquete* paquete) {
 
 	if (nro_bloque >= cantidad_bloques) {
     	log_error(logger, "Bloque inválido: %u", nro_bloque);
+        t_paquete* resp = crear_paquete(MEMORIA_NO_OK);
+        enviar_paquete(resp, socket_km);
+        eliminar_paquete(resp);
     	return;
 	}
 
@@ -180,6 +192,10 @@ void op_escribir_bloque(int socket_km, t_paquete* paquete) {
     size_t escritos = fwrite(datos, 1, block_size, swap_file);
 	if (escritos != block_size) {
     	log_error(logger, "Error escribiendo bloque %u", nro_bloque);
+        t_paquete* resp = crear_paquete(MEMORIA_NO_OK);
+        enviar_paquete(resp, socket_km);
+        eliminar_paquete(resp);
+        return;
 	}
     fflush(swap_file);
     pthread_mutex_unlock(&mutex_swap_file);

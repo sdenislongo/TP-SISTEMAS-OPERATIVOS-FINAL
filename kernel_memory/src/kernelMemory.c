@@ -35,6 +35,8 @@ t_list*          lista_bloques_libres_swap;
 pthread_mutex_t  mutex_bloques_swap;
 pthread_mutex_t mutex_socket_swap;
 
+bool cpus_desalojadas;
+
 
 int main(int argc, char* argv[]) {
     //saludar("kernel_memory");
@@ -96,6 +98,9 @@ int main(int argc, char* argv[]) {
     memoria_total = 0;
     memoria_libre_total = 0;
     proxima_base_global = 0;
+
+    cpus_desalojadas = false;
+
 
 
 
@@ -188,7 +193,6 @@ void* atender_cliente(void* socket_recibido) {
         offset += sizeof(uint32_t);
         char* ip = malloc(len_ip);
         memcpy(ip, paquete->buffer->stream + offset, len_ip);
-        ip[len_ip] = '\0';
         offset += len_ip;
 
         uint32_t len_puerto;
@@ -196,7 +200,6 @@ void* atender_cliente(void* socket_recibido) {
         offset += sizeof(uint32_t);
         char* puerto = malloc(len_puerto);
         memcpy(puerto, paquete->buffer->stream + offset, len_puerto);
-        puerto[len_puerto] = '\0';
 
         eliminar_paquete(paquete);
         
@@ -234,6 +237,7 @@ void atender_kernel_scheduler(int socket_cliente) {
             case FINALIZAR_PROCESO: op_finalizar_proceso(socket_cliente, paquete); break;
             case CPUS_DESALOJADAS: 
                 pthread_mutex_lock(&mutex_compactacion);
+                cpus_desalojadas = true;
                 pthread_cond_signal(&cond_compactacion);
                 pthread_mutex_unlock(&mutex_compactacion);
                 break;
