@@ -134,8 +134,8 @@ int planificar_CMN(int socket_cpu){
     char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
     bool hay_desalojo_entre_colas;
 
-    if (strcmp(desalojo_entre_colas, "TRUE")) hay_desalojo_entre_colas = true;
-    else if (strcmp(desalojo_entre_colas, "FALSE")) hay_desalojo_entre_colas = false;
+    if (strcmp(desalojo_entre_colas, "TRUE") == 0) hay_desalojo_entre_colas = true;
+    else if (strcmp(desalojo_entre_colas, "FALSE") == 0) hay_desalojo_entre_colas = false;
     else {
         log_error(logger, "No hay un valor valido en QUEUE_PREEMPTION");
         return EXIT_FAILURE;

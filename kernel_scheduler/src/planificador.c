@@ -3,6 +3,7 @@
 #include "cortoPlazo.h"
 #include "procesos.h"
 #include "schedulerMain.h"
+#include "atencion_cpu.h"
 
 bool esCMN;
 
@@ -100,6 +101,7 @@ void inicializar_estructuras_planificador(void)
     pthread_mutex_init(&mutex_cola_io, NULL);
     pthread_mutex_init(&mutex_cpus_libres, NULL);
     pthread_mutex_init(&mutex_lista_pseudo_mutex, NULL);
+    pthread_mutex_init(&mutex_compactacion, NULL);
 
     // Semáforos principales
     sem_init(&sem_new, 0, 0);
@@ -111,6 +113,9 @@ void inicializar_estructuras_planificador(void)
     sem_init(&sem_finalizo_io_stdin, 0, 0);
     sem_init(&sem_finalizo_io_stdout, 0, 0);
     sem_init(&sem_finalizo_io_sleep, 0, 0);
+
+    // Semaforo auxiliar de compactacion
+    sem_init(&sem_termino_planificar, 0, 0);
 
     log_info(logger, "Planificador inicializado - Colas, listas, mutex y semaforos creados");
 }
