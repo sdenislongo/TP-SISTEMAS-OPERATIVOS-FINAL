@@ -28,17 +28,6 @@ void* planificador_corto_plazo(void* arg)
             log_warning(logger, "No hay CPU libre aunque sem_cpus_libres fue liberado");
             continue;
         }
-<<<<<<< HEAD
-        
-        bool se_planifico = false;
-
-        // Seleccionamos el próximo proceso según el algoritmo configurado.
-        if (strcmp(algoritmo, "FIFO") == 0) {
-            proceso = planificar_FIFO(0, socket_cpu);
-        }
-        else if (strcmp(algoritmo, "RR") == 0) {
-            proceso = planificar_RR(0, socket_cpu);
-=======
 
         // Seleccionamos el próximo proceso según el algoritmo configurado.
         if (strcmp(algoritmo, "FIFO") == 0) {
@@ -46,7 +35,6 @@ void* planificador_corto_plazo(void* arg)
         }
         else if (strcmp(algoritmo, "RR") == 0) {
             planificar_RR(0);
->>>>>>> 802f87f28dd899dddfab4eec537a7b4d5d82d5c1
         }
         else if (strcmp(algoritmo, "CMN") == 0) {
             planificar_CMN(socket_cpu);

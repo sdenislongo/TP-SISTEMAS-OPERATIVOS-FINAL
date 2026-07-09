@@ -1,0 +1,239 @@
+#include "medianoPlazo.h"
+
+#include <sys/time.h>
+
+void* controlar_suspension_bloqueo(void* arg);
+uint64_t obtener_tiempo_ms(void);
+bool comparar_suspendidos(void* a, void* b);
+bool solicitar_suspension_kernel_memory(t_pcb* proceso);
+bool solicitar_desuspension_kernel_memory(t_pcb* proceso);
+
+/*
+void iniciar_hilo_mediano_plazo(void)
+{
+    pthread_t hilo_mediano_plazo;
+
+    pthread_create(&hilo_mediano_plazo, NULL, monitorear_kernel_memory, NULL);
+    pthread_detach(hilo_mediano_plazo);
+}*/
+
+void iniciar_hilo_suspension_bloqueo(t_pcb* proceso)
+{
+    if(proceso == NULL) {
+        log_error(logger, "No se puede iniciar hilo de suspensión para proceso NULL");
+        return;
+    }
+    //variable para el hilo de suspensión de bloqueo
+    pthread_t hilo_suspension;
+    
+    //creamos el hilo de suspensión de bloqueo
+    pthread_create(&hilo_suspension, NULL, controlar_suspension_bloqueo, proceso);
+    
+    //desacoplamos el hilo de suspensión de bloqueo para que se ejecute en segundo plano
+    pthread_detach(hilo_suspension);
+}
+
+//Cuando ternina el bloqueo, se llama a esta función para ver si el proceso estaba suspendido y pasarlo a ready
+void finalizar_bloqueo_proceso(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        return;
+    }
+
+    //caso 1: la io termino pero el proceso no esta en memoria, no se puede ir directo a ready
+    if (proceso->estado == ESTADO_SUSP_BLOCK) {
+        //pasamos el proceso de SUSP. BLOCK a SUSP. READY, para que cuando haya memoria disponible pueda pasar a ready
+        pasar_susp_block_a_susp_ready(proceso);
+        //traemos procesos suspendidos a memoria, si hay memoria disponible
+        intentar_desuspender_suspendidos();
+        return;
+    }
+
+    //caso 2: el proceso estaba bloqueado pero nunca fue suspendido, entonces pasa a ready
+    if (proceso->estado == ESTADO_BLOCK) { 
+        pasar_block_a_ready(proceso);
+        return;
+    }
+
+    log_debug(logger, "## (%u) - Finalizó bloqueo pero el proceso no estaba en BLOCK ni SUSP. BLOCK", proceso->PID);
+
+}
+
+//pasar procesos de susp ready a ready, si hay memoria disponible
+void intentar_desuspender_suspendidos(void)
+{
+    //mutex para proteger la lista de suspendidos
+    pthread_mutex_lock(&mutex_suspension);
+
+    //creamos una lista de candidatos a desuspender, para no modificar la lista original mientras iteramos
+    t_list* candidatos = list_create();
+    //agregamos los procesos de susp ready a la lista de candidatos
+    for (int i = 0; i < list_size(lista_susp_ready); i++) {
+
+        list_add(candidatos, list_get(lista_susp_ready, i));
+    }
+
+    pthread_mutex_unlock(&mutex_suspension);
+
+    //los ordenamos por prioridad y tiempo de suspensión, para desuspender primero los de mayor prioridad y luego los que llevan más tiempo suspendidos
+    list_sort(candidatos, comparar_suspendidos);
+
+    //recorremos la lista de candidatos y solicitamos a kernel memory que des-suspenda los procesos, si hay memoria disponible
+    for (int i = 0; i < list_size(candidatos); i++) {
+        //obtenemos el proceso candidato
+        t_pcb* proceso = list_get(candidatos, i);
+
+        //si el proceso es nulo lo salteamos
+        if (proceso == NULL){
+            continue;
+        }
+
+        //validamos que el proceso este en susp ready
+        if (proceso->estado != ESTADO_SUSP_READY){
+            continue;
+        }
+
+        //le pedimos a kernel memory que des-suspenda el proceso, si hay memoria disponible
+        if (solicitar_desuspension_kernel_memory(proceso)) {
+            //se des-suspendió el proceso
+            log_info(logger, "## (%u) - Proceso des-suspendido", proceso->PID);
+            //pasamos el proceso a ready
+            pasar_susp_ready_a_ready(proceso);
+        }
+    }
+
+    //destruimos la lista de candidatos para liberar memoria no destruimos los pcb
+    list_destroy(candidatos);
+}
+
+
+//hilo que controla la suspensión de un proceso que está bloqueado, si el proceso sigue bloqueado después del timeout, se solicita a kernel memory que lo suspenda
+void* controlar_suspension_bloqueo(void* arg)
+{
+    //obtenemos el proceso que se va a monitorear
+    t_pcb* proceso = (t_pcb*) arg;
+
+    //validamos el proceso 
+    if (proceso == NULL) {
+        return NULL;
+    }
+
+    //leemos el archivo de configuracion para tomar el valor del time out 
+    int suspension_timeout = config_get_int_value(config, "SUSPENSION_TIMEOUT");
+
+    //esperamos el tiempo de suspensión antes de suspender el proceso
+    usleep((useconds_t) suspension_timeout * 1000);
+
+    pthread_mutex_lock(&mutex_block);
+    //revisamos si el proceso esta en block
+    bool sigue_en_block = (proceso->estado == ESTADO_BLOCK);
+    pthread_mutex_unlock(&mutex_block);
+
+    //si el proceso ya no esta en block, no hacemos nada
+    if (!sigue_en_block) {
+        return NULL;
+    }
+
+    //si el proceso sigue en block, solicitamos a kernel memory que lo suspenda
+    if (solicitar_suspension_kernel_memory(proceso)) {
+        //si kernel memory acepto la suspensión, pasamos el proceso a SUSP. BLOCK
+        log_debug(logger, "## (%u) - Bloqueo excedió el timeout y pasa a SUSP. BLOCK", proceso->PID);
+        //pasamos el proceso a SUSP. BLOCK
+        pasar_block_a_susp_block(proceso);
+    }
+
+    return NULL;
+}
+
+//le pide a kernel memory des-suspender el proceso, si kernel memory acepta la des-suspensión, pasamos el proceso a READY
+bool solicitar_desuspension_kernel_memory(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        return false;
+    }
+
+    t_paquete* paquete = crear_paquete(DES_SUSPENDER_PROCESO);
+    agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
+
+    pthread_mutex_lock(&mutex_km);
+    enviar_paquete(paquete, socket_km_servidor);
+    eliminar_paquete(paquete);
+
+    t_paquete* respuesta = recibir_paquete(socket_km_servidor);
+    pthread_mutex_unlock(&mutex_km);
+
+    if (respuesta == NULL) {
+        log_error(logger, "No se recibió respuesta al des-suspender PID %u", proceso->PID);
+        return false;
+    }
+
+    bool exito = respuesta->codigo_operacion == MEMORIA_OK;
+    if (!exito) {
+        log_warning(logger, "KM rechazó la des-suspensión de PID %u", proceso->PID);
+    }
+
+    eliminar_paquete(respuesta);
+    return exito;
+}
+
+//le solicitamos a kernel memory que suspenda el proceso, si kernel memory acepta la suspensión, pasamos el proceso a SUSP. BLOCK
+bool solicitar_suspension_kernel_memory(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        return false;
+    }
+
+    //creamos paquete para recibir la suspension
+    t_paquete* paquete = crear_paquete(SUSPENDER_PROCESO);
+    agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
+
+    pthread_mutex_lock(&mutex_km);
+    enviar_paquete(paquete, socket_km_servidor);
+    eliminar_paquete(paquete);
+
+    t_paquete* respuesta = recibir_paquete(socket_km_servidor);
+    pthread_mutex_unlock(&mutex_km);
+
+    if (respuesta == NULL) {
+        log_error(logger, "No se recibió respuesta al suspender PID %u", proceso->PID);
+        return false;
+    }
+
+    bool exito = respuesta->codigo_operacion == MEMORIA_OK;
+    if (!exito) {
+        log_warning(logger, "KM rechazó la suspensión de PID %u", proceso->PID);
+    }
+
+    eliminar_paquete(respuesta);
+    return exito;
+}
+
+bool comparar_suspendidos(void* a, void* b)
+{
+    t_pcb* proceso_a = (t_pcb*) a;
+    t_pcb* proceso_b = (t_pcb*) b;
+
+    //comparamos primero por prioridad, luego por tiempo de suspensión y finalmente por PID para tener un orden consistente
+    if (proceso_a->prioridad_actual != proceso_b->prioridad_actual) {
+        return proceso_a->prioridad_actual < proceso_b->prioridad_actual;
+    }
+
+    //comparamos por tiempo de suspensión, si el proceso no tiene tiempo de suspensión, lo consideramos como 0
+    if (proceso_a->instante_suspendido_ms != proceso_b->instante_suspendido_ms) {
+        return proceso_a->instante_suspendido_ms < proceso_b->instante_suspendido_ms;
+    }
+
+    //si la prioridad y el tiempo de suspensión son iguales, comparamos por PID para tener un orden consistente
+    return proceso_a->PID < proceso_b->PID;
+}
+
+//convertir el tiempo en mili segundos 
+static uint64_t obtener_tiempo_ms(void)
+{
+    struct timeval tiempo_actual;
+    gettimeofday(&tiempo_actual, NULL);
+    return (uint64_t) tiempo_actual.tv_sec * 1000ULL + (uint64_t) (tiempo_actual.tv_usec / 1000ULL);
+}
+
+
+
