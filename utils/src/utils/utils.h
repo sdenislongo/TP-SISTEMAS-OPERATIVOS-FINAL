@@ -174,13 +174,15 @@ void agregar_a_paquete(t_paquete* paquete, void* valor, uint32_t tamanio);
 
 void* serializar_paquete(t_paquete* paquete, uint32_t bytes);
 
-void enviar_paquete(t_paquete* paquete, int socket_cliente);
+bool enviar_paquete(t_paquete* paquete, int socket_cliente);
+ssize_t send_all(int socket, void *buf, size_t n);
 
 void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado);
 
 void eliminar_paquete(t_paquete* paquete);
 
 t_paquete* recibir_paquete(int socket_cliente);
+ssize_t recv_all(int socket, void *buf, size_t n);
 
 void* recibir_buffer(int* size, int socket_cliente);
 
