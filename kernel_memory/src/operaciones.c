@@ -70,7 +70,7 @@ void op_fetch_instruccion(int socket_cliente, t_paquete* paquete) {
 
 
     if (instruction_delay_ms > 0){
-        usleep(instruction_delay_ms);
+        usleep(instruction_delay_ms * 1000);
     }
 
     pthread_mutex_lock(&mutex_procesos);
@@ -466,7 +466,7 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
 
         // Compactar
         log_info(logger, "## Inicio de compactación");
-        usleep(compaction_delay_ms);
+        usleep(compaction_delay_ms * 1000);
         compactar_memoria();
         log_info(logger, "## Fin de compactación");
 

@@ -70,7 +70,7 @@ void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
     agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
     log_debug(logger, "PID agregado al paquete CREAR_PROCESO - PID: %u", proceso->PID);
 
-    uint32_t len_path = proceso->tamanio_path + 1;
+    uint32_t len_path = strlen(proceso->path_proceso) + 1;
     agregar_a_paquete(paquete, &len_path, sizeof(uint32_t));
 
     agregar_a_paquete(paquete, proceso->path_proceso, len_path);
