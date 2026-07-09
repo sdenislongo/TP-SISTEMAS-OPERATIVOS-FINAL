@@ -87,7 +87,9 @@ void inicializar_estructuras_planificador(void)
     lista_block = list_create();
 
     // Colas/listas auxiliares
-    cola_io = queue_create();
+    cola_io_stdin = queue_create();
+    cola_io_stdout = queue_create();
+    cola_io_sleep = queue_create();
     cola_cpus_libres = queue_create();
     lista_pseudo_mutex = list_create();
 
@@ -98,7 +100,9 @@ void inicializar_estructuras_planificador(void)
     pthread_mutex_init(&mutex_block, NULL);
 
     // Mutex auxiliares
-    pthread_mutex_init(&mutex_cola_io, NULL);
+    pthread_mutex_init(&mutex_cola_io_stdin, NULL);
+    pthread_mutex_init(&mutex_cola_io_stdout, NULL);
+    pthread_mutex_init(&mutex_cola_io_sleep, NULL);
     pthread_mutex_init(&mutex_cpus_libres, NULL);
     pthread_mutex_init(&mutex_lista_pseudo_mutex, NULL);
     pthread_mutex_init(&mutex_compactacion, NULL);
@@ -109,7 +113,9 @@ void inicializar_estructuras_planificador(void)
     sem_init(&sem_cpus_libres, 0, 0);
 
     // Semáforo auxiliar de IO
-    sem_init(&sem_hay_io_en_cola, 0, 0);
+    sem_init(&sem_hay_io_stdin_en_cola, 0, 0);
+    sem_init(&sem_hay_io_stdout_en_cola, 0, 0);
+    sem_init(&sem_hay_io_sleep_en_cola, 0, 0);
     sem_init(&sem_finalizo_io_stdin, 0, 0);
     sem_init(&sem_finalizo_io_stdout, 0, 0);
     sem_init(&sem_finalizo_io_sleep, 0, 0);

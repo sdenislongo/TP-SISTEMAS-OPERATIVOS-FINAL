@@ -13,18 +13,18 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
     SI NO SE TENDRIAN QUE HACER UNA COLA POR TIPO DE IO Y POPEAR DIRECTO EN ESA */
         switch (tipo_io){
         case IO_STDIN:{
-            sem_wait(&sem_hay_io_en_cola);
-            pthread_mutex_lock(&mutex_cola_io);
+            sem_wait(&sem_hay_io_stdin_en_cola);
+            pthread_mutex_lock(&mutex_cola_io_stdin);
 
-            t_pedido_io* data_stdin = queue_peek(cola_io); 
+            t_pedido_io* data_stdin = queue_peek(cola_io_stdin); 
             if(data_stdin == NULL || data_stdin->tipo != IO_STDIN){
-                pthread_mutex_unlock(&mutex_cola_io);
-                sem_post(&sem_hay_io_en_cola);
+                pthread_mutex_unlock(&mutex_cola_io_stdin);
+                sem_post(&sem_hay_io_stdin_en_cola);
                 break;
             }
             
-            queue_pop(cola_io);
-            pthread_mutex_unlock(&mutex_cola_io);
+            queue_pop(cola_io_stdin);
+            pthread_mutex_unlock(&mutex_cola_io_stdin);
 
             t_paquete* paquete_a_io = crear_paquete(DATA_IO);
             agregar_a_paquete(paquete_a_io, &data_stdin->pid, sizeof(uint32_t));
@@ -69,18 +69,18 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             break;
         }
         case IO_STDOUT:{
-            sem_wait(&sem_hay_io_en_cola);
-            pthread_mutex_lock(&mutex_cola_io);
+            sem_wait(&sem_hay_io_stdout_en_cola);
+            pthread_mutex_lock(&mutex_cola_io_stdout);
 
-            t_pedido_io* data_stdout = queue_peek(cola_io); 
+            t_pedido_io* data_stdout = queue_peek(cola_io_stdout); 
             if(data_stdout == NULL || data_stdout->tipo != IO_STDOUT){
-                pthread_mutex_unlock(&mutex_cola_io);
-                sem_post(&sem_hay_io_en_cola);
+                pthread_mutex_unlock(&mutex_cola_io_stdout);
+                sem_post(&sem_hay_io_stdout_en_cola);
                 break;
             }
         
-            queue_pop(cola_io);
-            pthread_mutex_unlock(&mutex_cola_io);
+            queue_pop(cola_io_stdout);
+            pthread_mutex_unlock(&mutex_cola_io_stdout);
 
     // -------- Enviar paquete a kernel memory para leer de memoria la cadena que debo enviar a IO ---------------------------------------------------
             
@@ -114,16 +114,16 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             break;
         }
         case IO_SLEEP:{
-            sem_wait(&sem_hay_io_en_cola);
-            pthread_mutex_lock(&mutex_cola_io);
-            t_pedido_io* data_sleep = queue_peek(cola_io); 
+            sem_wait(&sem_hay_io_sleep_en_cola);
+            pthread_mutex_lock(&mutex_cola_io_sleep);
+            t_pedido_io* data_sleep = queue_peek(cola_io_sleep); 
             if(data_sleep == NULL || data_sleep->tipo != IO_SLEEP){
-                pthread_mutex_unlock(&mutex_cola_io);
-                sem_post(&sem_hay_io_en_cola);
+                pthread_mutex_unlock(&mutex_cola_io_sleep);
+                sem_post(&sem_hay_io_sleep_en_cola);
                 break;
             }
-            queue_pop(cola_io);
-            pthread_mutex_unlock(&mutex_cola_io);
+            queue_pop(cola_io_sleep);
+            pthread_mutex_unlock(&mutex_cola_io_sleep);
 
             t_paquete* paquete_sleep = crear_paquete(DATA_IO);
             agregar_a_paquete(paquete_sleep, &data_sleep->pid, sizeof(uint32_t));

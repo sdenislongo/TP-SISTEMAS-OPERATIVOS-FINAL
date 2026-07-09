@@ -26,9 +26,17 @@ extern sem_t sem_cpus_libres;
 
 //----------------------IO----------------------
 // Cola de IO
-extern t_queue* cola_io;
-extern pthread_mutex_t mutex_cola_io;
-extern sem_t sem_hay_io_en_cola; 
+extern t_queue* cola_io_stdin;
+extern t_queue* cola_io_stdout;
+extern t_queue* cola_io_sleep;
+
+extern pthread_mutex_t mutex_cola_io_stdin;
+extern pthread_mutex_t mutex_cola_io_stdout;
+extern pthread_mutex_t mutex_cola_io_sleep;
+
+extern sem_t sem_hay_io_stdin_en_cola; 
+extern sem_t sem_hay_io_stdout_en_cola;
+extern sem_t sem_hay_io_sleep_en_cola; 
 
 extern sem_t sem_finalizo_io_stdin;
 extern sem_t sem_finalizo_io_stdout;

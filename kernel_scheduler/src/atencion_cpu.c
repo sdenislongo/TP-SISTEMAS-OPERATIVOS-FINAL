@@ -191,11 +191,11 @@ void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos)
     pedido_sleep->pid = proceso_solicitante->PID;
     pedido_sleep->milisegundos = milisegundos;
 
-    pthread_mutex_lock(&mutex_cola_io);
-    queue_push(cola_io, pedido_sleep);
-    pthread_mutex_unlock(&mutex_cola_io);
+    pthread_mutex_lock(&mutex_cola_io_sleep);
+    queue_push(cola_io_sleep, pedido_sleep);
+    pthread_mutex_unlock(&mutex_cola_io_sleep);
 
-    sem_post(&sem_hay_io_en_cola);
+    sem_post(&sem_hay_io_sleep_en_cola);
 
     sem_wait(&sem_finalizo_io_sleep); // Se espera a que termine la IO y cuando lo haga se desbloquea
     
@@ -211,11 +211,11 @@ void atender_stdout(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, uint32_
     pedido_stdout->direccion_logica = direccion_logica;
 
 
-    pthread_mutex_lock(&mutex_cola_io);
-    queue_push(cola_io, pedido_stdout);
-    pthread_mutex_unlock(&mutex_cola_io);
+    pthread_mutex_lock(&mutex_cola_io_stdout);
+    queue_push(cola_io_stdout, pedido_stdout);
+    pthread_mutex_unlock(&mutex_cola_io_stdout);
 
-    sem_post(&sem_hay_io_en_cola);
+    sem_post(&sem_hay_io_stdout_en_cola);
 
     sem_wait(&sem_finalizo_io_stdout); // Se espera a que termine la IO y cuando lo haga se desbloquea
 
@@ -230,11 +230,11 @@ void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_escribir, uint
     pedido_stdout->tamanio = tamanio_a_escribir;
     pedido_stdout->direccion_logica = direccion_logica;
 
-    pthread_mutex_lock(&mutex_cola_io);
-    queue_push(cola_io, pedido_stdout);
-    pthread_mutex_unlock(&mutex_cola_io);
+    pthread_mutex_lock(&mutex_cola_io_stdin);
+    queue_push(cola_io_stdin, pedido_stdout);
+    pthread_mutex_unlock(&mutex_cola_io_stdin);
 
-    sem_post(&sem_hay_io_en_cola);
+    sem_post(&sem_hay_io_stdin_en_cola);
 
     sem_wait(&sem_finalizo_io_stdin); // Se espera a que termine la IO y cuando lo haga se desbloquea
     pasar_block_a_ready(proceso_solicitante);
@@ -264,7 +264,7 @@ int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
             pthread_mutex_lock(&mutex_compactacion);
             sem_wait(&sem_termino_planificar);
 
-            desalojar_toda_cpu(); // FALTA HACER
+            desalojar_toda_cpu();
 
             t_paquete* paquete_cpus_desalojadas = crear_paquete(CPUS_DESALOJADAS);
             enviar_paquete(paquete_cpus_desalojadas, socket_km_servidor);
