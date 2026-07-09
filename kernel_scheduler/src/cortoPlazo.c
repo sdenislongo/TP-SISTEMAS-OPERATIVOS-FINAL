@@ -298,10 +298,11 @@ void desalojar_toda_cpu(){
     no utilizo la funcion pasar_exec_a_ready porque tiene un mutex interno que puede 
     llegar a, en este caso, generar problemas de sincronizacion */
     pthread_mutex_lock(&mutex_exec);
-    for(int i = 0; i<list_size(lista_exec); i++){
-        	t_pcb* proceso = list_get(lista_exec, i);
+    while(list_size(lista_exec) != 0){
+        	t_pcb* proceso = list_get(lista_exec, 0);
             if (proceso == NULL) {
                 log_error(logger, "No se puede desalojar por compactacion un proceso: proceso NULL");
+                pthread_mutex_unlock(&mutex_exec);
                 return;
             }
 
@@ -319,4 +320,4 @@ void desalojar_toda_cpu(){
             agregar_ready(proceso);
     }
     pthread_mutex_unlock(&mutex_exec);
-} // Creo que esta bien, tengo miedo de problemas de sincro
+} 
