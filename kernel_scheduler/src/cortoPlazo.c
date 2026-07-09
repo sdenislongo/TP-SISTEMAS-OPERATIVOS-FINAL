@@ -27,16 +27,15 @@ void* planificador_corto_plazo(void* arg)
             log_warning(logger, "No hay CPU libre aunque sem_cpus_libres fue liberado");
             continue;
         }
-
-        t_pcb* proceso = NULL;
-        bool usa_quantum = false;
+        
+        bool se_planifico = false;
 
         // Seleccionamos el próximo proceso según el algoritmo configurado.
         if (strcmp(algoritmo, "FIFO") == 0) {
-            proceso = planificar_FIFO(0, &usa_quantum);
+            proceso = planificar_FIFO(0, socket_cpu);
         }
         else if (strcmp(algoritmo, "RR") == 0) {
-            proceso = planificar_RR(0, &usa_quantum);
+            proceso = planificar_RR(0, socket_cpu);
         }
         else if (strcmp(algoritmo, "CMN") == 0) {
             proceso = planificar_CMN(socket_cpu);
