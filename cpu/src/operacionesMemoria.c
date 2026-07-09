@@ -4,7 +4,7 @@
 
 segfaultcheck* mmu(uint32_t dir_logica, uint32_t bytes){
 
-    segfaultcheck* returnvalue;
+    segfaultcheck* returnvalue = malloc(sizeof(segfaultcheck*));
     returnvalue->hubo_segfault = false;
     returnvalue->direccion_fisica = 0;
 
@@ -21,9 +21,9 @@ segfaultcheck* mmu(uint32_t dir_logica, uint32_t bytes){
     uint32_t dir_fisica = segmento->base + desplazamiento_segmento;
     returnvalue->direccion_fisica = dir_fisica;
 
-    char strdir[16];
+    char strdir[20];
     char strreason[50];
-    char* strsegfault;
+    char* strsegfault = malloc(70);
     strcpy(strsegfault, "Acceso fuera del limite en ");
 
     if(dir_fisica > segmento->limite + segmento->base){

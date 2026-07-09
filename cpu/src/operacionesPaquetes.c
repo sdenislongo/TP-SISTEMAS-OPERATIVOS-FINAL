@@ -31,8 +31,10 @@ void desempaquetar_contexto(t_paquete* paquete){
     uint32_t* cant_segmentos = malloc(sizeof(uint32_t));
     memcpy(cant_segmentos, stream, sizeof(uint32_t));
     stream += sizeof(uint32_t);
-    t_segmento* segmento_a_copiar = malloc(sizeof(t_segmento));
+    
+    t_segmento* segmento_a_copiar;
     for(int i = 0; i < *cant_segmentos; i++){
+        segmento_a_copiar = malloc(sizeof(t_segmento));
         memcpy(&(segmento_a_copiar->id_segmento), stream, sizeof(segmento_a_copiar->id_segmento));
         stream += sizeof(segmento_a_copiar->id_segmento);
         memcpy(&(segmento_a_copiar->base), stream, sizeof(segmento_a_copiar->base));
@@ -160,14 +162,20 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
             actualizar_lista_ms(paquete_km);
             break;
         }
+        case FETCH_INSTRUCCION:{
+            instruccion_fetch = recibir_paquete(conexion_kernel_memory);
+            sem_post(&semaforo_fetch);
+            break;
+        }
         default:{
         log_warning(logger, "PAQUETE DESCONOCIDO KM");
         break;
     }
-    }
-    return NULL;
+    }   
 }
+return NULL;
 }
+
 void actualizar_lista_ms(t_paquete* lista_ms){
     desempaquetar_lista_ms(lista_ms);
     eliminar_paquete(lista_ms);
@@ -175,13 +183,13 @@ void actualizar_lista_ms(t_paquete* lista_ms){
 
 void desempaquetar_lista_ms(t_paquete* lista_ms){
     void* stream = lista_ms->buffer->stream;
-    t_memory_stick* ms_para_lista = malloc(sizeof(t_memory_stick));
     uint32_t* cant_ms = malloc(sizeof(uint32_t));
     uint32_t* strlenip = malloc(sizeof(uint32_t));
     uint32_t* strlenpuerto = malloc(sizeof(uint32_t));
     memcpy(cant_ms, stream, sizeof(uint32_t));
     stream += sizeof(uint32_t);
     for(int i = 0; i < *cant_ms; i++){
+        t_memory_stick* ms_para_lista = malloc(sizeof(t_memory_stick));
         memcpy(&ms_para_lista->id, stream, sizeof(ms_para_lista->id));
         stream += sizeof(ms_para_lista->id);
         memcpy(&ms_para_lista->base_global, stream, sizeof(ms_para_lista->base_global));
@@ -201,6 +209,12 @@ void desempaquetar_lista_ms(t_paquete* lista_ms){
             stream += *strlenpuerto;
             ms_para_lista->puerto = puerto;
         ms_para_lista->socket = iniciar_cliente(ms_para_lista->ip, ms_para_lista->puerto);
+         if (handshake_cliente(ms_para_lista->socket, ID_CPU) == true){
+        log_info(logger, "Conexion con Memory Stick #%u exitosa", ms_para_lista->id);
+        send(ms_para_lista->socket, &numero_cpu, sizeof(int32_t), 0);
+    } else{
+        log_error(logger, "Error de conexion con Memory Stick #%u", ms_para_lista->id);
+        }
     list_add(lista_de_memory_sticks, (void*)ms_para_lista);
     }
     free(cant_ms);
