@@ -136,12 +136,14 @@ t_hueco* buscar_hueco(uint32_t tamanio) {
 
         if (strcmp(allocation_strategy, "BEST") == 0) {
             // Best Fit: el más chico que entre
-            if (h->tamanio < elegido->tamanio)
+            if (h->tamanio < elegido->tamanio){
                 elegido = h;
+            }
         } else {
             // Worst Fit: el más grande
-            if (h->tamanio > elegido->tamanio)
+            if (h->tamanio > elegido->tamanio){
                 elegido = h;
+            }
         }
     }
     return elegido;
@@ -300,7 +302,7 @@ void* leer_de_memoria(uint32_t base_global, uint32_t tamanio) {
 
         // Recibir respuesta
         t_paquete* respuesta = recibir_paquete(socket_ms);
-        if (!respuesta) {
+        if (!respuesta || respuesta->codigo_operacion != MEMORIA_OK) {
             log_error(logger, "Error al leer del Memory Stick %d", id_ms);
             free(buffer);
             return NULL;
@@ -364,7 +366,7 @@ void escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
 
         // Recibir confirmación
         t_paquete* respuesta = recibir_paquete(socket_ms);
-        if (!respuesta) {
+        if (!respuesta || respuesta->codigo_operacion != MEMORIA_OK) {
             log_error(logger, "Error al escribir en Memory Stick %d", id_ms);
             return;
         }
@@ -403,3 +405,10 @@ void enviar_lista_ms(int socket_cpu) {
     eliminar_paquete(paquete);
 }
 
+void destruir_memory_stick(void* elem) {
+    t_memory_stick* ms = elem;
+
+    free(ms->ip);
+    free(ms->puerto);
+    free(ms);
+}

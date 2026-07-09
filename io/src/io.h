@@ -34,4 +34,6 @@ void atender_stdin(uint32_t pid, uint32_t cantidad_caracteres, int socket);
 void atender_stdout(uint32_t pid, char* cadena, int socket);
 void atender_sleep(uint32_t pid, uint32_t milisegundos, int socket);
 
+tipo_de_io transformar_string_a_enum_io(char* tipo);
+
 #endif

@@ -1,5 +1,8 @@
 #include "procesos.h"
 #include "schedulerMain.h"
+#include "planificador.h"
+
+uint32_t contador_procesos = 0;
 
 //creamos el PCB 
 t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
@@ -14,17 +17,22 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
 
     //asignamos los valores al PCB
     nuevoPCB->PID = contador_procesos++;
-    nuevoPCB->prioridad = prioridad;
+    nuevoPCB->prioridad_original = prioridad;
+    nuevoPCB->prioridad_actual = prioridad;
     nuevoPCB->estado = ESTADO_NEW;
     nuevoPCB->socket_cpu = -1;
     nuevoPCB->path_proceso = strdup(archivo_de_instrucciones);
-    nuevoPCB->tamanio_path = strlen(archivo_de_instrucciones) + 1;
 
     if (nuevoPCB -> path_proceso == NULL) {
         log_error(logger, "No se pudo copiar el path del proceso");
+        //pthread_mutex_destroy(&nuevoPCB->mutex_estado);
         free(nuevoPCB);
         return NULL;
     }
+
+    nuevoPCB->tamanio_path = strlen(nuevoPCB->path_proceso) + 1;
+    
+    pthread_mutex_init(&nuevoPCB->mutex_estado, NULL);
 
     return nuevoPCB;
 }
@@ -39,7 +47,7 @@ void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socke
         return;
     }
     
-    //// Enviamos PID + path a KM para que cree el contexto del proceso
+    // Enviamos PID + path a KM para que cree el contexto del proceso
     enviar_proceso_nuevo(proceso, socket_KM);
 
     //envio el proceso al final de la cola de new
@@ -47,6 +55,39 @@ void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socke
 
     log_info(logger, "## (%u) Se crea el proceso - Estado: NEW", proceso->PID);
 
+}
+
+//Funcion enviar proceso a KM 
+void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede enviar proceso nuevo a KM: PCB NULL");
+        return;
+    }
+
+    t_paquete* paquete = crear_paquete(CREAR_PROCESO);
+
+    agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
+    log_debug(logger, "PID agregado al paquete CREAR_PROCESO - PID: %u", proceso->PID);
+
+    uint32_t len_path = strlen(proceso->path_proceso) + 1;
+    agregar_a_paquete(paquete, &len_path, sizeof(uint32_t));
+
+    agregar_a_paquete(paquete, proceso->path_proceso, len_path);
+    log_debug(logger, "Path agregado al paquete CREAR_PROCESO - Path: %s - Tamaño: %zu", proceso->path_proceso, proceso->tamanio_path);
+
+    enviar_paquete(paquete, socket_KM);
+    log_debug( logger, "Paquete CREAR_PROCESO enviado a Kernel Memory - PID: %u",proceso->PID);
+
+    //libera la memoria del paquete
+    eliminar_paquete(paquete);
+
+    //Recibo confirmacion de si se puede crear el proceso o no en memoria
+    t_paquete* respuesta_creacion = recibir_paquete(socket_KM);
+    if(respuesta_creacion->codigo_operacion != MEMORIA_OK){
+        log_error(logger, "No se ha podido crear el proceso");
+        return EXIT_FAILURE;
+    }
 }
 
 //Cambiar el Estado del proceso 
@@ -64,29 +105,6 @@ void cambiar_estado(t_pcb* proceso, estado_proceso nuevo_estado)
     log_info(logger,"## (%u) Pasa del estado %s al estado %s", proceso->PID, estado_to_string(estado_anterior), estado_to_string(nuevo_estado));
 }
 
-
-//Funcion enviar proceso a KM 
-void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
-{
-    if (proceso == NULL) {
-        log_error(logger, "No se puede enviar proceso nuevo a KM: PCB NULL");
-        return;
-    }
-
-    t_paquete* paquete = crear_paquete(CREAR_PROCESO);
-
-    agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
-    log_debug(logger, "PID agregado al paquete CREAR_PROCESO - PID: %u", proceso->PID);
-
-    agregar_a_paquete(paquete, proceso->path_proceso, proceso->tamanio_path);
-    log_debug(logger, "Path agregado al paquete CREAR_PROCESO - Path: %s - Tamaño: %zu", proceso->path_proceso, proceso->tamanio_path);
-
-    enviar_paquete(paquete, socket_KM);
-    log_debug( logger, "Paquete CREAR_PROCESO enviado a Kernel Memory - PID: %u",proceso->PID);
-
-    //libera la memoria del paquete
-    eliminar_paquete(paquete);
-}
 
 char* estado_to_string(estado_proceso estado)
 {
@@ -110,29 +128,71 @@ char* estado_to_string(estado_proceso estado)
     }
 }
 
-t_pcb* buscar_PCB_ejecutando_en_cpu(int socket_cpu){
-    for(int i = 0; i < 	list_size(lista_exec); i++){
-        t_pcb* nuevoPCB = list_get(lista_exec,i);
-        if(nuevoPCB->socket_cpu == socket_cpu){
-            return nuevoPCB;
+t_pcb* buscar_pcb_por_socket_cpu(int socket_cpu)
+{
+    pthread_mutex_lock(&mutex_exec);
+
+    for (int i = 0; i < list_size(lista_exec); i++) {
+        t_pcb* proceso = list_get(lista_exec, i);
+
+        if (proceso->socket_cpu == socket_cpu) {
+            pthread_mutex_unlock(&mutex_exec);
+            return proceso;
         }
     }
+
+    pthread_mutex_unlock(&mutex_exec);
     return NULL;
 }
 
-
 void finalizar_proceso(int socket, char* motivo){
-    t_pcb* nuevoPCB = buscar_nuevoPCB_en_cpu(socket);
-    list_remove_element(lista_exec, nuevoPCB);
+    //Buscamos el proceso que se esta ejecutando en la CPU que nos informo que finalizo
+    t_pcb* proceso = buscar_pcb_por_socket_cpu(socket);
 
+    //Si no encontramos el proceso, no podemos finalizarlo, por lo que logueamos un error
+    if (proceso == NULL) {
+        log_error(logger, "No se encontró proceso ejecutando en CPU socket %d", socket);
+        return;
+    }
+
+    //semaforo para controlar el acceso a la lista de exec
+    pthread_mutex_lock(&mutex_exec);
+    //removemos el proceso de la lista de exec
+    list_remove_element(lista_exec, proceso);
+    pthread_mutex_unlock(&mutex_exec);
+
+    //Enviamos a KM el mensaje de que el proceso finalizo para que libere los recursos asociados al proceso
     t_paquete* paquete = crear_paquete(FINALIZAR_PROCESO);
-    agregar_a_paquete(paquete, &(nuevoPCB->PID), sizeof(uint32_t));
-    enviar_paquete(paquete, socket);
 
-    nuevoPCB->estado = EXIT;
+    //agregamos el PID del proceso al paquete para que KM sepa cual proceso finalizo
+    agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
 
-    log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", nuevoPCB->PID, motivo);
+    //enviamos el paquete a KM para que libere los recursos del proceso
+    enviar_paquete(paquete, socket_km_servidor);
 
-    free(nuevoPCB->path_nuevoPCB);
-    free(nuevoPCB);
+    cambiar_estado(proceso, ESTADO_EXIT);
+
+    log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso->PID, motivo);
+
+    free(proceso->path_proceso);
+    free(proceso);
+}
+
+void destruir_pcb(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        return;
+    }
+
+    pthread_mutex_destroy(&proceso->mutex_estado);
+    free(proceso->path_proceso);
+    free(proceso);
+}
+
+
+void* obtener_prioridad_mayor(void* a, void* b){
+    t_pcb* proceso_a = (t_pcb*) a;
+    t_pcb* proceso_b = (t_pcb*) b;
+    return proceso_a->prioridad_original >= proceso_b->prioridad_original ? proceso_a : proceso_b;
+    // Retorna el primero si es verdad, retorna el segundo si es falso
 }

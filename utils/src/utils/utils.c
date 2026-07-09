@@ -252,7 +252,13 @@ t_paquete *recibir_paquete(int socket_cliente)
 		return NULL;
 	}
 
-	// Reservar y recibir el stream
+	// Reservar y recibir el stream, si el paquete trae payload.
+	if (paquete->buffer->size == 0)
+	{
+		paquete->buffer->stream = NULL;
+		return paquete;
+	}
+
 	paquete->buffer->stream = malloc(paquete->buffer->size);
 	if (recv(socket_cliente, paquete->buffer->stream, paquete->buffer->size, 0) <= 0)
 	{
@@ -263,4 +269,28 @@ t_paquete *recibir_paquete(int socket_cliente)
 	}
 
 	return paquete;
+}
+
+//------------------Funciones deserializacion------------------
+void deserializar_cadena(void** stream, char** cadena){
+    size_t tamanio_path;
+    memcpy(&tamanio_path, *stream, sizeof(uint32_t));
+    *stream += sizeof(uint32_t);
+                
+    *cadena = malloc(tamanio_path);
+    memcpy(*cadena, *stream, tamanio_path);
+    *stream += tamanio_path;
+}
+
+void deserializar_numero(void** stream, uint32_t* numero){
+    memcpy(numero, *stream, sizeof(uint32_t));
+    *stream+= sizeof(uint32_t);
+} 
+
+void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado){
+    if(paquete_recibido->codigo_operacion != codigo_esperado){
+        log_error(logger, "ERROR AL RECIBIR PAQUETE: - Se esperaba op_code %d pero se recibió %d", codigo_esperado, paquete_recibido->codigo_operacion);
+        eliminar_paquete(paquete_recibido);
+        exit(EXIT_FAILURE);
+    }
 }

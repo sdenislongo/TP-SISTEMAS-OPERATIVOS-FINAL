@@ -44,12 +44,12 @@ void atender_stdin(uint32_t pid, uint32_t cantidad_caracteres, int socket){
             uint32_t longitud_escrito = strlen(leido);
             if (longitud_escrito>=cantidad_caracteres){
                 leido[cantidad_caracteres] = '\0';
-                agregar_a_paquete(paquete_a_enviar, cantidad_caracteres, sizeof(uint32_t));
+                agregar_a_paquete(paquete_a_enviar, &cantidad_caracteres, sizeof(uint32_t));
                 agregar_a_paquete(paquete_a_enviar, leido, cantidad_caracteres+1);
             }
             else
             {
-                agregar_a_paquete(paquete_a_enviar, longitud_escrito, sizeof(uint32_t));
+                agregar_a_paquete(paquete_a_enviar, &longitud_escrito, sizeof(uint32_t));
                 agregar_a_paquete(paquete_a_enviar, leido, longitud_escrito+1);
             }
         }
@@ -105,5 +105,6 @@ tipo_de_io transformar_string_a_enum_io(char* tipo){
     else if(strcmp(tipo,"SLEEP") == 0){
         return IO_SLEEP;
     }
-    break;
+    log_error(logger, "No ha llegado una IO correcta por config");
+    return FAIL;
 }

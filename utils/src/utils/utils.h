@@ -9,6 +9,7 @@
 #include <sys/socket.h>
 #include <commons/log.h>
 #include <commons/config.h>
+#include <commons/string.h>
 #include <netdb.h>
 #include <errno.h>
 #include <pthread.h>
@@ -41,6 +42,9 @@ typedef enum {
     SUSPENDER_PROCESO,
     DES_SUSPENDER_PROCESO,
     CPUS_DESALOJADAS,
+    DESALOJO_CPU,
+    MUTEX_NO_BLOQUEADO,
+    INTERRUPTION_ACK,
     // Operaciones CPU -> KM
     FETCH_INSTRUCCION,
     PEDIR_CONTEXTO,
@@ -57,12 +61,15 @@ typedef enum {
     MEMORIA_CORRUPTA,
     NUEVA_MEMORIA,
     MEMORIA_OK,
+    MEMORIA_NO_OK,
     INSTRUCCION_RESP,
     CONTEXTO_RESP,
     INICIAR_COMPACTACION,
     FIN_COMPACTACION,
     LEER_MS,
     ESCRIBIR_MS,
+    LEER_BLOQUE,    // KM -> SWAP: leer un bloque
+    ESCRIBIR_BLOQUE, // KM -> SWAP: escribir un bloque
     // Operaciones KS <-> IO
     DATA_IO,
     IO_FINALIZADA,
@@ -92,7 +99,8 @@ typedef enum {
 typedef enum {
     IO_STDIN,
     IO_STDOUT,
-    IO_SLEEP
+    IO_SLEEP,
+    FAIL
 } tipo_de_io; //Esto recibe el kernel scheduler por parte del modulo de IO para saber que tipo de IO maneja
 
 /*---------------------STRUCTS--------------------------- */
@@ -138,6 +146,9 @@ typedef struct {
 
 // --------------------------------------------------------------------------------
 
+void deserializar_cadena(void** stream, char** cadena);
+void deserializar_numero(void** stream, uint32_t* numero);
+
 /*------------------------FUNCTIONS--------------------------- */
 bool handshake_cliente(int socket_cliente, op_code codigo_modulo);
 
@@ -164,6 +175,8 @@ void agregar_a_paquete(t_paquete* paquete, void* valor, uint32_t tamanio);
 void* serializar_paquete(t_paquete* paquete, uint32_t bytes);
 
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
+
+void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado);
 
 void eliminar_paquete(t_paquete* paquete);
 
