@@ -7,9 +7,9 @@
 //-----------------PLanificador corto plazo-----------------
 void* planificador_corto_plazo(void* arg);
 
-bool planificar_FIFO(uint16_t prioridad);
+bool planificar_FIFO(int socket_cpu, uint16_t prioridad);
 
-bool planificar_RR(uint16_t prioridad);
+bool planificar_RR(int socket_cpu, uint16_t prioridad);
 
 int planificar_CMN(int socket_cpu);
 
