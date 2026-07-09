@@ -143,10 +143,7 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
             i++;
             instruccion->valor1 = (void*)operandostring1;
             instruccion->size1 = (strlen(operandostring1)+1);
-            instruccion->puedofreear1 = true;
-            break;
-        default:
-            break;         
+            instruccion->puedofreear1 = true;            if (exploto) desalojar_cpu();
     }
     ////////////////////////////////////////////////
     switch(instruccion->opcode){ //chequear para decodificar registros como el primer operando
@@ -253,20 +250,17 @@ void execute(t_instruccion* instruccion){
             break;
         case MOV_IN:
             exploto = mov_in(instruccion->valor1, instruccion->size1);
-            if (exploto) desalojar_cpu();
             break;
          case MOV_OUT:
             exploto = mov_out(instruccion->valor1, instruccion->size1);
-            if (exploto) desalojar_cpu();
             break;
          case COPY_MEM:
             exploto = copy_mem(instruccion->valor1, instruccion->size1);
-            if (exploto) desalojar_cpu();
             break;
         default:
             break;
-        // falta MOV_IN, MOV_OUT Y MEM_COPY, pero requieren memory stick y mmu.
     };
+    if (exploto) desalojar_cpu();
     registros->PC++;
 }
 
@@ -327,23 +321,6 @@ int main(int argc, char* argv[]) {
         int* puntero_kernel_memory = malloc(sizeof(int));
         *puntero_kernel_memory = conexion_kernel_memory;
         pthread_create(&hilo_recibir_interrupts, NULL, atender_paquetes_km, (void*) puntero_kernel_memory);
-
-
-   
-    
-
- 
-
-    
-
-    
-
-    
-
-    
-
-
-    
 
     pedir_contexto(conexion_kernel_memory);
 

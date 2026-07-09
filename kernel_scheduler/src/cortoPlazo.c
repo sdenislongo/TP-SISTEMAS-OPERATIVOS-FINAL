@@ -2,6 +2,7 @@
 #include "planificador.h"
 #include "procesos.h"
 #include "schedulerMain.h"
+#include "atencion_cpu.h"
 
 void* planificador_corto_plazo(void* arg)
 {
@@ -27,6 +28,7 @@ void* planificador_corto_plazo(void* arg)
             log_warning(logger, "No hay CPU libre aunque sem_cpus_libres fue liberado");
             continue;
         }
+<<<<<<< HEAD
         
         bool se_planifico = false;
 
@@ -36,9 +38,18 @@ void* planificador_corto_plazo(void* arg)
         }
         else if (strcmp(algoritmo, "RR") == 0) {
             proceso = planificar_RR(0, socket_cpu);
+=======
+
+        // Seleccionamos el próximo proceso según el algoritmo configurado.
+        if (strcmp(algoritmo, "FIFO") == 0) {
+            planificar_FIFO(0);
+        }
+        else if (strcmp(algoritmo, "RR") == 0) {
+            planificar_RR(0);
+>>>>>>> 802f87f28dd899dddfab4eec537a7b4d5d82d5c1
         }
         else if (strcmp(algoritmo, "CMN") == 0) {
-            proceso = planificar_CMN(socket_cpu);
+            planificar_CMN(socket_cpu);
         }
         else {
             log_error(logger, "Algoritmo de planificación no soportado: %s", algoritmo);
@@ -46,6 +57,7 @@ void* planificador_corto_plazo(void* arg)
             continue;
         }
 
+        /*
         // Si por alguna inconsistencia el semáforo despertó pero no encontramos proceso,
         // devolvemos la CPU para no perderla.
         if (proceso == NULL) {
@@ -62,7 +74,9 @@ void* planificador_corto_plazo(void* arg)
         // Si el algoritmo elegido requiere quantum, iniciamos el contador RR.
         if (usa_quantum) {
             iniciar_quantum_rr(proceso);
-        }
+        }*/ 
+
+        // ESO DE ARRIBA NO SE QUE ES KARLENE 
     }
 
     return NULL;
@@ -171,14 +185,18 @@ int planificar_CMN(int socket_cpu){
                 t_paquete* paquete = crear_paquete(DESALOJO_CPU);
 
                 //agregamos el PID del proceso al paquete
-                agregar_a_paquete(paquete, proceso_a_desalojar->PID, sizeof(uint32_t));
+                agregar_a_paquete(paquete, &proceso_a_desalojar->PID, sizeof(uint32_t));
+                enviar_paquete(paquete, socket_cpu);
 
-                log_debug(logger, "Enviando interrupción DESALOJO_ENTRE_COLAS a CPU - PID %u - Socket CPU %d", proceso_a_desalojar->PID, socket_cpu);
+                t_pcb* proceso_que_desaloja = queue_peek(cola_ready[i]);
+
+                log_debug(logger, "## (%u) Prioridad: %u - Desalojado por cola más prioritaria por el proceso %u con prioridad %u", proceso_a_desalojar->PID, proceso_que_desaloja->PID, proceso_a_desalojar->prioridad_actual, i);
             }
         }
     }
     string_array_destroy(lista_algoritmos_CMN);
-}
+    return 1;
+}   
 
 void iniciar_quantum_rr(t_pcb* proceso)
 {
