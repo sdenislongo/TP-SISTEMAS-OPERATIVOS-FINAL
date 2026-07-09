@@ -30,7 +30,7 @@ typedef enum {
     ID_CPU, //3
     ID_IO, //4
     ID_SWAP, //5
-    HANDSHAKE_OK, //6, si se agregan más cosas a este enum, haganlo antes del handshake
+    HANDSHAKE_OK, //6, si se agregan más cosas a este enum, haganlo dsp del handshake
     HANDSHAKE_FAIL, //7
     MENSAJE,
     PAQUETE,
