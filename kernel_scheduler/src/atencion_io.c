@@ -5,6 +5,7 @@
 #include "procesos.h"
 #include "planificador.h"
 #include "estructuras.h"
+#include "atencion_km.h"
 
 void atender_IO(uint32_t id_io, int socket_cliente){
     t_paquete* tipo_io = recibir_paquete(socket_cliente); 
@@ -92,13 +93,11 @@ void atender_IO(uint32_t id_io, int socket_cliente){
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->pid, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->tamanio, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->direccion_logica, sizeof(uint32_t));
-            enviar_paquete(paquete_a_kernel_memory, socket_km_servidor);
             /* Le manda al kernel memory el tamanio a leer y la direccion logica fisica
             (tamanio = tamanio a leer, direccion_logica = direccion logica fisica) */
-            eliminar_paquete(paquete_a_kernel_memory);
 
     // -------- Recibir paquete de kernel memory con los datos que debo enviar a IO ---------------------------------------------------
-            t_paquete* paquete_datos_stdout_km = recibir_paquete(socket_km_servidor); // Recibo PID, Tamanio de cadena y cadena (en ese orden)
+            t_paquete* paquete_datos_stdout_km = enviar_y_esperar_km(paquete_a_kernel_memory); // Recibo PID, Tamanio de cadena y cadena (en ese orden)
             verificar_paquete(paquete_datos_stdout_km, MEMORIA_OK);
             enviar_paquete(paquete_datos_stdout_km, socket_cliente);
             eliminar_paquete(paquete_datos_stdout_km);

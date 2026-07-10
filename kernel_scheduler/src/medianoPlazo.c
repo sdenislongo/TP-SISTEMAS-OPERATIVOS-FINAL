@@ -1,4 +1,5 @@
 #include "medianoPlazo.h"
+#include "atencion_km.h"
 
 #include <sys/time.h>
 
@@ -154,12 +155,7 @@ bool solicitar_desuspension_kernel_memory(t_pcb* proceso)
     t_paquete* paquete = crear_paquete(DES_SUSPENDER_PROCESO);
     agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
 
-    pthread_mutex_lock(&mutex_km);
-    enviar_paquete(paquete, socket_km_servidor);
-    eliminar_paquete(paquete);
-
-    t_paquete* respuesta = recibir_paquete(socket_km_servidor);
-    pthread_mutex_unlock(&mutex_km);
+    t_paquete* respuesta = enviar_y_esperar_km(paquete);
 
     if (respuesta == NULL) {
         log_error(logger, "No se recibió respuesta al des-suspender PID %u", proceso->PID);
@@ -186,12 +182,7 @@ bool solicitar_suspension_kernel_memory(t_pcb* proceso)
     t_paquete* paquete = crear_paquete(SUSPENDER_PROCESO);
     agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
 
-    pthread_mutex_lock(&mutex_km);
-    enviar_paquete(paquete, socket_km_servidor);
-    eliminar_paquete(paquete);
-
-    t_paquete* respuesta = recibir_paquete(socket_km_servidor);
-    pthread_mutex_unlock(&mutex_km);
+    t_paquete* respuesta = enviar_y_esperar_km(paquete);
 
     if (respuesta == NULL) {
         log_error(logger, "No se recibió respuesta al suspender PID %u", proceso->PID);
