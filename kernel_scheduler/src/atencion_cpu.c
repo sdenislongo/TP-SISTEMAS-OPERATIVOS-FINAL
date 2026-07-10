@@ -4,6 +4,7 @@
 #include "planificador.h"
 #include "mutex.h"
 #include "estructuras.h"
+#include "cortoPlazo.h"
 
 t_queue* cola_cpus_libres;
 sem_t sem_cpus_libres; 
@@ -128,7 +129,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 char* nombre_mutex;
                 deserializar_cadena(&stream, &nombre_mutex);
 
-                atender_creacion_mutex(nombre_mutex); 
+                atender_creacion_mutex(proceso_actual, nombre_mutex); 
                 free(nombre_mutex);
                 break;
             }
@@ -280,7 +281,7 @@ int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
             break;
         }
     }
-    return;
+    return 1;
 }
 
 int atender_mem_free(uint32_t pid, uint32_t id_segmento){
