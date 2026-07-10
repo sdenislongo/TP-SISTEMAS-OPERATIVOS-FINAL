@@ -27,7 +27,7 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             pthread_mutex_unlock(&mutex_cola_io_stdin);
 
             t_paquete* paquete_a_io = crear_paquete(DATA_IO);
-            agregar_a_paquete(paquete_a_io, &data_stdin->pid, sizeof(uint32_t));
+            agregar_a_paquete(paquete_a_io, &data_stdin->proceso->PID, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_io, &data_stdin->tamanio, sizeof(uint32_t));
             enviar_paquete(paquete_a_io, socket_io);
             /* Le manda al IO el tamanio a leer y la direccion logica fisica
@@ -63,7 +63,9 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             eliminar_paquete(paquete_resultados_a_km);
             free(cadena_escrita);   
 
-            sem_post(&sem_finalizo_io_stdin);
+            //Al finalizar la IO se desbloquea el proceso
+            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", proceso_solicitante->PID); // Aca hay que evaluar si esta suspendido o no
+            pasar_block_a_ready(data_stdin->proceso);
 
             free(data_stdin);
             break;
