@@ -334,7 +334,7 @@ ssize_t recv_all(int socket, void *buf, size_t n) {
 
 //------------------Funciones deserializacion------------------
 void deserializar_cadena(void** stream, char** cadena){
-    uint32_t tamanio =;
+    uint32_t tamanio = 0;
     memcpy(&tamanio, *stream, sizeof(uint32_t));
     *stream += sizeof(uint32_t);
                 

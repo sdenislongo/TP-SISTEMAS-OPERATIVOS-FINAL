@@ -280,6 +280,7 @@ int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
             break;
         }
     }
+    return;
 }
 
 int atender_mem_free(uint32_t pid, uint32_t id_segmento){
@@ -295,18 +296,20 @@ int atender_mem_free(uint32_t pid, uint32_t id_segmento){
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
             log_info(logger,"## El proceso (%d) ha realizado un MEM_FREE del segmento %d", pid, id_segmento);
+            return 1;
             break;
         }
         default:{
             log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", pid);
+            return -1;
             break;
         }
     }
 }
 
-//REVISAAAAAAAAR ESTA, por que? atte valen
+//REVISAAAAAAAAR ESTA ###########################################################################
 void atender_iniciar_proceso(t_pcb* proceso, char* path_instrucciones, uint32_t prioridad){
-    t_paquete* respuesta = crear_paquete(EXEC_PROCESO);
+    t_paquete* respuesta = crear_paquete(SYSCALL_OK);
 
     crear_proceso(path_instrucciones, prioridad, socket_km_servidor);
     
@@ -314,7 +317,8 @@ void atender_iniciar_proceso(t_pcb* proceso, char* path_instrucciones, uint32_t 
     eliminar_paquete(respuesta);
 }
 
-void atender_creacion_mutex(char* nombre_mutex){
+void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){
+    t_paquete* respuesta = crear_paquete(SYSCALL_OK);
     
     pthread_mutex_lock(&mutex_lista_pseudo_mutex);
     
@@ -336,7 +340,14 @@ void atender_creacion_mutex(char* nombre_mutex){
 
     log_info(logger, "Mutex %s creado", nombre_mutex);
 
+    enviar_paquete(respuesta, proceso->socket_cpu);
+    eliminar_paquete(respuesta);
 }
+
+/*#######################################################################################################################################################
+A PARTIR DE ACA FALTAN AGREGAR LOS PAQUETES PARA CPU EN LAS SYSCALLS, TENER EN CUETNA ESO PLS VALEN O KARLENE NO SE OLVIDEN QUE SI NO MUERE TODO
+#########################################################################################################################################################*/
+
 
 void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
 

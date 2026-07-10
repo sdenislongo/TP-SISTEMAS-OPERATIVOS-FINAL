@@ -22,4 +22,7 @@ void enviar_interrupcion_fin_quantum(uint32_t pid, int socket_cpu);
 
 bool proceso_sigue_en_exec(uint32_t pid, int socket_cpu);
 
+//----------------- Desalojo -----------------
+void desalojar_toda_cpu();
+
 #endif // CORTO_PLAZO_H
