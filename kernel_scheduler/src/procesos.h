@@ -17,7 +17,7 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad);
 
 void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM);
 
-void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM);
+bool enviar_proceso_nuevo(t_pcb* proceso, int socket_KM);
 
 //----------------Estados-----------------------
 
