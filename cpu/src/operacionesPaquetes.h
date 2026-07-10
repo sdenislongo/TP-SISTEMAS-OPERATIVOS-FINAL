@@ -16,6 +16,13 @@ extern uint32_t TAM_MAX_SEGMENTO;
 extern uint32_t numero_cpu;
 extern t_paquete* instruccion_fetch;
 extern sem_t semaforo_fetch;
+extern sem_t semaforo_contexto;
+extern sem_t semaforo_syscalls;
+extern bool desalojada;
+
+void desalojar_cpu();
+
+void alojar_cpu();
 
 void desempaquetar_contexto(t_paquete* paquete);
 
@@ -28,6 +35,8 @@ void pedir_contexto();
 void actualizar_contexto(t_paquete* elcontexto);
 
 void* recibir_interrupts(void* puntero_kernel_scheduler);
+
+void enviar_acknowledgement();
 
 void check_interrupts();
 

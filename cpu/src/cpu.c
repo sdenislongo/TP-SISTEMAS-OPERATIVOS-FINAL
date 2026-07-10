@@ -13,6 +13,8 @@ t_queue* cola_interrupts;
 pthread_mutex_t mutex_cola_interrupts;
 pthread_mutex_t mutex_lista_memoria;
 sem_t semaforo_fetch;
+sem_t semaforo_contexto;
+sem_t semaforo_syscalls;
 t_list* lista_de_segmentos;
 t_list* lista_de_memory_sticks; 
 uint32_t TAM_MAX_SEGMENTO;
@@ -208,7 +210,7 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
 }
 
 void execute(t_instruccion* instruccion){
-    bool exploto = false;
+    bool exiteo = false;
     switch(instruccion->opcode){
         case NOOP:
             break;
@@ -226,7 +228,8 @@ void execute(t_instruccion* instruccion){
             registros->PC--;
             break;
         case MUTEX_LOCK:
-        desalojar_cpu();
+            desalojada = true; //desalojo preeventivo de mi lado para que no siga ejecutando y reviente todo
+            // mutex lock espera a recibir del KS mutex no bloqueado o desalojar.
         case MUTEX_CREATE:
         case MUTEX_UNLOCK:
             mutex(instruccion->valor1, instruccion->size1, instruccion->opcode);
@@ -237,41 +240,48 @@ void execute(t_instruccion* instruccion){
             break;
         case MEM_ALLOC:
             mem_alloc(*(uint32_t*)instruccion->valor1, *(uint32_t*)instruccion->valor2);
-            registros->PC++;
-            guardar_contexto();
-            pedir_contexto();
-            registros->PC--;
             break;
         case MEM_FREE:
             mem_free(*(uint32_t*)instruccion->valor1);
-            guardar_contexto();
-            pedir_contexto();
             break;
         case SLEEP:
             sleep_syscall(*(uint32_t*)instruccion->valor1);
-            desalojar_cpu();
+            desalojada = true; //desalojo preeventivo de mi lado para que no siga ejecutando y reviente todo
+            // tarde o temprano va a recibir del KS desalojar
             break;
         case INIT_PROC:
             init_proc(instruccion->valor1, instruccion->size1, *(uint32_t*)instruccion->valor2);
             break;
         case EXIT:
             exit_syscall("EXIT");
-            desalojar_cpu();
+            exiteo = true; 
             break;
         case MOV_IN:
-            exploto = mov_in(instruccion->valor1, instruccion->size1);
+            exiteo = mov_in(instruccion->valor1, instruccion->size1);
             break;
          case MOV_OUT:
-            exploto = mov_out(instruccion->valor1, instruccion->size1);
+            exiteo = mov_out(instruccion->valor1, instruccion->size1);
             break;
          case COPY_MEM:
-            exploto = copy_mem(instruccion->valor1, instruccion->size1);
+            exiteo = copy_mem(instruccion->valor1, instruccion->size1);
             break;
         default:
             break;
     };
-    if (exploto) desalojar_cpu();
+
+    if (instruccion->opcode >= MUTEX_CREATE) sem_wait(&semaforo_syscalls);  //es una syscall
+    if (exiteo){
+        desalojada = true;
+    }
+    else{
     registros->PC++;
+    if (instruccion->opcode == MEM_ALLOC || MEM_FREE){ //hay que actualizar la tabla de segmentos
+        guardar_contexto();
+        pedir_contexto();
+        sem_wait(&semaforo_contexto);
+    }
+    }
+    
 }
 
 int main(int argc, char* argv[]) {
@@ -317,10 +327,12 @@ int main(int argc, char* argv[]) {
         recibir_tam_max_seg(conexion_kernel_memory);
         recibir_pid_inicial(conexion_kernel_scheduler);
 
-    //inicializar mutex
+    //inicializar semaforos
         pthread_mutex_init(&mutex_cola_interrupts, NULL);
         pthread_mutex_init(&mutex_lista_memoria, NULL);
         sem_init(&semaforo_fetch, 0, 0);
+        sem_init(&semaforo_syscalls, 0, 0);
+        sem_init(&semaforo_contexto, 0, 0);
 
 
     //inicializar hilos

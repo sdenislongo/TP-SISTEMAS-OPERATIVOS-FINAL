@@ -51,14 +51,6 @@ void segfault(char* str){
     log_error(logger, "## PID: %d - SEGMENTATION FAULT - %s", PID, str);
 }
 
-void desalojar_cpu(){
-    desalojada = true;
-}
-
-void alojar_cpu(){
-    desalojada = false;
-}
-
 t_memory_stick* buscar_memory_stick(uint32_t dir_fisica_global) {
     for (int i = 0; i < list_size(lista_de_memory_sticks); i++) {
 

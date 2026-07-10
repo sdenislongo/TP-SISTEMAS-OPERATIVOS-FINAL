@@ -1,7 +1,14 @@
 #include "operacionesPaquetes.h"
 #include "operacionesMemoria.h"
 
+void desalojar_cpu(){
+    guardar_contexto();
+    desalojada = true;
+}
 
+void alojar_cpu(){
+    desalojada = false;
+}
 
 void desempaquetar_contexto(t_paquete* paquete){
     void* stream = paquete->buffer->stream;
@@ -90,9 +97,18 @@ void* recibir_interrupts(void* puntero_kernel_scheduler){
     while(1){
    t_paquete* interrupcion = recibir_paquete(conexion_kernel_scheduler);
    log_info(logger, "## Interrupción recibida");
+   // TIENE QUE ATENDER SI O SI LOS SYSCALL OK PARA QUE CONTINUE LA EJECUCION
+   if (interrupcion->codigo_operacion == SYSCALL_OK){
+    sem_post(&semaforo_syscalls);
+    eliminar_paquete(interrupcion);
+    enviar_acknowledgement();
+   }
+
+   else{
    pthread_mutex_lock(&mutex_cola_interrupts);
    queue_push(cola_interrupts, (void*)interrupcion);
    pthread_mutex_unlock(&mutex_cola_interrupts);
+   } 
    }
    return NULL;
 }
@@ -116,11 +132,14 @@ void atender_interrupts(t_paquete* paquete_interrupt){
         alojar_cpu();
     case MUTEX_NO_BLOQUEADO:
         alojar_cpu();
-        break;
     default:
         break;
    }
    eliminar_paquete(paquete_interrupt);
+    enviar_acknowledgement();
+}
+
+void enviar_acknowledgement(){
    t_paquete* acknowledgement = crear_paquete(INTERRUPTION_ACK);
    agregar_a_paquete(acknowledgement, &PID, sizeof(PID));
    enviar_paquete(acknowledgement, conexion_kernel_scheduler);
@@ -129,9 +148,9 @@ void atender_interrupts(t_paquete* paquete_interrupt){
 
 void context_switch(t_paquete* paquete_interrupt){
     void* stream = paquete_interrupt->buffer->stream;
-    guardar_contexto(conexion_kernel_memory);
     memcpy(&PID, stream, sizeof(uint32_t));
-    pedir_contexto(conexion_kernel_memory);
+    pedir_contexto();
+    sem_wait(&semaforo_contexto);
 }
 
 void recibir_pid_inicial(){
@@ -156,6 +175,7 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
     switch (paquete_km->codigo_operacion){
         case CONTEXTO_RESP:{
             actualizar_contexto(paquete_km);
+            sem_post(&semaforo_contexto);
             break;
         }
         case LISTA_MS:{

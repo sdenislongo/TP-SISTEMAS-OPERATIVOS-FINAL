@@ -82,8 +82,8 @@ typedef enum {
     SUM,
     SUB,
     JNZ,
-    // Syscalls CPU -> KS
     COPY_MEM,
+    // Syscalls CPU -> KS
     MUTEX_CREATE,
     MUTEX_LOCK,
     MUTEX_UNLOCK,
