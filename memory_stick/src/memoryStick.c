@@ -24,13 +24,13 @@ int main(int argc, char* argv[]) {
     }
     
     //cambiamos el segundo argumento a un numero entero para usarlo como tamanio de memoria
-    uint32_t tamanio = atoi(argv[2]);
-    
-    //Validamos que venga un tamanio de memoria correcto 
+    int tamanio = atoi(argv[2]);
+
+    //Validamos que venga un tamanio de memoria correcto
     if(tamanio <= 0){
         fprintf(stderr, "El tamanio debe ser un numero mayor a 0\n");
         return EXIT_FAILURE;
-    }   
+    }
 
     // Inicializar configuración y logs
     inicializar_configuracion(argv[1]);
@@ -138,15 +138,16 @@ void escuchar_pedidos_memoria(int socket_cliente, char* nombre_cliente) {
         int cod_op = recibir_operacion(socket_cliente);
 
         switch (cod_op) {
-            case LEER_MEMORIA:
+            case LEER_MS:
                 atender_lectura_memoria(socket_cliente);
                 break;
 
-            case ESCRIBIR_MEMORIA:
+            case ESCRIBIR_MS:
                 atender_escritura_memoria(socket_cliente);
                 break;
 
             case -1:
+                // recibir_operacion ya cerro el socket, no hay que cerrarlo de nuevo
                 log_info(logger, "%s desconectado", nombre_cliente);
                 return;
 
@@ -226,14 +227,15 @@ int conectar_a_kernel_memory(void) {
 }
 
 void enviar_datos_memory_stick(int socket_kernel_memory) {
+    uint32_t tamanio = (uint32_t)tamanio_memoria;
+
+    // Kernel Memory lee el tamanio con un recv crudo, antes de leer el paquete
+    send(socket_kernel_memory, &tamanio, sizeof(uint32_t), 0);
+
     t_paquete* paquete = crear_paquete(PAQUETE);
 
-    uint32_t tamanio = (uint32_t)tamanio_memoria;
     uint32_t tamanio_ip = strlen(ip_memory_stick) + 1;
     uint32_t tamanio_puerto = strlen(puerto_memory_stick) + 1;
-
-    //Mando el tamaño de memoria
-    agregar_a_paquete(paquete, &tamanio, sizeof(uint32_t));
 
     //Mando el tamaño de la IP
     agregar_a_paquete(paquete, &tamanio_ip, sizeof(uint32_t));
