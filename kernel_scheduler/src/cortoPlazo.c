@@ -15,8 +15,30 @@ void* planificador_corto_plazo(void* arg)
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
 
     while (1) {
-        // FIFO y RR hacen su propio sem_wait/obtener_cpu_libre puertas adentro,
-        // asi que este hilo solo elige el algoritmo y no debe tocar los semaforos.
+        // Esperamos hasta que haya al menos un proceso READY. SI
+        sem_wait(&sem_ready);
+
+        // Esperamos hasta que haya una CPU libre.
+        sem_wait(&sem_cpus_libres);
+
+        // Tomamos una CPU libre.
+        int socket_cpu = obtener_cpu_libre();
+
+        if (socket_cpu == -1) {
+            log_warning(logger, "No hay CPU libre aunque sem_cpus_libres fue liberado");
+            continue;
+        }
+
+        // SE DEJA DE PLANIFICAR SI HAY COMPACTACION
+
+        pthread_mutex_lock(&mutex_compactacion);
+        pthread_mutex_unlock(&mutex_compactacion);
+
+        /////////////////////////////////////////////
+
+        sem_wait(&sem_termino_planificar);
+
+        // Seleccionamos el próximo proceso según el algoritmo configurado.
         if (strcmp(algoritmo, "FIFO") == 0) {
             planificar_FIFO(socket_cpu, 0);
         }
