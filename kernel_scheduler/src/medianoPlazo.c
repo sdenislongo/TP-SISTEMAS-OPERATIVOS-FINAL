@@ -3,7 +3,6 @@
 #include <sys/time.h>
 
 void* controlar_suspension_bloqueo(void* arg);
-uint64_t obtener_tiempo_ms(void);
 bool comparar_suspendidos(void* a, void* b);
 bool solicitar_suspension_kernel_memory(t_pcb* proceso);
 bool solicitar_desuspension_kernel_memory(t_pcb* proceso);
@@ -227,8 +226,8 @@ bool comparar_suspendidos(void* a, void* b)
     return proceso_a->PID < proceso_b->PID;
 }
 
-//convertir el tiempo en mili segundos 
-static uint64_t obtener_tiempo_ms(void)
+//convertir el tiempo actual a milisegundos, usado para timestamps de suspension
+uint64_t obtener_tiempo_actual_ms(void)
 {
     struct timeval tiempo_actual;
     gettimeofday(&tiempo_actual, NULL);
