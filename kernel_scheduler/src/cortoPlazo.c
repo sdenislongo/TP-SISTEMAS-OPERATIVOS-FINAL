@@ -15,7 +15,7 @@ void* planificador_corto_plazo(void* arg)
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
 
     while (1) {
-        // Esperamos hasta que haya al menos un proceso READY.
+        // Esperamos hasta que haya al menos un proceso READY. SI
         sem_wait(&sem_ready);
 
         // Esperamos hasta que haya una CPU libre.
