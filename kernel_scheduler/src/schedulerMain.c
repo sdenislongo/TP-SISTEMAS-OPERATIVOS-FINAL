@@ -51,7 +51,7 @@ sem_t sem_finalizo_io_stdin;
 sem_t sem_finalizo_io_stdout;
 sem_t sem_finalizo_io_sleep;
 
-sem_t sem_termino_planificar;
+sem_t sem_puede_planificar;
 
 
 int main(int argc, char* argv[]) {

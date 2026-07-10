@@ -15,7 +15,7 @@ void* planificador_corto_plazo(void* arg)
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
 
     while (1) {
-        // Esperamos hasta que haya al menos un proceso READY. SI
+        // Esperamos hasta que haya al menos un proceso READY.
         sem_wait(&sem_ready);
 
         // Esperamos hasta que haya una CPU libre.
@@ -29,16 +29,13 @@ void* planificador_corto_plazo(void* arg)
             continue;
         }
 
-        // SE DEJA DE PLANIFICAR SI HAY COMPACTACION
-
-        pthread_mutex_lock(&mutex_compactacion);
-        pthread_mutex_unlock(&mutex_compactacion);
-
-        /////////////////////////////////////////////
-
-        sem_wait(&sem_termino_planificar);
+        // Tomamos el permiso de planificar: si hay una compactacion en curso,
+        // quien la inicio ya tomo este semaforo y nos quedamos esperando aca
+        // hasta que la libere al terminar.
+        sem_wait(&sem_puede_planificar);
 
         // Seleccionamos el próximo proceso según el algoritmo configurado.
+        // Todas las ramas reusan la misma CPU ya obtenida arriba.
         if (strcmp(algoritmo, "FIFO") == 0) {
             planificar_FIFO(socket_cpu, 0);
         }
@@ -46,22 +43,14 @@ void* planificador_corto_plazo(void* arg)
             planificar_RR(socket_cpu, 0);
         }
         else if (strcmp(algoritmo, "CMN") == 0) {
-            // CMN necesita saber que CPU quedo libre para evaluar el desalojo entre colas
-            sem_wait(&sem_ready);
-            sem_wait(&sem_cpus_libres);
-
-            int socket_cpu = obtener_cpu_libre();
-
-            if (socket_cpu == -1) {
-                log_warning(logger, "No hay CPU libre aunque sem_cpus_libres fue liberado");
-                continue;
-            }
-
             planificar_CMN(socket_cpu);
         }
         else {
             log_error(logger, "Algoritmo de planificación no soportado: %s", algoritmo);
         }
+
+        // Devolvemos el permiso para que otra vuelta (u otra compactacion) pueda tomarlo
+        sem_post(&sem_puede_planificar);
     }
 
     return NULL;

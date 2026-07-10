@@ -131,8 +131,9 @@ void inicializar_estructuras_planificador(void)
     sem_init(&sem_finalizo_io_stdout, 0, 0);
     sem_init(&sem_finalizo_io_sleep, 0, 0);
 
-    // Semaforo auxiliar de compactacion
-    sem_init(&sem_termino_planificar, 0, 0);
+    // Arranca en 1 (habilitado): la compactacion lo toma para pausar la
+    // planificacion y lo devuelve al terminar, sin que nadie mas lo espere primero
+    sem_init(&sem_puede_planificar, 0, 1);
 
     log_info(logger, "Planificador inicializado - Colas, listas, mutex y semaforos creados");
 }

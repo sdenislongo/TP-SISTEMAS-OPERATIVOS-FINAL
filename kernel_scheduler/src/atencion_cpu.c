@@ -253,25 +253,26 @@ int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
             break;
         }
         case INICIAR_COMPACTACION:{
-            
-            pthread_mutex_lock(&mutex_compactacion);
-            sem_wait(&sem_termino_planificar);
+            // Tomamos el permiso de planificar: nadie mas puede planificar
+            // hasta que lo devolvamos al terminar la compactacion.
+            sem_wait(&sem_puede_planificar);
 
             desalojar_toda_cpu();
 
             t_paquete* paquete_cpus_desalojadas = crear_paquete(CPUS_DESALOJADAS);
             enviar_paquete(paquete_cpus_desalojadas, socket_km_servidor);
             eliminar_paquete(paquete_cpus_desalojadas);
-            
+
             log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC creando el segmento %d de tamanio %d", pid, id_segmento, tamanio);
 
             t_paquete* respuesta_km_compactacion = recibir_paquete(socket_km_servidor);
             if(respuesta_km_compactacion->codigo_operacion == FIN_COMPACTACION){
-                pthread_mutex_unlock(&mutex_compactacion);
-                sem_post(&sem_termino_planificar);
+                // Devolvemos el permiso: corto plazo puede volver a planificar
+                sem_post(&sem_puede_planificar);
             }
             else{
                 log_error(logger, "No se ha recibido una respuesta correcta del Kernel Memory al finalizar compactacion");
+                sem_post(&sem_puede_planificar); // devolvemos igual el permiso para no dejar el sistema colgado
                 return EXIT_FAILURE;
             }
             break;

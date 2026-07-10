@@ -42,7 +42,9 @@ extern sem_t sem_finalizo_io_stdin;
 extern sem_t sem_finalizo_io_stdout;
 extern sem_t sem_finalizo_io_sleep;
 
-extern sem_t sem_termino_planificar;
+// Permiso para planificar: arranca en 1 (habilitado). La compactacion lo toma
+// con sem_wait antes de desalojar CPUs y lo devuelve con sem_post al terminar.
+extern sem_t sem_puede_planificar;
 
 // Lista de pseudo mutex
 extern t_list* lista_pseudo_mutex;
@@ -61,7 +63,6 @@ extern pthread_mutex_t mutex_lista_pseudo_mutex;
 //-----------Semáforos---------------------
 extern sem_t sem_new;
 extern sem_t sem_ready;
-extern sem_t sem_termino_planificar;
 
 // ------------------ Funciones de inicialización -----------------------
 
