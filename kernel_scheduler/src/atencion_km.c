@@ -1,5 +1,6 @@
 #include "atencion_km.h"
 #include "schedulerMain.h"
+#include "medianoPlazo.h"
 
 pthread_mutex_t mutex_km;
 
@@ -64,6 +65,8 @@ static void* atender_KM(void* arg)
             // Avisos de KM: los resuelve el propio hilo lector, sin pasar por la casilla
             case NUEVA_MEMORIA:
                 log_debug(logger, "## KM avisó que hay más memoria disponible");
+                // Hay mas memoria: reintentamos des-suspender candidatos en SUSP. READY
+                intentar_desuspender_suspendidos();
                 break;
             case MEMORIA_CORRUPTA:
                 log_error(logger, "## KM avisó memoria corrupta - Blue Screen of Death (BSOD)");
@@ -73,6 +76,8 @@ static void* atender_KM(void* arg)
                 break;
             case FIN_COMPACTACION:
                 log_debug(logger, "## KM avisó fin de compactación - se reanuda la planificación");
+                // Termino la compactacion: puede haberse liberado espacio contiguo, reintentamos
+                intentar_desuspender_suspendidos();
                 break;
             default:
                 // No es un aviso: es la respuesta al unico pedido pendiente (mutex_km lo garantiza)

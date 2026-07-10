@@ -38,19 +38,17 @@ int main(int argc, char* argv[]) {
     
     log_info(logger, "Iniciando Memory Stick con tamanio: %d bytes", tamanio);
 
-    // Reservar memoria e inicializar memory stick
+    // Pasos 1 y 2 del enunciado: leer el tamanio y reservar memoria con malloc()
     inicializar_memory_stick(tamanio);
 
-    // Conectar a Kernel Memory
+    // Paso 3: conectarse a Kernel Memory (handshake + envio de tamanio/IP/puerto)
     int socket_kernel_memory = conectar_a_kernel_memory();
-
-    // Enviar tamanio de memoria a Kernel Memory
     enviar_datos_memory_stick(socket_kernel_memory);
 
-    // Dejo un hilo escuchando si Kernel Memory quiere leer o escribir memoria
+    // Paso 4: recien con la conexion a KM ya establecida, esperamos conexiones de CPUs
     iniciar_hilo_kernel_memory(socket_kernel_memory);
 
-    //iniciar servidor para CPUs
+    // Paso 5: atender pedidos de lectura/escritura de CPUs o Kernel Memory
     iniciar_servidor_cpus();
 
     //Liberar recursos al finalizar

@@ -94,17 +94,14 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             (tamanio = tamanio a leer, direccion_logica = direccion logica fisica) */
 
     // -------- Recibir paquete de kernel memory con los datos que debo enviar a IO ---------------------------------------------------
-<<<<<<< HEAD
             t_paquete* paquete_datos_stdout_km = enviar_y_esperar_km(paquete_a_kernel_memory); // Recibo PID, Tamanio de cadena y cadena (en ese orden)
             verificar_paquete(paquete_datos_stdout_km, MEMORIA_OK);
-            enviar_paquete(paquete_datos_stdout_km, socket_cliente);
-=======
-            t_paquete* paquete_datos_stdout_km = recibir_paquete(socket_km_servidor); // Recibo PID, Tamanio de cadena y cadena (en ese orden)
-            verificar_paquete(paquete_datos_stdout_km, LECTURA_STDOUT);
             enviar_paquete(paquete_datos_stdout_km, socket_io);
+            eliminar_paquete(paquete_datos_stdout_km);
 
-                // HAGO ALGO CON EL PAQUETE?
-
+    // --------- Esperar respuesta de IO -------------------------------------------------------------------------------------------
+            t_paquete* paquete_respuesta = recibir_paquete(socket_io);
+            verificar_paquete(paquete_respuesta, IO_FINALIZADA);
             eliminar_paquete(paquete_respuesta);
 
             //Al finalizar la IO se desbloquea el proceso
