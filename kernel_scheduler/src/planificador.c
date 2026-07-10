@@ -1,6 +1,7 @@
 #include "planificador.h"
 #include "largoPlazo.h"
 #include "cortoPlazo.h"
+#include "medianoPlazo.h"
 #include "procesos.h"
 #include "schedulerMain.h"
 
@@ -8,6 +9,11 @@ bool esCMN;
 
 int cantidad_colas_ready = 1;
 char** algoritmos_colas_cmn = NULL;
+
+// Definicion real de las estructuras de mediano plazo (suspension)
+t_list* lista_susp_ready;
+t_list* lista_susp_block;
+pthread_mutex_t mutex_suspension;
 
 void iniciar_hilos_planificadores(void)
 {
@@ -81,9 +87,13 @@ void inicializar_estructuras_planificador(void)
         log_debug(logger, "READY[0] creada para algoritmo %s", algoritmo_planificacion);
     }
 
-    //listas de estados 
+    //listas de estados
     lista_exec = list_create();
     lista_block = list_create();
+
+    // Listas de mediano plazo (suspension)
+    lista_susp_ready = list_create();
+    lista_susp_block = list_create();
 
     // Colas/listas auxiliares
     cola_io = queue_create();
@@ -95,6 +105,7 @@ void inicializar_estructuras_planificador(void)
     pthread_mutex_init(&mutex_ready, NULL);
     pthread_mutex_init(&mutex_exec, NULL);
     pthread_mutex_init(&mutex_block, NULL);
+    pthread_mutex_init(&mutex_suspension, NULL);
 
     // Mutex auxiliares
     pthread_mutex_init(&mutex_cola_io, NULL);
@@ -239,6 +250,9 @@ void pasar_exec_a_block(t_pcb* proceso)
     //agregamos el proceso a la lista de block
     list_add(lista_block, proceso);
     pthread_mutex_unlock(&mutex_block);
+
+    //arrancamos el timer de mediano plazo por si el bloqueo supera SUSPENSION_TIMEOUT
+    iniciar_hilo_suspension_bloqueo(proceso);
 }
 
 void pasar_block_a_ready(t_pcb* proceso)
@@ -256,6 +270,67 @@ void pasar_block_a_ready(t_pcb* proceso)
 
     log_debug(logger, "PID %u removido de lista BLOCK - Tamaño lista BLOCK: %d", proceso->PID, list_size(lista_block));
 
+    agregar_ready(proceso);
+}
+
+void pasar_block_a_susp_block(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede pasar BLOCK -> SUSP. BLOCK: proceso NULL");
+        return;
+    }
+
+    // sacamos el proceso de la lista de block
+    pthread_mutex_lock(&mutex_block);
+    list_remove_element(lista_block, proceso);
+    pthread_mutex_unlock(&mutex_block);
+
+    // guardamos el instante de suspension para desempatar en mediano plazo
+    proceso->instante_suspendido_ms = obtener_tiempo_actual_ms();
+
+    cambiar_estado(proceso, ESTADO_SUSP_BLOCK);
+
+    // lo agregamos a la lista de suspendidos bloqueados
+    pthread_mutex_lock(&mutex_suspension);
+    list_add(lista_susp_block, proceso);
+    pthread_mutex_unlock(&mutex_suspension);
+}
+
+void pasar_susp_block_a_susp_ready(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede pasar SUSP. BLOCK -> SUSP. READY: proceso NULL");
+        return;
+    }
+
+    // sacamos el proceso de la lista de suspendidos bloqueados
+    pthread_mutex_lock(&mutex_suspension);
+    list_remove_element(lista_susp_block, proceso);
+    pthread_mutex_unlock(&mutex_suspension);
+
+    cambiar_estado(proceso, ESTADO_SUSP_READY);
+
+    // lo agregamos a la lista de suspendidos listos, a la espera de memoria
+    pthread_mutex_lock(&mutex_suspension);
+    list_add(lista_susp_ready, proceso);
+    pthread_mutex_unlock(&mutex_suspension);
+}
+
+void pasar_susp_ready_a_ready(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        log_error(logger, "No se puede pasar SUSP. READY -> READY: proceso NULL");
+        return;
+    }
+
+    // sacamos el proceso de la lista de suspendidos listos
+    pthread_mutex_lock(&mutex_suspension);
+    list_remove_element(lista_susp_ready, proceso);
+    pthread_mutex_unlock(&mutex_suspension);
+
+    cambiar_estado(proceso, ESTADO_READY);
+
+    // lo agregamos a la cola de ready, ya con memoria confirmada por KM
     agregar_ready(proceso);
 }
 
