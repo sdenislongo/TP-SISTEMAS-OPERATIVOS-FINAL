@@ -48,21 +48,23 @@ void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socke
     }
     
     // Enviamos PID + path a KM para que cree el contexto del proceso
-    enviar_proceso_nuevo(proceso, socket_KM);
+    if(!enviar_proceso_nuevo(proceso, socket_KM)){
+        log_error(logger, "## (%u) No se ha podido crear el proceso, error en memoria", proceso->PID);
+        return;
+    }
 
-    //envio el proceso al final de la cola de new
+    // Envio el proceso al final de la cola de new
     agregar_new(proceso);
-
     log_info(logger, "## (%u) Se crea el proceso - Estado: NEW", proceso->PID);
 
 }
 
-//Funcion enviar proceso a KM 
-void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
+// Funcion enviar proceso a KM 
+bool enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
 {
     if (proceso == NULL) {
         log_error(logger, "No se puede enviar proceso nuevo a KM: PCB NULL");
-        return;
+        return false;
     }
 
     t_paquete* paquete = crear_paquete(CREAR_PROCESO);
@@ -71,7 +73,6 @@ void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
     log_debug(logger, "PID agregado al paquete CREAR_PROCESO - PID: %u", proceso->PID);
 
     uint32_t len_path = strlen(proceso->path_proceso) + 1;
-    agregar_a_paquete(paquete, &len_path, sizeof(uint32_t));
 
     agregar_a_paquete(paquete, proceso->path_proceso, len_path);
     log_debug(logger, "Path agregado al paquete CREAR_PROCESO - Path: %s - Tamaño: %zu", proceso->path_proceso, proceso->tamanio_path);
@@ -86,8 +87,13 @@ void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
     t_paquete* respuesta_creacion = recibir_paquete(socket_KM);
     if(respuesta_creacion->codigo_operacion != MEMORIA_OK){
         log_error(logger, "No se ha podido crear el proceso");
-        return EXIT_FAILURE;
+        eliminar_paquete(respuesta_creacion);
+        return false;
     }
+
+    eliminar_paquete(respuesta_creacion);
+
+    return true;
 }
 
 //Cambiar el Estado del proceso 
