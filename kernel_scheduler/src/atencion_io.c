@@ -27,7 +27,7 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             pthread_mutex_unlock(&mutex_cola_io_stdin);
 
             t_paquete* paquete_a_io = crear_paquete(DATA_IO);
-            agregar_a_paquete(paquete_a_io, &data_stdin->pid, sizeof(uint32_t));
+            agregar_a_paquete(paquete_a_io, &data_stdin->proceso->PID, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_io, &data_stdin->tamanio, sizeof(uint32_t));
             enviar_paquete(paquete_a_io, socket_io);
             /* Le manda al IO el tamanio a leer y la direccion logica fisica
@@ -63,7 +63,9 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             eliminar_paquete(paquete_resultados_a_km);
             free(cadena_escrita);   
 
-            sem_post(&sem_finalizo_io_stdin);
+            //Al finalizar la IO se desbloquea el proceso
+            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_stdin->proceso->PID); // Aca hay que evaluar si esta suspendido o no
+            pasar_block_a_ready(data_stdin->proceso);
 
             free(data_stdin);
             break;
@@ -85,7 +87,7 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
     // -------- Enviar paquete a kernel memory para leer de memoria la cadena que debo enviar a IO ---------------------------------------------------
             
             t_paquete* paquete_a_kernel_memory = crear_paquete(LECTURA_STDOUT);
-            agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->pid, sizeof(uint32_t));
+            agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->proceso->PID, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->direccion_logica, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->tamanio, sizeof(uint32_t));
             enviar_paquete(paquete_a_kernel_memory, socket_km_servidor);
@@ -108,8 +110,9 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
 
             eliminar_paquete(paquete_respuesta);
 
-            sem_post(&sem_finalizo_io_stdout);
-
+            //Al finalizar la IO se desbloquea el proceso
+            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_stdout->proceso->PID); // Aca hay que evaluar si esta suspendido o no
+            pasar_block_a_ready(data_stdout->proceso);
             free(data_stdout);
             break;
         }
@@ -126,7 +129,7 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             pthread_mutex_unlock(&mutex_cola_io_sleep);
 
             t_paquete* paquete_sleep = crear_paquete(DATA_IO);
-            agregar_a_paquete(paquete_sleep, &data_sleep->pid, sizeof(uint32_t));
+            agregar_a_paquete(paquete_sleep, &data_sleep->proceso->PID, sizeof(uint32_t));
             agregar_a_paquete(paquete_sleep, &data_sleep->milisegundos, sizeof(uint32_t));
             enviar_paquete(paquete_sleep, socket_io);
             eliminar_paquete(paquete_sleep);
@@ -135,8 +138,9 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             verificar_paquete(paquete_respuesta, IO_FINALIZADA);
             eliminar_paquete(paquete_respuesta); 
 
-            sem_post(&sem_finalizo_io_sleep);
-
+            //Al finalizar la IO se desbloquea el proceso
+            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_sleep->proceso->PID); // Aca hay que evaluar si esta suspendido o no
+            pasar_block_a_ready(data_sleep->proceso);
             free(data_sleep);
             break;  
         }

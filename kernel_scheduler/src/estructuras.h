@@ -31,7 +31,7 @@ typedef struct {
 
 typedef struct {
     tipo_de_io tipo;       // SLEEP, STDIN, STDOUT
-    uint32_t pid;
+    t_pcb* proceso;
     uint32_t milisegundos;   // para SLEEP
     uint32_t tamanio;        // para STDIN/STDOUT
     uint32_t direccion_logica;
