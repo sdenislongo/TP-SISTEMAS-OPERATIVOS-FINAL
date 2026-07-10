@@ -1,0 +1,13 @@
+#ifndef MEDIANO_PLAZO_H
+#define MEDIANO_PLAZO_H
+
+#include "planificador.h"
+#include "schedulerMain.h"
+
+void iniciar_hilo_suspension_bloqueo(t_pcb* proceso);
+void finalizar_bloqueo_proceso(t_pcb* proceso);
+void intentar_desuspender_suspendidos(void);
+void desalojar_cpus_para_compactacion(void);
+uint64_t obtener_tiempo_actual_ms(void);
+
+#endif

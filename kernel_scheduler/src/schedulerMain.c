@@ -3,6 +3,7 @@
 #include "atencion_io.h"
 #include "estructuras.h"
 #include "planificador.h"
+#include "atencion_km.h"
 
 // --- DECLARACIÓN REAL DE LAS VARIABLES GLOBALES ---
 
@@ -68,6 +69,10 @@ int main(int argc, char* argv[]) {
 
     // Conectarnos con Kernel Memory, hacer handshake y validar la conexión
     conexionKernelMemory();
+
+    // Hilo unico que lee el socket de KM: despacha avisos espontaneos y
+    // entrega respuestas de pedidos a quien las esta esperando
+    iniciar_hilo_atencion_km();
 
     // Iniciar el servidor del Kernel Scheduler para aceptar conexiones de CPUs e IOs
     iniciarServidorScheduler();

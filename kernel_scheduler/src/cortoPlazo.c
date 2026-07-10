@@ -15,30 +15,8 @@ void* planificador_corto_plazo(void* arg)
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
 
     while (1) {
-        // Esperamos hasta que haya al menos un proceso READY.
-        sem_wait(&sem_ready);
-
-        // Esperamos hasta que haya una CPU libre.
-        sem_wait(&sem_cpus_libres);
-
-        // Tomamos una CPU libre.
-        int socket_cpu = obtener_cpu_libre();
-
-        if (socket_cpu == -1) {
-            log_warning(logger, "No hay CPU libre aunque sem_cpus_libres fue liberado");
-            continue;
-        }
-
-        // SE DEJA DE PLANIFICAR SI HAY COMPACTACION
-
-        pthread_mutex_lock(&mutex_compactacion);
-        pthread_mutex_unlock(&mutex_compactacion);
-
-        /////////////////////////////////////////////
-
-        sem_wait(&sem_termino_planificar);
-
-        // Seleccionamos el próximo proceso según el algoritmo configurado.
+        // FIFO y RR hacen su propio sem_wait/obtener_cpu_libre puertas adentro,
+        // asi que este hilo solo elige el algoritmo y no debe tocar los semaforos.
         if (strcmp(algoritmo, "FIFO") == 0) {
             planificar_FIFO(socket_cpu, 0);
         }
@@ -46,35 +24,22 @@ void* planificador_corto_plazo(void* arg)
             planificar_RR(socket_cpu, 0);
         }
         else if (strcmp(algoritmo, "CMN") == 0) {
+            // CMN necesita saber que CPU quedo libre para evaluar el desalojo entre colas
+            sem_wait(&sem_ready);
+            sem_wait(&sem_cpus_libres);
+
+            int socket_cpu = obtener_cpu_libre();
+
+            if (socket_cpu == -1) {
+                log_warning(logger, "No hay CPU libre aunque sem_cpus_libres fue liberado");
+                continue;
+            }
+
             planificar_CMN(socket_cpu);
         }
         else {
             log_error(logger, "Algoritmo de planificación no soportado: %s", algoritmo);
-            devolver_cpu_libre(socket_cpu);
-            continue;
         }
-        sem_post(&sem_termino_planificar);
-
-        /*
-        // Si por alguna inconsistencia el semáforo despertó pero no encontramos proceso,
-        // devolvemos la CPU para no perderla.
-        if (proceso == NULL) {
-            log_warning(logger, "No se encontró proceso para planificar");
-            devolver_cpu_libre(socket_cpu);
-            continue;
-        }
-
-        log_debug(logger, "Corto plazo seleccionó PID %u - CPU socket %d - Usa quantum: %s", proceso->PID, socket_cpu, usa_quantum ? "SI" : "NO");
-
-        // Pasamos READY -> EXEC y enviamos el proceso a CPU.
-        pasar_ready_a_exec(proceso, socket_cpu);
-
-        // Si el algoritmo elegido requiere quantum, iniciamos el contador RR.
-        if (usa_quantum) {
-            iniciar_quantum_rr(proceso);
-        }*/ 
-
-        // ESO DE ARRIBA NO SE QUE ES KARLENE 
     }
 
     return NULL;
@@ -134,7 +99,7 @@ int planificar_CMN(int socket_cpu){
     char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
     bool hay_desalojo_entre_colas;
 
-    if (strcmp(desalojo_entre_colas, "TRUE") == 0) hay_desalojo_entre_colas = true;
+    if (strcmp(desalojo_entre_colas, "TRUE") == 0) hay_desalojo_entre_colas = true; // strcmp devuelve 0 si son iguales
     else if (strcmp(desalojo_entre_colas, "FALSE") == 0) hay_desalojo_entre_colas = false;
     else {
         log_error(logger, "No hay un valor valido en QUEUE_PREEMPTION");
@@ -146,15 +111,14 @@ int planificar_CMN(int socket_cpu){
 
     for(int i = 0; i<cantidad_colas; i++){
         char* algoritmo_actual = lista_algoritmos_CMN[i];
-        if (strcmp(algoritmo_actual, "FIFO")){
+        if (strcmp(algoritmo_actual, "FIFO") == 0){
             se_planifico = planificar_FIFO(socket_cpu, i);
         }
-        else if (strcmp(algoritmo_actual, "RR")) {
+        else if (strcmp(algoritmo_actual, "RR") == 0) {
             se_planifico = planificar_RR(socket_cpu, i);
         }
         else {
             log_error(logger, "No hay un valor valido en la lista de algoritmos de CMN");
-            return EXIT_FAILURE;
         }
 
         if(se_planifico) break;

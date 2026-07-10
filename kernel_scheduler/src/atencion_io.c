@@ -5,6 +5,7 @@
 #include "procesos.h"
 #include "planificador.h"
 #include "estructuras.h"
+#include "atencion_km.h"
 
 void atender_IO(tipo_de_io tipo_io, int socket_io){
 
@@ -89,22 +90,18 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             t_paquete* paquete_a_kernel_memory = crear_paquete(LECTURA_STDOUT);
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->proceso->PID, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->direccion_logica, sizeof(uint32_t));
-            agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->tamanio, sizeof(uint32_t));
-            enviar_paquete(paquete_a_kernel_memory, socket_km_servidor);
             /* Le manda al kernel memory el tamanio a leer y la direccion logica fisica
             (tamanio = tamanio a leer, direccion_logica = direccion logica fisica) */
-            eliminar_paquete(paquete_a_kernel_memory);
 
     // -------- Recibir paquete de kernel memory con los datos que debo enviar a IO ---------------------------------------------------
-            
+<<<<<<< HEAD
+            t_paquete* paquete_datos_stdout_km = enviar_y_esperar_km(paquete_a_kernel_memory); // Recibo PID, Tamanio de cadena y cadena (en ese orden)
+            verificar_paquete(paquete_datos_stdout_km, MEMORIA_OK);
+            enviar_paquete(paquete_datos_stdout_km, socket_cliente);
+=======
             t_paquete* paquete_datos_stdout_km = recibir_paquete(socket_km_servidor); // Recibo PID, Tamanio de cadena y cadena (en ese orden)
             verificar_paquete(paquete_datos_stdout_km, LECTURA_STDOUT);
             enviar_paquete(paquete_datos_stdout_km, socket_io);
-            eliminar_paquete(paquete_datos_stdout_km);
-                
-    // --------- Esperar respuesta de IO -------------------------------------------------------------------------------------------
-            t_paquete* paquete_respuesta = recibir_paquete(socket_io);
-            verificar_paquete(paquete_respuesta, IO_FINALIZADA);
 
                 // HAGO ALGO CON EL PAQUETE?
 

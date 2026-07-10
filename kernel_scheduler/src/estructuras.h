@@ -19,9 +19,10 @@ typedef struct {
     uint16_t prioridad_actual;      // Prioridad cambiada, por si hay herencia de prioridades
     estado_proceso estado;          // Estado actual del proceso
     int socket_cpu;                 // CPU asignada,o es -1 si no tiene
-    char* path_proceso;             // path del proceso 
+    char* path_proceso;             // path del proceso
     size_t tamanio_path;            // Tamaño del path del proceso
     pthread_mutex_t mutex_estado;   // Mutex para proteger el acceso al estado del proceso
+    uint64_t instante_suspendido_ms; // Timestamp de cuando entro a SUSP. BLOCK, para desempate en mediano plazo
 }t_pcb;
 
 typedef struct {

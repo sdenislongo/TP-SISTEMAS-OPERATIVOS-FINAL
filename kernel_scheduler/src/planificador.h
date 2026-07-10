@@ -47,8 +47,9 @@ extern sem_t sem_termino_planificar;
 // Lista de pseudo mutex
 extern t_list* lista_pseudo_mutex;
 
-extern t_queue* cola_susp_ready; // Utilizo una cola, para saber cual proceso es el siguiente en pasar a ready cuando se libere su evento en la CPU 
-extern t_list* lista_susp_block; // Utilizo lista, para saber cual proceso termino de esperar su evento en la CPU y esta suspendido
+extern t_list* lista_susp_ready; // Procesos suspendidos que ya pueden volver a READY si hay memoria
+extern t_list* lista_susp_block; // Procesos bloqueados que fueron suspendidos por timeout
+extern pthread_mutex_t mutex_suspension; // Protege lista_susp_ready y lista_susp_block
 
 //-----------Mutex---------------------
 extern pthread_mutex_t mutex_new;
@@ -85,6 +86,12 @@ void pasar_exec_a_block(t_pcb* proceso);
 void pasar_block_a_ready(t_pcb* proceso);
 
 void pasar_exec_a_ready(t_pcb* proceso);
+
+void pasar_block_a_susp_block(t_pcb* proceso);
+
+void pasar_susp_block_a_susp_ready(t_pcb* proceso);
+
+void pasar_susp_ready_a_ready(t_pcb* proceso);
 
 // ------------------ Envío a CPU -----------------------
 

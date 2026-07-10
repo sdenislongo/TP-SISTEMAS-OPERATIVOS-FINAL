@@ -21,6 +21,7 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
     nuevoPCB->prioridad_actual = prioridad;
     nuevoPCB->estado = ESTADO_NEW;
     nuevoPCB->socket_cpu = -1;
+    nuevoPCB->instante_suspendido_ms = 0; // se setea cuando pasa a SUSP. BLOCK
     nuevoPCB->path_proceso = strdup(archivo_de_instrucciones);
 
     if (nuevoPCB -> path_proceso == NULL) {
@@ -180,8 +181,7 @@ void finalizar_proceso(int socket, char* motivo){
 
     log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso->PID, motivo);
 
-    free(proceso->path_proceso);
-    free(proceso);
+    destruir_pcb(proceso); // libera path, mutex de estado y el PCB
 }
 
 void destruir_pcb(t_pcb* proceso)
