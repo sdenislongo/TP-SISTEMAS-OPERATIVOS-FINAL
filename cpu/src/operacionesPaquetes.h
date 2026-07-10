@@ -13,6 +13,9 @@ extern pthread_mutex_t mutex_lista_memoria;
 extern t_list* lista_de_segmentos;
 extern t_list* lista_de_memory_sticks; 
 extern uint32_t TAM_MAX_SEGMENTO;
+extern uint32_t numero_cpu;
+extern t_paquete* instruccion_fetch;
+extern sem_t semaforo_fetch;
 
 void desempaquetar_contexto(t_paquete* paquete);
 

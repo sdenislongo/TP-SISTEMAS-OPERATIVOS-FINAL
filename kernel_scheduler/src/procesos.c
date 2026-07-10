@@ -71,7 +71,10 @@ void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
     agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
     log_debug(logger, "PID agregado al paquete CREAR_PROCESO - PID: %u", proceso->PID);
 
-    agregar_a_paquete(paquete, proceso->path_proceso, proceso->tamanio_path);
+    uint32_t len_path = strlen(proceso->path_proceso) + 1;
+    agregar_a_paquete(paquete, &len_path, sizeof(uint32_t));
+
+    agregar_a_paquete(paquete, proceso->path_proceso, len_path);
     log_debug(logger, "Path agregado al paquete CREAR_PROCESO - Path: %s - Tamaño: %zu", proceso->path_proceso, proceso->tamanio_path);
 
     enviar_paquete(paquete, socket_KM);
@@ -79,6 +82,13 @@ void enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
 
     //libera la memoria del paquete
     eliminar_paquete(paquete);
+
+    //Recibo confirmacion de si se puede crear el proceso o no en memoria
+    t_paquete* respuesta_creacion = recibir_paquete(socket_KM);
+    if(respuesta_creacion->codigo_operacion != MEMORIA_OK){
+        log_error(logger, "No se ha podido crear el proceso");
+        return EXIT_FAILURE;
+    }
 }
 
 //Cambiar el Estado del proceso 

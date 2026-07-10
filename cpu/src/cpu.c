@@ -12,10 +12,13 @@ t_registros* registros;
 t_queue* cola_interrupts;
 pthread_mutex_t mutex_cola_interrupts;
 pthread_mutex_t mutex_lista_memoria;
+sem_t semaforo_fetch;
 t_list* lista_de_segmentos;
 t_list* lista_de_memory_sticks; 
 uint32_t TAM_MAX_SEGMENTO;
 uint32_t NUM_SEGMENTO_COMPARACION;
+uint32_t numero_cpu;
+t_paquete* instruccion_fetch;
 bool desalojada = false;
 
 
@@ -25,9 +28,9 @@ char* fetch(){
     agregar_a_paquete(elfetch, (void*)&(registros->PC), sizeof(registros->PC));
     enviar_paquete(elfetch, conexion_kernel_memory);
     eliminar_paquete(elfetch);
-    t_paquete* instruccion = recibir_paquete(conexion_kernel_memory);
-    char* instruccionstring = desempaquetar_instruccion(instruccion);
-    eliminar_paquete(instruccion);
+    sem_wait(&semaforo_fetch);
+    char* instruccionstring = desempaquetar_instruccion(instruccion_fetch);
+    eliminar_paquete(instruccion_fetch);
     return instruccionstring;
 }
 
@@ -143,7 +146,11 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
             i++;
             instruccion->valor1 = (void*)operandostring1;
             instruccion->size1 = (strlen(operandostring1)+1);
-            instruccion->puedofreear1 = true;            if (exploto) desalojar_cpu();
+            instruccion->puedofreear1 = true;
+            break;
+        default:
+            break;
+        
     }
     ////////////////////////////////////////////////
     switch(instruccion->opcode){ //chequear para decodificar registros como el primer operando
@@ -218,8 +225,9 @@ void execute(t_instruccion* instruccion){
             jnz(instruccion->valor1, instruccion->size1, *(uint32_t*)(instruccion->valor2));
             registros->PC--;
             break;
-        case MUTEX_CREATE:
         case MUTEX_LOCK:
+        desalojar_cpu();
+        case MUTEX_CREATE:
         case MUTEX_UNLOCK:
             mutex(instruccion->valor1, instruccion->size1, instruccion->opcode);
             break;
@@ -229,8 +237,10 @@ void execute(t_instruccion* instruccion){
             break;
         case MEM_ALLOC:
             mem_alloc(*(uint32_t*)instruccion->valor1, *(uint32_t*)instruccion->valor2);
+            registros->PC++;
             guardar_contexto();
             pedir_contexto();
+            registros->PC--;
             break;
         case MEM_FREE:
             mem_free(*(uint32_t*)instruccion->valor1);
@@ -274,7 +284,7 @@ int main(int argc, char* argv[]) {
 
     logger = iniciar_logger(logname, "CPU", log_level_from_string(config_get_string_value(config_cpu, "LOG_LEVEL")));
 
-    int32_t numero_cpu = atoi(argv[2]);
+    numero_cpu = atoi(argv[2]);
 
     conexion_kernel_scheduler = iniciar_cliente(config_get_string_value(config_cpu, "IP_KERNEL_SCHEDULER"), config_get_string_value(config_cpu, "PUERTO_KERNEL_SCHEDULER"));
 
@@ -310,6 +320,8 @@ int main(int argc, char* argv[]) {
     //inicializar mutex
         pthread_mutex_init(&mutex_cola_interrupts, NULL);
         pthread_mutex_init(&mutex_lista_memoria, NULL);
+        sem_init(&semaforo_fetch, 0, 0);
+
 
     //inicializar hilos
         pthread_t hilo_recibir_interrupts;

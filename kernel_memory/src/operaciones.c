@@ -11,11 +11,13 @@ void op_crear_proceso(int socket_cliente, t_paquete* paquete) {
     memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
+    uint32_t len_path;
+    memcpy(&len_path, paquete->buffer->stream + offset, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+
     // Leer path relativo
-    int tam_path = paquete->buffer->size - offset;
-    char* path_relativo = malloc(tam_path + 1);
-    memcpy(path_relativo, paquete->buffer->stream + offset, tam_path);
-    path_relativo[tam_path] = '\0';
+    char* path_relativo = malloc(len_path);
+    memcpy(path_relativo, paquete->buffer->stream + offset, len_path);
 
 
     // Construir path absoluto
@@ -26,7 +28,7 @@ void op_crear_proceso(int socket_cliente, t_paquete* paquete) {
     t_list* instrucciones = cargar_instrucciones(path_absoluto);
     if (!instrucciones) {
         log_error(logger, "## PID: %d - No se pudo cargar: %s", pid, path_absoluto);
-        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        t_paquete* resp = crear_paquete(MEMORIA_NO_OK);
         enviar_paquete(resp, socket_cliente);
         eliminar_paquete(resp);
         return;
@@ -68,7 +70,7 @@ void op_fetch_instruccion(int socket_cliente, t_paquete* paquete) {
 
 
     if (instruction_delay_ms > 0){
-        usleep(instruction_delay_ms);
+        usleep(instruction_delay_ms * 1000);
     }
 
     pthread_mutex_lock(&mutex_procesos);
@@ -170,7 +172,7 @@ void op_guardar_contexto(int socket_cliente, t_paquete* paquete) {
 
 
 
-void op_leer_memoria(int socket_cliente, t_paquete* paquete) {   //Operacion de STDOUT
+void op_leer_memoria(int socket_cliente, t_paquete* paquete) { 
     int offset = 0;
 
     uint32_t pid;
@@ -235,6 +237,8 @@ void op_leer_memoria(int socket_cliente, t_paquete* paquete) {   //Operacion de 
     }
 
     t_paquete* lectura = crear_paquete(LECTURA_STDOUT);
+    agregar_a_paquete(lectura, &pid, sizeof(uint32_t));
+    agregar_a_paquete(lectura, &tamanio_a_leer, sizeof(uint32_t));
     agregar_a_paquete(lectura, buffer, tamanio_a_leer);
     free(buffer);
     enviar_paquete(lectura, socket_cliente);
@@ -462,7 +466,7 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
 
         // Compactar
         log_info(logger, "## Inicio de compactación");
-        usleep(compaction_delay_ms);
+        usleep(compaction_delay_ms * 1000);
         compactar_memoria();
         log_info(logger, "## Fin de compactación");
 
@@ -879,20 +883,12 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
 
             if (!resp_swap || resp_swap->codigo_operacion != MEMORIA_OK) {
                 if (resp_swap) eliminar_paquete(resp_swap);
-                pthread_mutex_lock(&mutex_huecos);
-                for (int i = 0; i < list_size(huecos_reservados); i++) {
-                    t_hueco* h = list_get(huecos_reservados, i);
-                    list_add(tabla_huecos, h);
-                }
-                pthread_mutex_unlock(&mutex_huecos);
-        
-                consolidar_huecos(tabla_huecos);
                 free(buffer);
                 list_destroy(segs_swap_proceso);
                 list_destroy(huecos_reservados);
                 pthread_mutex_unlock(&mutex_procesos);
                 pthread_mutex_unlock(&mutex_memoria);
-                log_error(logger, "## Error leyendo bloque %u del SWAP", *nro_bloque);
+                log_error(logger, "## Error leyendo bloque %u del SWAP. Estado inconsistente, el proceso quedó parcialmente restaurado", *nro_bloque);
                 t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
                 enviar_paquete(resp, socket_cliente);
                 eliminar_paquete(resp);

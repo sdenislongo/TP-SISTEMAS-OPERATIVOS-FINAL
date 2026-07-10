@@ -61,6 +61,7 @@ typedef enum {
     MEMORIA_CORRUPTA,
     NUEVA_MEMORIA,
     MEMORIA_OK,
+    MEMORIA_NO_OK,
     INSTRUCCION_RESP,
     CONTEXTO_RESP,
     INICIAR_COMPACTACION,
@@ -98,7 +99,8 @@ typedef enum {
 typedef enum {
     IO_STDIN,
     IO_STDOUT,
-    IO_SLEEP
+    IO_SLEEP,
+    FAIL
 } tipo_de_io; //Esto recibe el kernel scheduler por parte del modulo de IO para saber que tipo de IO maneja
 
 /*---------------------STRUCTS--------------------------- */

@@ -252,7 +252,13 @@ t_paquete *recibir_paquete(int socket_cliente)
 		return NULL;
 	}
 
-	// Reservar y recibir el stream
+	// Reservar y recibir el stream, si el paquete trae payload.
+	if (paquete->buffer->size == 0)
+	{
+		paquete->buffer->stream = NULL;
+		return paquete;
+	}
+
 	paquete->buffer->stream = malloc(paquete->buffer->size);
 	if (recv(socket_cliente, paquete->buffer->stream, paquete->buffer->size, 0) <= 0)
 	{
@@ -268,8 +274,8 @@ t_paquete *recibir_paquete(int socket_cliente)
 //------------------Funciones deserializacion------------------
 void deserializar_cadena(void** stream, char** cadena){
     size_t tamanio_path;
-    memcpy(&tamanio_path, *stream, sizeof(size_t));
-    *stream += sizeof(size_t);
+    memcpy(&tamanio_path, *stream, sizeof(uint32_t));
+    *stream += sizeof(uint32_t);
                 
     *cadena = malloc(tamanio_path);
     memcpy(*cadena, *stream, tamanio_path);

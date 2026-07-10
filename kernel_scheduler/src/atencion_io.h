@@ -3,6 +3,6 @@
 
 #include "utils/utils.h"
 
-void atender_IO(uint32_t id_io, int socket_cliente);
+void atender_IO(tipo_de_io tipo_io, int socket_cliente);
 
 #endif

@@ -23,4 +23,6 @@ void mover_segmento(uint32_t base_origen, uint32_t base_destino, uint32_t tamani
 
 void enviar_lista_ms(int socket_cpu);
 
+void destruir_memory_stick(void* elem);
+
 #endif

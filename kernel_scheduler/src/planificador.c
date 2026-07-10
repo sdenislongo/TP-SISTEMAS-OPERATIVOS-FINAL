@@ -147,8 +147,7 @@ void agregar_new(t_pcb* proceso) {
     sem_post(&sem_new);
 }
 
-void agregar_ready(t_pcb* proceso)
-{
+void agregar_ready(t_pcb* proceso){
     if (proceso == NULL) {
         log_error(logger, "No se puede agregar a READY un proceso NULL");
         return;

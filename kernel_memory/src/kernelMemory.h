@@ -74,7 +74,7 @@ typedef struct {
 void* atender_cliente(void* socket_recibido);
 void  atender_kernel_scheduler(int socket_cliente);
 void  atender_cpu(int socket_cliente, int32_t id_cpu);
-void  atender_memory_stick(int socket_cliente, uint32_t tamanio);
+void  atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* puerto);
 void  atender_swap(int socket_cliente);
 
 

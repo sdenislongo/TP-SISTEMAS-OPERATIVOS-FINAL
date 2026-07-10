@@ -34,6 +34,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
             case EXIT:{
+                log_info(logger, "## (%d) - Solicitó syscall: EXIT", proceso_actual->PID);
                 char* motivo_exit;
                 deserializar_cadena(&stream, &motivo_exit);
                 atender_exit(socket_cpu);
@@ -42,18 +43,20 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
             }
             //REVISAAARR HAY QUE PASAAR EL PROCESO A READY?
             case INIT_PROC:{
+                log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", proceso_actual->PID);
                 char* path_instrucciones;
                 deserializar_cadena(&stream, &path_instrucciones);
 
                 uint32_t prioridad;
                 deserializar_numero(&stream, &prioridad);
 
-                atender_iniciar_proceso(socket_cpu, path_instrucciones, prioridad);
+                atender_iniciar_proceso(path_instrucciones, prioridad);
 
                 free(path_instrucciones);
                 break;
             }
             case SLEEP:{
+                log_info(logger, "## (%d) - Solicitó syscall: SLEEP", proceso_actual->PID);
                 // SE DEBE BLOQUEAR PROCESO
                 //se bloquea el proceso que hizo la syscall de sleep
                 pasar_exec_a_block(proceso_actual);
@@ -64,12 +67,13 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 break;
             }
             case STDOUT:{
+                log_info(logger, "## (%d) - Solicitó syscall: STDOUT", proceso_actual->PID);
                 // SE DEBE BLOQUEAR PROCESO
                 //se bloquea el proceso que hizo la syscall de sleep
                 pasar_exec_a_block(proceso_actual);
                 agregar_cpu_libre(socket_cpu);
                 
-                // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                
                 
                 uint32_t direccion_logica;
                 deserializar_numero(&stream, &direccion_logica);
@@ -81,6 +85,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 break;
             }
             case STDIN:{
+                log_info(logger, "## (%d) - Solicitó syscall: STDIN", proceso_actual->PID);
                 //se bloquea el proceso que hizo la syscall de sleep
                 pasar_exec_a_block(proceso_actual);
                 agregar_cpu_libre(socket_cpu);
@@ -91,53 +96,59 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 deserializar_numero(&stream, &tamanio_a_leer);
                 // ← sin free de la direccion_logica, IO se encarga
 
-                atender_stdin(proceso_actual, tamanio_a_leer, direccion_logica);// CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                atender_stdin(proceso_actual, tamanio_a_leer, direccion_logica);
                 
                 break;
             }
             case MEM_ALLOC:{
+                log_info(logger, "## (%d) - Solicitó syscall: MEM_ALLOC", proceso_actual->PID);
                 uint32_t id_segmento;
                 deserializar_numero(&stream, &id_segmento);
                 uint32_t tamanio;
                 deserializar_numero(&stream, &tamanio);
 
-                atender_mem_alloc(id_segmento, tamanio);
+                atender_mem_alloc(proceso_actual->PID, id_segmento, tamanio);
                 break;
             }
             case MEM_FREE:{
+                log_info(logger, "## (%d) - Solicitó syscall: MEM_FREE", proceso_actual->PID);
                 uint32_t id_segmento;
                 deserializar_numero(&stream, &id_segmento);
 
-                atender_mem_free(id_segmento);
+                atender_mem_free(proceso_actual->PID, id_segmento);
                 break;
             }
             //REVISAAAARR NO SE ESTA PASANDO A READY EL PROCESO
             case MUTEX_CREATE:{
+                log_info(logger, "## (%d) - Solicitó syscall: MUTEX_CREATE", proceso_actual->PID);
                 char* nombre_mutex;
                 deserializar_cadena(&stream, &nombre_mutex);
 
-                atender_creacion_mutex(nombre_mutex); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                atender_creacion_mutex(nombre_mutex); 
                 free(nombre_mutex);
                 break;
             }
             case MUTEX_LOCK:{
+                log_info(logger, "## (%d) - Solicitó syscall: MUTEX_LOCK", proceso_actual->PID);
                 char* nombre_mutex;
                 deserializar_cadena(&stream, &nombre_mutex);
-                atender_lock_mutex(nombre_mutex, proceso_actual, socket_cpu); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                atender_lock_mutex(nombre_mutex, proceso_actual, socket_cpu); 
                 //Se maneja en su interior si se bloquea el proceso o no
                 free(nombre_mutex);
                 break;
             }
             //REVISAR NO HAY QUE PASARLO A READY?
             case MUTEX_UNLOCK:{
+                log_info(logger, "## (%d) - Solicitó syscall: MUTEX_UNLOCK", proceso_actual->PID);
                 char* nombre_mutex;
                 deserializar_cadena(&stream, &nombre_mutex);
 
-                atender_unlock_mutex(nombre_mutex, proceso_actual); // CHECKPOINT 2 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+                atender_unlock_mutex(nombre_mutex, proceso_actual); 
                 free(nombre_mutex);
                 break;
             }
             case INTERRUPTION_ACK:{
+                log_info(logger, "## (%d) - Acepto solicitud de interrupcion", proceso_actual->PID);
                 uint32_t pid;
                 deserializar_numero(&stream, &pid);
 
@@ -229,17 +240,83 @@ void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_escribir, uint
     log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", proceso_solicitante->PID); // Aca hay que evaluar si esta suspendido o no
 }
 
-void atender_mem_alloc(uint32_t id_segmento, size_t tamanio){
+int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
+    //Se crea y envia el paquete con el pid, el id del segmento a modificar y el tamanio que se aloja
+    t_paquete* paquete_mem_alloc = crear_paquete(MEM_ALLOC);
 
+    agregar_a_paquete(paquete_mem_alloc, &pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete_mem_alloc, &id_segmento, sizeof(uint32_t));
+    agregar_a_paquete(paquete_mem_alloc, &tamanio, sizeof(uint32_t));
+
+    enviar_paquete(paquete_mem_alloc, socket_km_servidor);
+    eliminar_paquete(paquete_mem_alloc);
+
+    //Se espera la respuesta del kernel_memory
+    t_paquete* respuesta = recibir_paquete(socket_km_servidor);
+    switch(respuesta->codigo_operacion){
+        case MEMORIA_OK:{
+            log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC", pid);
+        }
+        case INICIAR_COMPACTACION:{
+            
+            pthread_mutex_lock(&mutex_compactacion);
+            sem_wait(&sem_termino_planificar);
+
+            desalojar_toda_cpu(); // FALTA HACER
+
+            t_paquete* paquete_cpus_desalojadas = crear_paquete(CPUS_DESALOJADAS);
+            enviar_paquete(paquete_cpus_desalojadas, socket_km_servidor);
+            eliminar_paquete(paquete_cpus_desalojadas);
+            
+            log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC creando el segmento %d de tamanio %d", pid, id_segmento, tamanio);
+
+            t_paquete* respuesta_km_compactacion = recibir_paquete(socket_km_servidor);
+            if(respuesta_km_compactacion->codigo_operacion == FIN_COMPACTACION){
+                pthread_mutex_unlock(&mutex_compactacion);
+                sem_post(&sem_termino_planificar);
+            }
+            else{
+                log_error(logger, "No se ha recibido una respuesta correcta del Kernel Memory al finalizar compactacion");
+                return EXIT_FAILURE;
+            }
+        }
+        case MEMORIA_CORRUPTA:{
+            //FALTA
+        }
+        default:{
+            log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", pid);
+        }
+    }
+    
+    if(respuesta->codigo_operacion == MEMORIA_OK){
+        log_error(logger, "Ha habido un error en la syscall MEM_ALLOC del CPU");
+        return EXIT_FAILURE;
+    } 
 }
 
-void atender_mem_free(uint32_t id_segmento){
+int atender_mem_free(uint32_t pid, uint32_t id_segmento){
+    //Se crea y envia paquete con pid y id del segmento donde se liberara la memoria
+    t_paquete* paquete_mem_free = crear_paquete(MEM_FREE);
 
+    agregar_a_paquete(paquete_mem_free, &pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete_mem_free, &id_segmento, sizeof(uint32_t));
+
+    enviar_paquete(paquete_mem_free, socket_km_servidor);
+
+    t_paquete* respuesta = recibir_paquete(socket_km_servidor);
+    switch(respuesta->codigo_operacion){
+        case MEMORIA_OK:{
+            log_info(logger,"## El proceso (%d) ha realizado un MEM_FREE del segmento %d", pid, id_segmento);
+        }
+        default:{
+            log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", pid);
+        }
+    }
 }
 
-//REVISAAAAAAAAR ESTA 
-void atender_iniciar_proceso(int socket_cpu, char* path_instrucciones, uint32_t prioridad){
-    crear_proceso(path_instrucciones, prioridad, socket_cpu);
+//REVISAAAAAAAAR ESTA, por que? atte valen
+void atender_iniciar_proceso(char* path_instrucciones, uint32_t prioridad){
+    crear_proceso(path_instrucciones, prioridad, socket_km_servidor);
 }
 
 void atender_creacion_mutex(char* nombre_mutex){
