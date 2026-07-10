@@ -46,17 +46,6 @@ void* planificador_corto_plazo(void* arg)
             planificar_RR(socket_cpu, 0);
         }
         else if (strcmp(algoritmo, "CMN") == 0) {
-            // CMN necesita saber que CPU quedo libre para evaluar el desalojo entre colas
-            sem_wait(&sem_ready);
-            sem_wait(&sem_cpus_libres);
-
-            int socket_cpu = obtener_cpu_libre();
-
-            if (socket_cpu == -1) {
-                log_warning(logger, "No hay CPU libre aunque sem_cpus_libres fue liberado");
-                continue;
-            }
-
             planificar_CMN(socket_cpu);
         }
         else {
