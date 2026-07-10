@@ -16,8 +16,8 @@ int atender_CPU(int32_t id_cpu, int socket_cpu);
 void agregar_cpu_libre(int socket_cpu);
 
 // Funciones de atención de syscalls
-void atender_exit(int socket_cpu);
-void atender_iniciar_proceso(char* path_instrucciones, uint32_t prioridad);
+void atender_exit(t_pcb* proceso);
+void atender_iniciar_proceso(t_pcb* proceso, char* path_instrucciones, uint32_t prioridad);
 void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos);
 void atender_stdout(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, uint32_t direccion_logica);
 void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, uint32_t direccion_logica);

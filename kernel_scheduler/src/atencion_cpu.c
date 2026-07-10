@@ -37,8 +37,10 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 log_info(logger, "## (%d) - Solicitó syscall: EXIT", proceso_actual->PID);
                 char* motivo_exit;
                 deserializar_cadena(&stream, &motivo_exit);
-                atender_exit(socket_cpu);
-                log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso_actual->PID, motivo_exit);
+
+                atender_exit(proceso_actual);
+                
+                log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso_actual->PID, motivo_exit);            
                 break;
             }
             //REVISAAARR HAY QUE PASAAR EL PROCESO A READY?
@@ -50,7 +52,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 uint32_t prioridad;
                 deserializar_numero(&stream, &prioridad);
 
-                atender_iniciar_proceso(path_instrucciones, prioridad);
+                atender_iniciar_proceso(proceso_actual, path_instrucciones, prioridad);
 
                 free(path_instrucciones);
                 break;
@@ -174,12 +176,13 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
 // Funciones de atencion de syscalls --------------------------------------------------------------------------------------------
 
-void atender_exit(int socket_cpu){
+void atender_exit(t_pcb* proceso){
     //Se finalizo el proceso
-    finalizar_proceso(socket_cpu, "EXIT");
+    int cpu = proceso->socket_cpu;
+    finalizar_proceso(cpu, "EXIT");
 
     //Se marco la CPU como libre para que el planificador pueda usarla para otro proceso
-    agregar_cpu_libre(socket_cpu);
+    agregar_cpu_libre(cpu);
 }
 
 void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos)
@@ -313,8 +316,13 @@ int atender_mem_free(uint32_t pid, uint32_t id_segmento){
 }
 
 //REVISAAAAAAAAR ESTA, por que? atte valen
-void atender_iniciar_proceso(char* path_instrucciones, uint32_t prioridad){
+void atender_iniciar_proceso(t_pcb* proceso, char* path_instrucciones, uint32_t prioridad){
+    t_paquete* respuesta = crear_paquete(EXEC_PROCESO);
+
     crear_proceso(path_instrucciones, prioridad, socket_km_servidor);
+    
+    enviar_paquete(respuesta, proceso->socket_cpu);
+    eliminar_paquete(respuesta);
 }
 
 void atender_creacion_mutex(char* nombre_mutex){
