@@ -37,8 +37,10 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 log_info(logger, "## (%d) - Solicitó syscall: EXIT", proceso_actual->PID);
                 char* motivo_exit;
                 deserializar_cadena(&stream, &motivo_exit);
-                atender_exit(socket_cpu);
-                log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso_actual->PID, motivo_exit);
+
+                atender_exit(proceso_actual);
+                
+                log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso_actual->PID, motivo_exit);            
                 break;
             }
             //REVISAAARR HAY QUE PASAAR EL PROCESO A READY?
@@ -50,7 +52,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 uint32_t prioridad;
                 deserializar_numero(&stream, &prioridad);
 
-                atender_iniciar_proceso(path_instrucciones, prioridad);
+                atender_iniciar_proceso(proceso_actual, path_instrucciones, prioridad);
 
                 free(path_instrucciones);
                 break;
@@ -61,8 +63,10 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 //se bloquea el proceso que hizo la syscall de sleep
                 pasar_exec_a_block(proceso_actual);
                 agregar_cpu_libre(socket_cpu);
+
                 uint32_t milisegundos;
                 deserializar_numero(&stream, &milisegundos);
+
                 atender_sleep(proceso_actual, milisegundos);
                 break;
             }
@@ -165,6 +169,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
             default:{
                 log_warning(logger, "SYSCALL no valida o CPU %d desconectada", id_cpu);
                 return EXIT_FAILURE;
+                break;
             }
         
         }
@@ -174,12 +179,13 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
 // Funciones de atencion de syscalls --------------------------------------------------------------------------------------------
 
-void atender_exit(int socket_cpu){
+void atender_exit(t_pcb* proceso){
     //Se finalizo el proceso
-    finalizar_proceso(socket_cpu, "EXIT");
+    int cpu = proceso->socket_cpu;
+    finalizar_proceso(cpu, "EXIT");
 
     //Se marco la CPU como libre para que el planificador pueda usarla para otro proceso
-    agregar_cpu_libre(socket_cpu);
+    agregar_cpu_libre(cpu);
 }
 
 void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos)
@@ -188,7 +194,7 @@ void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos)
     t_pedido_io* pedido_sleep = malloc(sizeof(t_pedido_io));
     
     pedido_sleep->tipo = IO_SLEEP;
-    pedido_sleep->pid = proceso_solicitante->PID;
+    pedido_sleep->proceso = proceso_solicitante;
     pedido_sleep->milisegundos = milisegundos;
 
     pthread_mutex_lock(&mutex_cola_io_sleep);
@@ -196,17 +202,12 @@ void atender_sleep(t_pcb* proceso_solicitante, uint32_t milisegundos)
     pthread_mutex_unlock(&mutex_cola_io_sleep);
 
     sem_post(&sem_hay_io_sleep_en_cola);
-
-    sem_wait(&sem_finalizo_io_sleep); // Se espera a que termine la IO y cuando lo haga se desbloquea
-    
-    log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", proceso_solicitante->PID); // Aca hay que evaluar si esta suspendido o no
-    pasar_block_a_ready(proceso_solicitante);
 }
 
 void atender_stdout(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, uint32_t direccion_logica){
     t_pedido_io* pedido_stdout = malloc(sizeof(t_pedido_io));
     pedido_stdout->tipo = IO_STDOUT;
-    pedido_stdout->pid = proceso_solicitante->PID;
+    pedido_stdout->proceso = proceso_solicitante;
     pedido_stdout->tamanio = tamanio_a_leer;
     pedido_stdout->direccion_logica = direccion_logica;
 
@@ -216,17 +217,12 @@ void atender_stdout(t_pcb* proceso_solicitante, uint32_t tamanio_a_leer, uint32_
     pthread_mutex_unlock(&mutex_cola_io_stdout);
 
     sem_post(&sem_hay_io_stdout_en_cola);
-
-    sem_wait(&sem_finalizo_io_stdout); // Se espera a que termine la IO y cuando lo haga se desbloquea
-
-    log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", proceso_solicitante->PID); // Aca hay que evaluar si esta suspendido o no
-    pasar_block_a_ready(proceso_solicitante);
 }
 
 void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_escribir, uint32_t direccion_logica){
     t_pedido_io* pedido_stdout = malloc(sizeof(t_pedido_io));
     pedido_stdout->tipo = IO_STDIN;
-    pedido_stdout->pid = proceso_solicitante->PID;
+    pedido_stdout->proceso = proceso_solicitante;
     pedido_stdout->tamanio = tamanio_a_escribir;
     pedido_stdout->direccion_logica = direccion_logica;
 
@@ -235,10 +231,6 @@ void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_escribir, uint
     pthread_mutex_unlock(&mutex_cola_io_stdin);
 
     sem_post(&sem_hay_io_stdin_en_cola);
-
-    sem_wait(&sem_finalizo_io_stdin); // Se espera a que termine la IO y cuando lo haga se desbloquea
-    pasar_block_a_ready(proceso_solicitante);
-    log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", proceso_solicitante->PID); // Aca hay que evaluar si esta suspendido o no
 }
 
 int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
@@ -288,6 +280,7 @@ int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
             break;
         }
     }
+    return;
 }
 
 int atender_mem_free(uint32_t pid, uint32_t id_segmento){
@@ -303,21 +296,29 @@ int atender_mem_free(uint32_t pid, uint32_t id_segmento){
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
             log_info(logger,"## El proceso (%d) ha realizado un MEM_FREE del segmento %d", pid, id_segmento);
+            return 1;
             break;
         }
         default:{
             log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", pid);
+            return -1;
             break;
         }
     }
 }
 
-//REVISAAAAAAAAR ESTA, por que? atte valen
-void atender_iniciar_proceso(char* path_instrucciones, uint32_t prioridad){
+//REVISAAAAAAAAR ESTA ###########################################################################
+void atender_iniciar_proceso(t_pcb* proceso, char* path_instrucciones, uint32_t prioridad){
+    t_paquete* respuesta = crear_paquete(SYSCALL_OK);
+
     crear_proceso(path_instrucciones, prioridad, socket_km_servidor);
+    
+    enviar_paquete(respuesta, proceso->socket_cpu);
+    eliminar_paquete(respuesta);
 }
 
-void atender_creacion_mutex(char* nombre_mutex){
+void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){
+    t_paquete* respuesta = crear_paquete(SYSCALL_OK);
     
     pthread_mutex_lock(&mutex_lista_pseudo_mutex);
     
@@ -339,7 +340,14 @@ void atender_creacion_mutex(char* nombre_mutex){
 
     log_info(logger, "Mutex %s creado", nombre_mutex);
 
+    enviar_paquete(respuesta, proceso->socket_cpu);
+    eliminar_paquete(respuesta);
 }
+
+/*#######################################################################################################################################################
+A PARTIR DE ACA FALTAN AGREGAR LOS PAQUETES PARA CPU EN LAS SYSCALLS, TENER EN CUETNA ESO PLS VALEN O KARLENE NO SE OLVIDEN QUE SI NO MUERE TODO
+#########################################################################################################################################################*/
+
 
 void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
 
