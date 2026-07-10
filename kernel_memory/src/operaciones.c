@@ -683,30 +683,42 @@ void op_suspender_proceso(int socket_cliente, t_paquete* paquete){
 
     pthread_mutex_unlock(&mutex_bloques_swap);
 
+    t_list* segmentos_swap_temporales = list_create();
+    bool error_swap = false;
+
     // Mover de a 1 segmento al SWAP
-    for (int i = 0; i < list_size(proc->tabla_segmentos); i++){
+    for (int i = 0; i < list_size(proc->tabla_segmentos) && !error_swap; i++){
         t_segmento* seg = list_get(proc->tabla_segmentos, i);
 
         uint32_t cant_bloques = (seg->limite + swap_block_size - 1) / swap_block_size;
 
-        // Crear entrada en tabla_swap
+        // Crear entrada en tabla_swap temporal
         t_segmento_swap* seg_swap = malloc(sizeof(t_segmento_swap));
         seg_swap->pid = pid;
         seg_swap->id_segmento = seg->id_segmento;
         seg_swap->tamanio = seg->limite;
         seg_swap->bloques = list_create();
 
+        list_add(segmentos_swap_temporales, seg_swap);
+
         void* buffer = leer_de_memoria(seg->base, seg->limite);
+
+        if (!buffer) {
+            log_error(logger, "## PID: %u - Error leyendo memoria para suspender segmento %u", pid, seg->id_segmento);
+            error_swap = true;
+            break;
+        }
 
         // Escribir de a 1 bloque en el SWAP
         for (uint32_t j = 0; j < cant_bloques; j++){
             uint32_t* nro_bloque = list_remove(bloques_reservados, 0);
+            list_add(seg_swap->bloques, nro_bloque);
 
-            // Calcular cuántos bytes van en este bloque
+            // Calcular cuantos bytes van en este bloque
             uint32_t bytes_offset  = j * swap_block_size;
             uint32_t bytes_a_escribir = (seg->limite - bytes_offset < swap_block_size) ? seg->limite - bytes_offset : swap_block_size;
             
-            // Armar buffer del tamaño de un bloque (rellenar con 0 si es el último)
+            // Armar buffer del tamaño de un bloque (rellenar con 0 si es el ultimo)
             void* bloque_buffer = calloc(1, swap_block_size);
             memcpy(bloque_buffer, (char*)buffer + bytes_offset, bytes_a_escribir);
 
@@ -718,33 +730,88 @@ void op_suspender_proceso(int socket_cliente, t_paquete* paquete){
             enviar_paquete(pedido, socket_swap);
             eliminar_paquete(pedido);
 
-            // Esperar confirmación
+            // Esperar confirmacion
             t_paquete* resp_swap = recibir_paquete(socket_swap);
+            pthread_mutex_unlock(&mutex_socket_swap);
 
             if (!resp_swap || resp_swap->codigo_operacion != MEMORIA_OK) {
-                log_error(logger, "Error crítico comunicándose con SWAP");
-                abort();
+                log_error(logger, "## PID: %u - Error escribiendo bloque %u en SWAP", pid, *nro_bloque);
+
+                if (resp_swap) {
+                    eliminar_paquete(resp_swap);
+                }
+
+                free(bloque_buffer);
+                error_swap = true;
+                break;
             }
 
-
             eliminar_paquete(resp_swap);
-            pthread_mutex_unlock(&mutex_socket_swap);
             free(bloque_buffer);
-
-            // Guardar el número de bloque en la entrada swap
-            list_add(seg_swap->bloques, nro_bloque);
 
             log_info(logger, "## Escritura del bloque: %u", *nro_bloque);
         }
 
         free(buffer);
+    }
 
-        // Agregar a tabla_swap
-        pthread_mutex_lock(&mutex_swap);
+    if (error_swap) {
+        pthread_mutex_lock(&mutex_bloques_swap);
+
+        while (list_size(bloques_reservados) > 0) {
+            uint32_t* nro_bloque = list_remove(bloques_reservados, 0);
+            list_add(lista_bloques_libres_swap, nro_bloque);
+        }
+
+        for (int i = 0; i < list_size(segmentos_swap_temporales); i++) {
+            t_segmento_swap* seg_swap = list_get(segmentos_swap_temporales, i);
+
+            while (list_size(seg_swap->bloques) > 0) {
+                uint32_t* nro_bloque = list_remove(seg_swap->bloques, 0);
+                list_add(lista_bloques_libres_swap, nro_bloque);
+            }
+        }
+
+        pthread_mutex_unlock(&mutex_bloques_swap);
+
+        list_destroy(bloques_reservados);
+
+        while (list_size(segmentos_swap_temporales) > 0) {
+            t_segmento_swap* seg_swap = list_remove(segmentos_swap_temporales, 0);
+            list_destroy(seg_swap->bloques);
+            free(seg_swap);
+        }
+
+        list_destroy(segmentos_swap_temporales);
+
+        pthread_mutex_unlock(&mutex_procesos);
+        pthread_mutex_unlock(&mutex_memoria);
+
+        log_error(logger, "## PID: %u - No se pudo suspender el proceso por error de SWAP", pid);
+
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+        return;
+    }
+
+    list_destroy(bloques_reservados);
+
+    // Agregar a tabla_swap recien cuando todo el SWAP salio bien
+    pthread_mutex_lock(&mutex_swap);
+
+    while (list_size(segmentos_swap_temporales) > 0) {
+        t_segmento_swap* seg_swap = list_remove(segmentos_swap_temporales, 0);
         list_add(tabla_swap, seg_swap);
-        pthread_mutex_unlock(&mutex_swap);
+    }
 
-        // Liberar el segmento de memoria una vez copiado
+    pthread_mutex_unlock(&mutex_swap);
+    list_destroy(segmentos_swap_temporales);
+
+    // Liberar los segmentos de memoria una vez copiados todos
+    for (int i = 0; i < list_size(proc->tabla_segmentos); i++) {
+        t_segmento* seg = list_get(proc->tabla_segmentos, i);
+
         uint32_t base_liberada   = seg->base;
         uint32_t tamanio_liberado = seg->limite;
 
@@ -760,9 +827,7 @@ void op_suspender_proceso(int socket_cliente, t_paquete* paquete){
         memoria_libre_total += tamanio_liberado;
     }
 
-    list_destroy(bloques_reservados);
-
-    // Vaciar la tabla de segmentos del proceso (ya están en SWAP)
+    // Vaciar la tabla de segmentos del proceso (ya estan en SWAP)
     list_destroy_and_destroy_elements(proc->tabla_segmentos, free);
     proc->tabla_segmentos = list_create();
 
@@ -775,7 +840,6 @@ void op_suspender_proceso(int socket_cliente, t_paquete* paquete){
     enviar_paquete(resp, socket_cliente);
     eliminar_paquete(resp);
 }
-
 
 
 void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){

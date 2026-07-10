@@ -151,6 +151,7 @@ void op_leer_bloque(int socket_km, t_paquete* paquete) {
 
 	if(leidos != block_size){
 		log_error(logger, "Error leyendo bloque %u", nro_bloque);
+        pthread_mutex_unlock(&mutex_swap_file);
         t_paquete* resp = crear_paquete(MEMORIA_NO_OK);
         enviar_paquete(resp, socket_km);
         eliminar_paquete(resp);
@@ -192,6 +193,7 @@ void op_escribir_bloque(int socket_km, t_paquete* paquete) {
     size_t escritos = fwrite(datos, 1, block_size, swap_file);
 	if (escritos != block_size) {
     	log_error(logger, "Error escribiendo bloque %u", nro_bloque);
+        pthread_mutex_unlock(&mutex_swap_file);
         t_paquete* resp = crear_paquete(MEMORIA_NO_OK);
         enviar_paquete(resp, socket_km);
         eliminar_paquete(resp);
