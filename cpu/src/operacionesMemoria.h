@@ -3,7 +3,6 @@
 
 #include "utils/utils.h"
 
-extern bool desalojada;
 extern uint32_t PID;
 extern uint32_t TAM_MAX_SEGMENTO;
 extern pthread_mutex_t mutex_lista_memoria;
@@ -21,8 +20,6 @@ void segfault(char* str);
 segfaultcheck* mmu(uint32_t dir_logica, uint32_t bytes);
 
 bool encontrar_segmento(void* elem);
-
-void desalojar_cpu();
 
 t_memory_stick* buscar_memory_stick(uint32_t dir_fisica_global);
 

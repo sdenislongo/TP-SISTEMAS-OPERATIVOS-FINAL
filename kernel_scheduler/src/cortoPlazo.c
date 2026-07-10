@@ -40,10 +40,10 @@ void* planificador_corto_plazo(void* arg)
 
         // Seleccionamos el próximo proceso según el algoritmo configurado.
         if (strcmp(algoritmo, "FIFO") == 0) {
-            planificar_FIFO(0);
+            planificar_FIFO(socket_cpu, 0);
         }
         else if (strcmp(algoritmo, "RR") == 0) {
-            planificar_RR(0);
+            planificar_RR(socket_cpu, 0);
         }
         else if (strcmp(algoritmo, "CMN") == 0) {
             planificar_CMN(socket_cpu);
@@ -80,17 +80,10 @@ void* planificador_corto_plazo(void* arg)
     return NULL;
 }
 
-bool planificar_FIFO(uint16_t prioridad){
-    //semaforo para indicar que hay un proceso en ready para planificar
-    sem_wait(&sem_ready);
-    //semaforo para indicar que hay una CPU libre para planificar
-    sem_wait(&sem_cpus_libres);
+bool planificar_FIFO(int socket_cpu, uint16_t prioridad){
 
     //obtenemos el proceso de la cola de ready
     t_pcb* proceso = sacar_de_ready(prioridad);
-
-    //obtenemos una CPU libre
-    int socket_cpu = obtener_cpu_libre();
 
     //si no hay procesos en ready, devolvemos la CPU libre y seguimos esperando
     if (proceso == NULL) {
@@ -111,17 +104,12 @@ bool planificar_FIFO(uint16_t prioridad){
 }
 
 
-bool planificar_RR(uint16_t prioridad)
+bool planificar_RR(int socket_cpu, uint16_t prioridad)
 {
-    //semaforo para indicar que hay un proceso en ready para planificar
-    sem_wait(&sem_ready);
-    sem_wait(&sem_cpus_libres);
 
     //obtenemos el proceso de la cola de ready
     t_pcb* proceso = sacar_de_ready(prioridad);
-    //obtenemos una CPU libre
-    int socket_cpu = obtener_cpu_libre(); // Falta definirla 
-
+    
     if (proceso == NULL) {
         log_warning(logger, "No se pudo planificar RR: proceso NULL");
         devolver_cpu_libre(socket_cpu);
@@ -146,8 +134,8 @@ int planificar_CMN(int socket_cpu){
     char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
     bool hay_desalojo_entre_colas;
 
-    if (strcmp(desalojo_entre_colas, "TRUE")) hay_desalojo_entre_colas = true;
-    else if (strcmp(desalojo_entre_colas, "FALSE")) hay_desalojo_entre_colas = false;
+    if (strcmp(desalojo_entre_colas, "TRUE") == 0) hay_desalojo_entre_colas = true;
+    else if (strcmp(desalojo_entre_colas, "FALSE") == 0) hay_desalojo_entre_colas = false;
     else {
         log_error(logger, "No hay un valor valido en QUEUE_PREEMPTION");
         return EXIT_FAILURE;
@@ -159,10 +147,10 @@ int planificar_CMN(int socket_cpu){
     for(int i = 0; i<cantidad_colas; i++){
         char* algoritmo_actual = lista_algoritmos_CMN[i];
         if (strcmp(algoritmo_actual, "FIFO")){
-            se_planifico = planificar_FIFO(i);
+            se_planifico = planificar_FIFO(socket_cpu, i);
         }
         else if (strcmp(algoritmo_actual, "RR")) {
-            se_planifico = planificar_RR(i);
+            se_planifico = planificar_RR(socket_cpu, i);
         }
         else {
             log_error(logger, "No hay un valor valido en la lista de algoritmos de CMN");
@@ -310,10 +298,11 @@ void desalojar_toda_cpu(){
     no utilizo la funcion pasar_exec_a_ready porque tiene un mutex interno que puede 
     llegar a, en este caso, generar problemas de sincronizacion */
     pthread_mutex_lock(&mutex_exec);
-    for(int i = 0; i<list_size(lista_exec); i++){
-        	t_pcb* proceso = list_get(lista_exec, i);
+    while(list_size(lista_exec) != 0){
+        	t_pcb* proceso = list_get(lista_exec, 0);
             if (proceso == NULL) {
                 log_error(logger, "No se puede desalojar por compactacion un proceso: proceso NULL");
+                pthread_mutex_unlock(&mutex_exec);
                 return;
             }
 
@@ -331,4 +320,4 @@ void desalojar_toda_cpu(){
             agregar_ready(proceso);
     }
     pthread_mutex_unlock(&mutex_exec);
-} // Creo que esta bien, tengo miedo de problemas de sincro
+} 

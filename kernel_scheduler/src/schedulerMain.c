@@ -20,23 +20,36 @@ t_queue* cola_new;
 t_queue** cola_ready;
 t_list* lista_exec;
 t_list* lista_block;
-t_queue* cola_io;
+
+t_queue* cola_io_stdin;
+t_queue* cola_io_stdout;
+t_queue* cola_io_sleep;
 
 // Semáforos y Mutex de hilos
 pthread_mutex_t mutex_new;
 pthread_mutex_t mutex_ready;
 pthread_mutex_t mutex_exec;
 pthread_mutex_t mutex_block;
-pthread_mutex_t mutex_cola_io;
+
+pthread_mutex_t mutex_cola_io_stdin;
+pthread_mutex_t mutex_cola_io_stdout;
+pthread_mutex_t mutex_cola_io_sleep;
+
 pthread_mutex_t mutex_lista_pseudo_mutex;
+
 pthread_mutex_t mutex_compactacion;
+
 
 sem_t sem_new;
 sem_t sem_ready;
-sem_t sem_hay_io_en_cola;
+
+sem_t sem_hay_io_stdin_en_cola;
+sem_t sem_hay_io_stdout_en_cola;
+sem_t sem_hay_io_sleep_en_cola; 
 sem_t sem_finalizo_io_stdin;
 sem_t sem_finalizo_io_stdout;
 sem_t sem_finalizo_io_sleep;
+
 sem_t sem_termino_planificar;
 
 

@@ -2,17 +2,24 @@
 
 bool handshake_cliente(int socket_cliente, op_code codigo_modulo){
 
-    size_t bytes; //Falta añadir los casos de error en 
-
+    size_t bytes; 
     int32_t result;
 
-    bytes = send(socket_cliente, &codigo_modulo, sizeof(int32_t), 0);
-    bytes = recv(socket_cliente, &result, sizeof(int32_t), MSG_WAITALL);
+    if (send_all(socket_cliente, &codigo_modulo, sizeof(int32_t)) <= 0) {
+        // El servidor se cayó o la red falló antes de presentarnos
+        return false; 
+    }
+
+    //Esperamos la respuesta del servidor
+    if (recv_all(socket_cliente, &result, sizeof(int32_t)) <= 0) {
+        // El servidor no respondió o cerró el socket
+        return false; 
+    }
 
     if (result == HANDSHAKE_OK){
         return true;
     }
-    else{ //Podríamos añadir caso de error ya que el handshake manda HANDSHAKE_FAIL
+    else{ 
         return false;
     }
 };
@@ -25,12 +32,24 @@ int handshake_servidor(int socket_servidor){
     const int32_t handshake_ok = HANDSHAKE_OK;
     const int32_t handshake_fail = HANDSHAKE_FAIL;
 
-    bytes = recv(socket_servidor, &handshake, sizeof(int32_t), MSG_WAITALL);
+	// Recibimos la identificación del cliente
+    if (recv_all(socket_servidor, &handshake, sizeof(int32_t)) <= 0) {
+        // El cliente se desconectó en medio del saludo
+        return -1; 
+    }
+    
+	// Validamos qué módulo se quiere conectar
     if (handshake >= ID_KERNEL_MEMORY && handshake < HANDSHAKE_OK) {
-        bytes = send(socket_servidor, &handshake_ok, sizeof(int32_t), 0);
-        return handshake;
+        // Es un módulo válido, OK
+        if (send_all(socket_servidor, (void*)&handshake_ok, sizeof(int32_t)) <= 0) {
+            return -1; // Se cortó justo mientras le enviábamos la confirmación
+        }
+        return handshake; // Retornamos el ID del módulo conectado
+        
     } else {
-        bytes = send(socket_servidor, &handshake_fail, sizeof(int32_t), 0);
+        // MAL
+        // Avisamos que falló (ignoramos el retorno de send_all porque igual vamos a cortar)
+        send_all(socket_servidor, (void*)&handshake_fail, sizeof(int32_t));
         return -1;
     }
 };
@@ -151,15 +170,39 @@ void *serializar_paquete(t_paquete *paquete, uint32_t bytes)
 	return magic;
 }
 
-void enviar_paquete(t_paquete *paquete, int socket_cliente)
+bool enviar_paquete(t_paquete *paquete, int socket_cliente)
 {
 	int bytes = paquete->buffer->size + 2 * sizeof(int);
 	void *a_enviar = serializar_paquete(paquete, bytes);
 
-	send(socket_cliente, a_enviar, bytes, 0);
-	//Que pasa si no se llega a envíar bien?
+	if(send_all(socket_cliente, a_enviar, bytes)<=0){
+		log_error(logger, "Fallo al enviar paquete. Socket %d desconectado.", socket_cliente);
+        free(a_enviar);
+        
+        return false;
+	}
+	
 	
 	free(a_enviar);
+	return true;
+}
+
+// Función auxiliar para garantizar el envío completo de n bytes
+ssize_t send_all(int socket, void *buf, size_t n) {
+    size_t total_enviado = 0;
+    ssize_t bytes;
+    char *ptr = buf;
+
+    while (total_enviado < n) {
+        bytes = send(socket, ptr + total_enviado, n - total_enviado, 0);
+        
+        if (bytes <= 0) {
+            return bytes; // Error de red o conexión cerrada
+        }
+        
+        total_enviado += bytes;
+    }
+    return (ssize_t)total_enviado;
 }
 
 void eliminar_paquete(t_paquete *paquete)
@@ -237,7 +280,7 @@ t_paquete *recibir_paquete(int socket_cliente)
 		return NULL;
 
 	// Recibir el código de operación
-	if (recv(socket_cliente, &(paquete->codigo_operacion), sizeof(op_code), 0) <= 0)
+	if (recv_all(socket_cliente, &(paquete->codigo_operacion), sizeof(op_code)) <= 0)
 	{
 		free(paquete);
 		return NULL;
@@ -245,7 +288,7 @@ t_paquete *recibir_paquete(int socket_cliente)
 
 	// Recibir el tamaño del buffer
 	paquete->buffer = malloc(sizeof(t_buffer));
-	if (recv(socket_cliente, &(paquete->buffer->size), sizeof(uint32_t), 0) <= 0)
+	if (recv_all(socket_cliente, &(paquete->buffer->size), sizeof(uint32_t)) <= 0)
 	{
 		free(paquete->buffer);
 		free(paquete);
@@ -260,7 +303,7 @@ t_paquete *recibir_paquete(int socket_cliente)
 	}
 
 	paquete->buffer->stream = malloc(paquete->buffer->size);
-	if (recv(socket_cliente, paquete->buffer->stream, paquete->buffer->size, 0) <= 0)
+	if (recv_all(socket_cliente, paquete->buffer->stream, paquete->buffer->size) <= 0)
 	{
 		free(paquete->buffer->stream);
 		free(paquete->buffer);
@@ -271,15 +314,33 @@ t_paquete *recibir_paquete(int socket_cliente)
 	return paquete;
 }
 
+// Función auxiliar para garantizar la lectura de n bytes, garantiza que se reciban todos los bytes si se fragmenta el envio
+ssize_t recv_all(int socket, void *buf, size_t n) {
+    size_t total_recibido = 0;
+    ssize_t bytes;
+    char *ptr = buf;
+
+    while (total_recibido < n) {
+        bytes = recv(socket, ptr + total_recibido, n - total_recibido, 0);
+        
+        if (bytes <= 0) {
+            return bytes; // Error o conexión cerrada
+        }
+        
+        total_recibido += bytes;
+    }
+    return (ssize_t)total_recibido;
+}
+
 //------------------Funciones deserializacion------------------
 void deserializar_cadena(void** stream, char** cadena){
-    size_t tamanio_path;
-    memcpy(&tamanio_path, *stream, sizeof(uint32_t));
+    uint32_t tamanio =;
+    memcpy(&tamanio, *stream, sizeof(uint32_t));
     *stream += sizeof(uint32_t);
                 
-    *cadena = malloc(tamanio_path);
-    memcpy(*cadena, *stream, tamanio_path);
-    *stream += tamanio_path;
+    *cadena = malloc(tamanio);
+    memcpy(*cadena, *stream, tamanio);
+    *stream += tamanio;
 }
 
 void deserializar_numero(void** stream, uint32_t* numero){

@@ -9,6 +9,8 @@ extern int     instruction_delay_ms;
 extern uint32_t segment_max_size;
 extern char*            log_level_str;
 
+extern bool cpus_desalojadas;
+
 // Memoria global
 extern uint32_t memoria_total;
 extern uint32_t memoria_libre_total;

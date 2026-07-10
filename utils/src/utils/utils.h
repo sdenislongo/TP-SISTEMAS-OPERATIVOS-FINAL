@@ -30,7 +30,7 @@ typedef enum {
     ID_CPU, //3
     ID_IO, //4
     ID_SWAP, //5
-    HANDSHAKE_OK, //6, si se agregan más cosas a este enum, haganlo antes del handshake
+    HANDSHAKE_OK, //6, si se agregan más cosas a este enum, haganlo dsp del handshake
     HANDSHAKE_FAIL, //7
     MENSAJE,
     PAQUETE,
@@ -45,6 +45,7 @@ typedef enum {
     DESALOJO_CPU,
     MUTEX_NO_BLOQUEADO,
     INTERRUPTION_ACK,
+    SYSCALL_OK,
     // Operaciones CPU -> KM
     FETCH_INSTRUCCION,
     PEDIR_CONTEXTO,
@@ -82,8 +83,8 @@ typedef enum {
     SUM,
     SUB,
     JNZ,
-    // Syscalls CPU -> KS
     COPY_MEM,
+    // Syscalls CPU -> KS
     MUTEX_CREATE,
     MUTEX_LOCK,
     MUTEX_UNLOCK,
@@ -174,13 +175,15 @@ void agregar_a_paquete(t_paquete* paquete, void* valor, uint32_t tamanio);
 
 void* serializar_paquete(t_paquete* paquete, uint32_t bytes);
 
-void enviar_paquete(t_paquete* paquete, int socket_cliente);
+bool enviar_paquete(t_paquete* paquete, int socket_cliente);
+ssize_t send_all(int socket, void *buf, size_t n);
 
 void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado);
 
 void eliminar_paquete(t_paquete* paquete);
 
 t_paquete* recibir_paquete(int socket_cliente);
+ssize_t recv_all(int socket, void *buf, size_t n);
 
 void* recibir_buffer(int* size, int socket_cliente);
 
