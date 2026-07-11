@@ -113,7 +113,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 uint32_t tamanio;
                 deserializar_numero(&stream, &tamanio);
 
-                atender_mem_alloc(proceso_actual->PID, id_segmento, tamanio);
+                atender_mem_alloc(proceso_actual, id_segmento, tamanio);
                 break;
             }
             case MEM_FREE:{
@@ -121,7 +121,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 uint32_t id_segmento;
                 deserializar_numero(&stream, &id_segmento);
 
-                atender_mem_free(proceso_actual->PID, id_segmento);
+                atender_mem_free(proceso_actual, id_segmento);
                 break;
             }
             //REVISAAAARR NO SE ESTA PASANDO A READY EL PROCESO
@@ -179,10 +179,10 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
     }
 }
 
-void notificar_syscall_ok(socket_cpu){
+void notificar_syscall_ok(int socket_cpu){
     t_paquete* syscall_ok = crear_paquete(SYSCALL_OK);
     enviar_paquete(syscall_ok, socket_cpu);
-    eliminar_paquete(respuesta);
+    eliminar_paquete(syscall_ok);
 }
 
 // Funciones de atencion de syscalls --------------------------------------------------------------------------------------------
@@ -243,11 +243,11 @@ void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_escribir, uint
     sem_post(&sem_hay_io_stdin_en_cola);
 }
 
-int atender_mem_alloc(t_pcb* proceso, uint32_t id_segmento, uint32_t tamanio){
+int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t tamanio){
     //Se crea y envia el paquete con el pid, el id del segmento a modificar y el tamanio que se aloja
     t_paquete* paquete_mem_alloc = crear_paquete(MEM_ALLOC);
 
-    agregar_a_paquete(paquete_mem_alloc, &(proceso->PID), sizeof(uint32_t));
+    agregar_a_paquete(paquete_mem_alloc, &(proceso_solicitante->PID), sizeof(uint32_t));
     agregar_a_paquete(paquete_mem_alloc, &id_segmento, sizeof(uint32_t));
     agregar_a_paquete(paquete_mem_alloc, &tamanio, sizeof(uint32_t));
 
@@ -256,7 +256,7 @@ int atender_mem_alloc(t_pcb* proceso, uint32_t id_segmento, uint32_t tamanio){
 
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
-            log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC", proceso->PID);
+            log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC", proceso_solicitante->PID);
             break;
         }
         case INICIAR_COMPACTACION:{
@@ -269,7 +269,7 @@ int atender_mem_alloc(t_pcb* proceso, uint32_t id_segmento, uint32_t tamanio){
             t_paquete* paquete_cpus_desalojadas = crear_paquete(CPUS_DESALOJADAS);
             t_paquete* respuesta_km_compactacion = enviar_y_esperar_km(paquete_cpus_desalojadas);
 
-            log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC creando el segmento %d de tamanio %d", proceso->PID, id_segmento, tamanio);
+            log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC creando el segmento %d de tamanio %d", proceso_solicitante->PID, id_segmento, tamanio);
 
             if(respuesta_km_compactacion->codigo_operacion == FIN_COMPACTACION){
                 // Devolvemos el permiso: corto plazo puede volver a planificar
@@ -281,12 +281,12 @@ int atender_mem_alloc(t_pcb* proceso, uint32_t id_segmento, uint32_t tamanio){
                 return EXIT_FAILURE;
             }
             eliminar_paquete(respuesta_km_compactacion);
-            notificar_syscall_ok(proceso->socket_cpu);
+            notificar_syscall_ok(proceso_solicitante->socket_cpu);
             break;
         }
         default:{
-            log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", pid);
-            notificar_syscall_ok(proceso->socket_cpu);
+            log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", proceso_solicitante->PID);
+            notificar_syscall_ok(proceso_solicitante->socket_cpu);
             break;
         }
     }
@@ -294,11 +294,11 @@ int atender_mem_alloc(t_pcb* proceso, uint32_t id_segmento, uint32_t tamanio){
     return 1;
 }
 
-int atender_mem_free(uint32_t pid, uint32_t id_segmento){
+int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
     //Se crea y envia paquete con pid y id del segmento donde se liberara la memoria
     t_paquete* paquete_mem_free = crear_paquete(MEM_FREE);
 
-    agregar_a_paquete(paquete_mem_free, &pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete_mem_free, &(proceso_solicitante->PID), sizeof(uint32_t));
     agregar_a_paquete(paquete_mem_free, &id_segmento, sizeof(uint32_t));
 
     t_paquete* respuesta = enviar_y_esperar_km(paquete_mem_free);
@@ -306,18 +306,18 @@ int atender_mem_free(uint32_t pid, uint32_t id_segmento){
 
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
-            log_info(logger,"## El proceso (%d) ha realizado un MEM_FREE del segmento %d", pid, id_segmento);
+            log_info(logger,"## El proceso (%d) ha realizado un MEM_FREE del segmento %d", proceso_solicitante->PID, id_segmento);
             return 1;
             break;
         }
         default:{
-            log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", pid);
+            log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", proceso_solicitante->PID);
             return -1;
             break;
         }
     }
     eliminar_paquete(respuesta);
-    notificar_syscall_ok(proceso->socket_cpu);
+    notificar_syscall_ok(proceso_solicitante->socket_cpu);
 
 }
 
