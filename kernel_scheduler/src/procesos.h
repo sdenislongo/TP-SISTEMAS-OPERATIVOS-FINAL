@@ -33,4 +33,6 @@ void finalizar_proceso(int socket_cpu, char* motivo);
 
 void* obtener_prioridad_mayor(void* a, void* b);
 
+char* estado_a_texto(estado_proceso estado);
+
 #endif

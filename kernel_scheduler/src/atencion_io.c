@@ -65,9 +65,8 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             free(cadena_escrita);   
 
             //Al finalizar la IO se desbloquea el proceso
-            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_stdin->proceso->PID); // Aca hay que evaluar si esta suspendido o no
             pasar_block_a_ready(data_stdin->proceso);
-
+            log_info(logger,":## %d finalizó IO y pasa a %s", data_stdin->proceso->PID , estado_a_texto(data_stdin->proceso->estado));
             free(data_stdin);
             break;
         }
@@ -96,7 +95,7 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
 
     // -------- Recibir paquete de kernel memory con los datos que debo enviar a IO ---------------------------------------------------
             t_paquete* paquete_datos_stdout_km = enviar_y_esperar_km(paquete_a_kernel_memory); // Recibo PID, Tamanio de cadena y cadena (en ese orden)
-            verificar_paquete(paquete_datos_stdout_km, MEMORIA_OK);
+            if(!verificar_paquete(paquete_datos_stdout_km, LECTURA_STDOUT)) log_error(logger, "## No se ha podido realizar un STDOUT en el proceso (%d)",data_stdout->proceso->PID); 
             enviar_paquete(paquete_datos_stdout_km, socket_io);
             eliminar_paquete(paquete_datos_stdout_km);
 
@@ -106,8 +105,8 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             eliminar_paquete(paquete_respuesta);
 
             //Al finalizar la IO se desbloquea el proceso
-            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_stdout->proceso->PID); // Aca hay que evaluar si esta suspendido o no
             pasar_block_a_ready(data_stdout->proceso);
+            log_info(logger,":## %d finalizó IO y pasa a %s", data_stdout->proceso->PID , estado_a_texto(data_stdout->proceso->estado));
             free(data_stdout);
             break;
         }
@@ -134,8 +133,9 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             eliminar_paquete(paquete_respuesta); 
 
             //Al finalizar la IO se desbloquea el proceso
-            log_info(logger,":## %d finalizó IO y pasa a READY / SUSP. READY", data_sleep->proceso->PID); // Aca hay que evaluar si esta suspendido o no
             pasar_block_a_ready(data_sleep->proceso);
+            log_info(logger,":## %d finalizó IO y pasa a %s", data_sleep->proceso->PID , estado_a_texto(data_sleep->proceso->estado));
+
             free(data_sleep);
             break;  
         }

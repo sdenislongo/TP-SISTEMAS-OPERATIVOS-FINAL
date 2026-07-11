@@ -40,9 +40,11 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 char* motivo_exit;
                 deserializar_cadena(&stream, &motivo_exit);
 
+                int pid = proceso_actual->PID; // Guardo el pid para utilizarlo despues en el logger
+
                 atender_exit(proceso_actual);
                 
-                log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso_actual->PID, motivo_exit);            
+                log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", pid, motivo_exit);            
                 break;
             }
             //REVISAAARR HAY QUE PASAAR EL PROCESO A READY?
@@ -192,7 +194,7 @@ void atender_exit(t_pcb* proceso){
     int cpu = proceso->socket_cpu;
     finalizar_proceso(cpu, "EXIT");
 
-     notificar_syscall_ok(proceso->socket_cpu);
+     notificar_syscall_ok(cpu);
     
     //Se marco la CPU como libre para que el planificador pueda usarla para otro proceso
     agregar_cpu_libre(cpu);
@@ -257,6 +259,7 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
             log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC", proceso_solicitante->PID);
+            notificar_syscall_ok(proceso_solicitante->socket_cpu);
             break;
         }
         case INICIAR_COMPACTACION:{

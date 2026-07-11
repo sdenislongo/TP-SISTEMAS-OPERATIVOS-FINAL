@@ -178,7 +178,7 @@ void* serializar_paquete(t_paquete* paquete, uint32_t bytes);
 bool enviar_paquete(t_paquete* paquete, int socket_cliente);
 ssize_t send_all(int socket, void *buf, size_t n);
 
-void verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado);
+bool verificar_paquete(t_paquete* paquete_recibido, op_code codigo_esperado);
 
 void eliminar_paquete(t_paquete* paquete);
 
