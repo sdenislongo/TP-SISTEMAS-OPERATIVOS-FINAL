@@ -6,6 +6,7 @@
 #include "estructuras.h"
 #include "cortoPlazo.h"
 #include "atencion_km.h"
+#include "medianoPlazo.h"
 
 t_queue* cola_cpus_libres;
 sem_t sem_cpus_libres; 
@@ -274,6 +275,10 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
             if(respuesta_km_compactacion->codigo_operacion == FIN_COMPACTACION){
                 // Devolvemos el permiso: corto plazo puede volver a planificar
                 sem_post(&sem_puede_planificar);
+
+                // Termino la compactacion: avisamos a mediano plazo para que revise
+                // si algun proceso suspendido puede volver a READY (lo pide el enunciado)
+                avisar_nueva_memoria();
             }
             else{
                 log_error(logger, "No se ha recibido una respuesta correcta del Kernel Memory al finalizar compactacion");
@@ -307,6 +312,11 @@ int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
             log_info(logger,"## El proceso (%d) ha realizado un MEM_FREE del segmento %d", proceso_solicitante->PID, id_segmento);
+
+            // Se libero memoria: avisamos a mediano plazo para que revise si algun
+            // proceso suspendido puede volver a READY (lo pide el enunciado)
+            avisar_nueva_memoria();
+
             return 1;
             break;
         }
