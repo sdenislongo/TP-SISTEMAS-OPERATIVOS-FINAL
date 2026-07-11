@@ -119,8 +119,6 @@ int main(int argc, char* argv[]) {
         list_destroy(tabla_huecos);
         config_destroy(config);
         log_destroy(logger);
-        config_destroy(config);
-        log_destroy(logger);
         return EXIT_FAILURE;
     }
 
@@ -342,7 +340,8 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* 
     pthread_mutex_unlock(&mutex_huecos);
     pthread_mutex_unlock(&mutex_memoria);
 
-    log_info(logger, "## Memory Stick %d conectado - Base: %u - Tamaño: %u", ms->id, ms->base_global, ms->tamanio);
+    log_info(logger, "## Memory Stick de %u bytes Conectada", ms->tamanio);
+    log_info(logger, "## Memory Stick %d conectado - Base: %u", ms->id, ms->base_global);
 
     // Avisar al Kernel Scheduler que hay más memoria disponible
     pthread_mutex_lock(&mutex_socket_ks);
