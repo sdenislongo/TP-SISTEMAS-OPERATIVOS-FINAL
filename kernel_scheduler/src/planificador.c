@@ -30,7 +30,9 @@ void iniciar_hilos_planificadores(void)
     pthread_create(&hilo_corto_plazo, NULL, planificador_corto_plazo, NULL);
     pthread_detach(hilo_corto_plazo);
 
-    log_debug(logger, "Planificadores de largo y corto plazo iniciados");
+    iniciar_hilo_mediano_plazo();
+
+    log_debug(logger, "Planificadores de largo, corto y mediano plazo iniciados");
 }
 
 void inicializar_estructuras_planificador(void)
@@ -278,7 +280,7 @@ void pasar_exec_a_block(t_pcb* proceso)
     list_add(lista_block, proceso);
     pthread_mutex_unlock(&mutex_block);
 
-    //arrancamos el timer de mediano plazo por si el bloqueo supera SUSPENSION_TIMEOUT
+    //avisamos al planificador de mediano plazo que hay un nuevo proceso en BLOCK para vigilar
     iniciar_hilo_suspension_bloqueo(proceso);
 }
 
