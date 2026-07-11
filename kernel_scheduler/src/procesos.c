@@ -85,6 +85,11 @@ bool enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
     // Se encarga el dispatcher
     t_paquete* respuesta_creacion = enviar_y_esperar_km(paquete);
 
+    if (respuesta_creacion == NULL) {
+        log_error(logger, "No se recibió respuesta de KM al crear el proceso");
+        return false;
+    }
+
     if(respuesta_creacion->codigo_operacion != MEMORIA_OK){
         log_error(logger, "No se ha podido crear el proceso");
         eliminar_paquete(respuesta_creacion);
