@@ -270,6 +270,7 @@ void op_escribir_memoria(int socket_cliente, t_paquete* paquete) {   //FALTA
     t_proceso_km* proc = buscar_proceso(pid);
     if (!proc) {
         pthread_mutex_unlock(&mutex_procesos);
+        pthread_mutex_unlock(&mutex_memoria);
         log_error(logger, "## PID: %u - No encontrado para escritura STDIN", pid);
         t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
         enviar_paquete(resp, socket_cliente);
@@ -303,7 +304,16 @@ void op_escribir_memoria(int socket_cliente, t_paquete* paquete) {   //FALTA
     pthread_mutex_unlock(&mutex_procesos);
 
     // Escribir en los Memory Sticks
-    escribir_en_memoria(dir_fisica, datos_a_escribir, tamanio_a_escribir);
+    if (!escribir_en_memoria(dir_fisica, datos_a_escribir, tamanio_a_escribir)) {
+        pthread_mutex_unlock(&mutex_memoria);
+
+        log_error(logger, "## PID: %u - Error escribiendo memoria - Dir. Física: %u - Tamaño: %u", pid, dir_fisica, tamanio_a_escribir);
+
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+        return;
+    }
 
     pthread_mutex_unlock(&mutex_memoria);
 
@@ -470,7 +480,19 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
         // Compactar
         log_info(logger, "## Inicio de compactación");
         usleep(compaction_delay_ms * 1000);
-        compactar_memoria();
+        if (!compactar_memoria()) {
+            pthread_mutex_unlock(&mutex_memoria);
+
+            log_error(logger, "## Error durante compactación - Memoria corrupta");
+
+            pthread_mutex_lock(&mutex_socket_ks);
+            t_paquete* aviso_corrupcion = crear_paquete(MEMORIA_CORRUPTA);
+            enviar_paquete(aviso_corrupcion, socket_kernel_scheduler);
+            eliminar_paquete(aviso_corrupcion);
+            pthread_mutex_unlock(&mutex_socket_ks);
+
+            return;
+        }
         log_info(logger, "## Fin de compactación");
 
         // Avisar al KS que terminó
@@ -981,7 +1003,35 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
         seg->limite      = seg_swap->tamanio;
 
         // Escribir el segmento en memoria principal
-        escribir_en_memoria(seg->base, buffer, seg->limite);
+        if (!escribir_en_memoria(seg->base, buffer, seg->limite)) {
+            free(buffer);
+            free(seg);
+
+            pthread_mutex_lock(&mutex_huecos);
+            list_add(tabla_huecos, hueco_reservado);
+
+            while (list_size(huecos_reservados) > 0) {
+                t_hueco* h = list_remove(huecos_reservados, 0);
+                list_add(tabla_huecos, h);
+            }
+
+            consolidar_huecos(tabla_huecos);
+            pthread_mutex_unlock(&mutex_huecos);
+
+            list_destroy(segs_swap_proceso);
+            list_destroy(huecos_reservados);
+
+            pthread_mutex_unlock(&mutex_procesos);
+            pthread_mutex_unlock(&mutex_memoria);
+
+            log_error(logger, "## PID: %u - Error escribiendo segmento %u al des-suspender", pid, seg_swap->id_segmento);
+
+            t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+            enviar_paquete(resp, socket_cliente);
+            eliminar_paquete(resp);
+            return;
+        }
+        
         free(buffer);
         free(hueco_reservado);
 

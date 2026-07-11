@@ -167,7 +167,7 @@ bool comparar_base(void* a, void* b) {
 
 
 
-void compactar_memoria() {
+bool compactar_memoria() {
     uint32_t cursor = 0;
 
     pthread_mutex_lock(&mutex_procesos);
@@ -189,7 +189,13 @@ void compactar_memoria() {
     for (int i = 0; i < list_size(todos_los_segmentos); i++) {
         t_segmento* seg = list_get(todos_los_segmentos, i);
         if (seg->base != cursor) {
-            mover_segmento(seg->base, cursor, seg->limite);
+            if (!mover_segmento(seg->base, cursor, seg->limite)) {
+                log_error(logger, "Error compactando segmento desde base %u hacia base %u", seg->base, cursor);
+                list_destroy(todos_los_segmentos);
+                pthread_mutex_unlock(&mutex_huecos);
+                pthread_mutex_unlock(&mutex_procesos);
+                return false;
+            }
             seg->base = cursor;
         }
         cursor += seg->limite;
@@ -209,23 +215,29 @@ void compactar_memoria() {
     }
     pthread_mutex_unlock(&mutex_huecos);
     pthread_mutex_unlock(&mutex_procesos);
+    return true;
 }
 
 
 // Mueve datos de una base a otra en los Memory Sticks
-void mover_segmento(uint32_t base_origen, uint32_t base_destino, uint32_t tamanio) {
+bool mover_segmento(uint32_t base_origen, uint32_t base_destino, uint32_t tamanio) {
     // Leer del origen
     void* buffer = leer_de_memoria(base_origen, tamanio);
 
     if (!buffer){
         log_error(logger, "Error al leer segmento desde base %u", base_origen);
-        return;
+        return false;
     }
 
     // Escribir en el destino
-    escribir_en_memoria(base_destino, buffer, tamanio);
+    if (!escribir_en_memoria(base_destino, buffer, tamanio)) {
+        log_error(logger, "Error al escribir segmento en base %u", base_destino);
+        free(buffer);
+        return false;
+    }
 
     free(buffer);
+    return true;
 }
 
 
@@ -326,7 +338,7 @@ void* leer_de_memoria(uint32_t base_global, uint32_t tamanio) {
 
 
 
-void escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
+bool escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
     uint32_t bytes_escritos = 0;
 
     while (bytes_escritos < tamanio) {
@@ -339,7 +351,7 @@ void escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
         if (!ms) {
             pthread_mutex_unlock(&mutex_memory_sticks);
             log_error(logger, "No se encontró Memory Stick para dirección %u", dir_actual);
-            return;
+            return false;
         }
 
         int socket_ms = ms->socket;
@@ -368,14 +380,16 @@ void escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
         t_paquete* respuesta = recibir_paquete(socket_ms);
         if (!respuesta || respuesta->codigo_operacion != MEMORIA_OK) {
             log_error(logger, "Error al escribir en Memory Stick %d", id_ms);
-            return;
+            if (respuesta) eliminar_paquete(respuesta);
+            return false;
         }
         eliminar_paquete(respuesta);
 
         bytes_escritos += bytes_a_escribir;
     }
-}
 
+    return true;
+}
 
 
 void enviar_lista_ms(int socket_cpu) {
