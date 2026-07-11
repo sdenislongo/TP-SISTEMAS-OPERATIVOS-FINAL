@@ -1,6 +1,7 @@
 #include "procesos.h"
 #include "schedulerMain.h"
 #include "planificador.h"
+#include "atencion_km.h"
 
 uint32_t contador_procesos = 0;
 
@@ -78,14 +79,9 @@ bool enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
     agregar_a_paquete(paquete, proceso->path_proceso, len_path);
     log_debug(logger, "Path agregado al paquete CREAR_PROCESO - Path: %s - Tamaño: %zu", proceso->path_proceso, proceso->tamanio_path);
 
-    enviar_paquete(paquete, socket_KM);
-    log_debug( logger, "Paquete CREAR_PROCESO enviado a Kernel Memory - PID: %u",proceso->PID);
+    // Se encarga el dispatcher
+    t_paquete* respuesta_creacion = enviar_y_esperar_km(paquete);
 
-    //libera la memoria del paquete
-    eliminar_paquete(paquete);
-
-    //Recibo confirmacion de si se puede crear el proceso o no en memoria
-    t_paquete* respuesta_creacion = recibir_paquete(socket_KM);
     if(respuesta_creacion->codigo_operacion != MEMORIA_OK){
         log_error(logger, "No se ha podido crear el proceso");
         eliminar_paquete(respuesta_creacion);

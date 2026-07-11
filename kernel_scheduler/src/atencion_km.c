@@ -70,14 +70,7 @@ static void* atender_KM(void* arg)
                 break;
             case MEMORIA_CORRUPTA:
                 log_error(logger, "## KM avisó memoria corrupta - Blue Screen of Death (BSOD)");
-                break;
-            case INICIAR_COMPACTACION:
-                log_debug(logger, "## KM solicitó compactación - desalojo de CPUs pendiente");
-                break;
-            case FIN_COMPACTACION:
-                log_debug(logger, "## KM avisó fin de compactación - se reanuda la planificación");
-                // Termino la compactacion: puede haberse liberado espacio contiguo, reintentamos
-                intentar_desuspender_suspendidos();
+                exit();
                 break;
             default:
                 // No es un aviso: es la respuesta al unico pedido pendiente (mutex_km lo garantiza)

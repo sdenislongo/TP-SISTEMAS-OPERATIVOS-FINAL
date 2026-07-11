@@ -5,6 +5,7 @@
 #include "mutex.h"
 #include "estructuras.h"
 #include "cortoPlazo.h"
+#include "atencion_km.h"
 
 t_queue* cola_cpus_libres;
 sem_t sem_cpus_libres; 
@@ -242,11 +243,9 @@ int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
     agregar_a_paquete(paquete_mem_alloc, &id_segmento, sizeof(uint32_t));
     agregar_a_paquete(paquete_mem_alloc, &tamanio, sizeof(uint32_t));
 
-    enviar_paquete(paquete_mem_alloc, socket_km_servidor);
-    eliminar_paquete(paquete_mem_alloc);
 
-    //Se espera la respuesta del kernel_memory
-    t_paquete* respuesta = recibir_paquete(socket_km_servidor);
+    t_paquete* respuesta = enviar_y_esperar_km(paquete_mem_alloc);
+
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
             log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC", pid);
@@ -260,12 +259,10 @@ int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
             desalojar_toda_cpu();
 
             t_paquete* paquete_cpus_desalojadas = crear_paquete(CPUS_DESALOJADAS);
-            enviar_paquete(paquete_cpus_desalojadas, socket_km_servidor);
-            eliminar_paquete(paquete_cpus_desalojadas);
+            t_paquete* respuesta_km_compactacion = enviar_y_esperar_km(paquete_cpus_desalojadas);
 
             log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC creando el segmento %d de tamanio %d", pid, id_segmento, tamanio);
 
-            t_paquete* respuesta_km_compactacion = recibir_paquete(socket_km_servidor);
             if(respuesta_km_compactacion->codigo_operacion == FIN_COMPACTACION){
                 // Devolvemos el permiso: corto plazo puede volver a planificar
                 sem_post(&sem_puede_planificar);
@@ -275,6 +272,7 @@ int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
                 sem_post(&sem_puede_planificar); // devolvemos igual el permiso para no dejar el sistema colgado
                 return EXIT_FAILURE;
             }
+            eliminar_paquete(respuesta_km_compactacion);
             break;
         }
         default:{
@@ -282,6 +280,7 @@ int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
             break;
         }
     }
+    eliminar_paquete(respuesta);
     return 1;
 }
 
@@ -292,9 +291,9 @@ int atender_mem_free(uint32_t pid, uint32_t id_segmento){
     agregar_a_paquete(paquete_mem_free, &pid, sizeof(uint32_t));
     agregar_a_paquete(paquete_mem_free, &id_segmento, sizeof(uint32_t));
 
+    t_paquete* respuesta = enviar_y_esperar_km(paquete_mem_free);
     enviar_paquete(paquete_mem_free, socket_km_servidor);
 
-    t_paquete* respuesta = recibir_paquete(socket_km_servidor);
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
             log_info(logger,"## El proceso (%d) ha realizado un MEM_FREE del segmento %d", pid, id_segmento);
@@ -307,6 +306,7 @@ int atender_mem_free(uint32_t pid, uint32_t id_segmento){
             break;
         }
     }
+    eliminar_paquete(respuesta);
 }
 
 //REVISAAAAAAAAR ESTA ###########################################################################
