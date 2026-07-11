@@ -38,9 +38,6 @@ pthread_mutex_t mutex_cola_io_sleep;
 
 pthread_mutex_t mutex_lista_pseudo_mutex;
 
-pthread_mutex_t mutex_compactacion;
-
-
 sem_t sem_new;
 sem_t sem_ready;
 
@@ -221,4 +218,59 @@ void* atender_cliente(void* socket_recibido) {
     }
     close(socket_cliente);
     return NULL;
+}
+
+void finalizar_scheduler(char* motivo){
+    log_error(logger, "## Fin de Kernel Scheduler - Motivo: %s (BSOD)", motivo);
+
+    //SE UTILIZA TRYLOCK ASI NO SE BLOQUEA EL PROCESO AL AGARRAR EL MUTEX DE LAS LISTAS/COLAS
+
+    // NEW
+    bool lock_new = (pthread_mutex_trylock(&mutex_new) == 0);
+    while(queue_size(cola_new) > 0){
+        t_pcb* p = queue_pop(cola_new);
+        if(p) log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD (estaba en NEW)", p->PID);
+    }
+    if(lock_new) pthread_mutex_unlock(&mutex_new);
+
+    // READY (una o varias colas, segun FIFO/RR o CMN)
+    bool lock_ready = (pthread_mutex_trylock(&mutex_ready) == 0);
+    for(int i = 0; i < cantidad_colas_ready; i++){
+        while(queue_size(cola_ready[i]) > 0){
+            t_pcb* p = queue_pop(cola_ready[i]);
+            if(p) log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD (estaba en READY[%d])", p->PID, i);
+        }
+    }
+    if(lock_ready) pthread_mutex_unlock(&mutex_ready);
+
+    // EXEC
+    bool lock_exec = (pthread_mutex_trylock(&mutex_exec) == 0);
+    for(int i = 0; i < list_size(lista_exec); i++){
+        t_pcb* p = list_get(lista_exec, i);
+        if(p) log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD (estaba en EXEC)", p->PID);
+    }
+    if(lock_exec) pthread_mutex_unlock(&mutex_exec);
+
+    // BLOCK
+    bool lock_block = (pthread_mutex_trylock(&mutex_block) == 0);
+    for(int i = 0; i < list_size(lista_block); i++){
+        t_pcb* p = list_get(lista_block, i);
+        if(p) log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD (estaba en BLOCK)", p->PID);
+    }
+    if(lock_block) pthread_mutex_unlock(&mutex_block);
+
+    // SUSP.BLOCK y SUSP.READY (mediano plazo)
+    bool lock_susp = (pthread_mutex_trylock(&mutex_suspension) == 0);
+    for(int i = 0; i < list_size(lista_susp_block); i++){
+        t_pcb* p = list_get(lista_susp_block, i);
+        if(p) log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD (estaba en SUSP.BLOCK)", p->PID);
+    }
+    for(int i = 0; i < list_size(lista_susp_ready); i++){
+        t_pcb* p = list_get(lista_susp_ready, i);
+        if(p) log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD (estaba en SUSP.READY)", p->PID);
+    }
+    if(lock_susp) pthread_mutex_unlock(&mutex_suspension);
+
+    log_error(logger, "## Kernel Scheduler finalizado por BSOD");
+    exit(EXIT_FAILURE);
 }

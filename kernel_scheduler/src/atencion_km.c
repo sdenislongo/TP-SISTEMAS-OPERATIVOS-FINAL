@@ -69,8 +69,7 @@ static void* atender_KM(void* arg)
                 intentar_desuspender_suspendidos();
                 break;
             case MEMORIA_CORRUPTA:
-                log_error(logger, "## KM avisó memoria corrupta - Blue Screen of Death (BSOD)");
-                exit();
+                finalizar_scheduler("Memoria corrupta");
                 break;
             default:
                 // No es un aviso: es la respuesta al unico pedido pendiente (mutex_km lo garantiza)
