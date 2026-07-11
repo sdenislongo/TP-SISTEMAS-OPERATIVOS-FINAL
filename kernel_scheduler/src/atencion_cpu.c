@@ -179,6 +179,12 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
     }
 }
 
+void notificar_syscall_ok(socket_cpu){
+    t_paquete* syscall_ok = crear_paquete(SYSCALL_OK);
+    enviar_paquete(syscall_ok, socket_cpu);
+    eliminar_paquete(respuesta);
+}
+
 // Funciones de atencion de syscalls --------------------------------------------------------------------------------------------
 
 void atender_exit(t_pcb* proceso){
@@ -186,6 +192,8 @@ void atender_exit(t_pcb* proceso){
     int cpu = proceso->socket_cpu;
     finalizar_proceso(cpu, "EXIT");
 
+     notificar_syscall_ok(proceso->socket_cpu);
+    
     //Se marco la CPU como libre para que el planificador pueda usarla para otro proceso
     agregar_cpu_libre(cpu);
 }
@@ -235,11 +243,11 @@ void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_escribir, uint
     sem_post(&sem_hay_io_stdin_en_cola);
 }
 
-int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
+int atender_mem_alloc(t_pcb* proceso, uint32_t id_segmento, uint32_t tamanio){
     //Se crea y envia el paquete con el pid, el id del segmento a modificar y el tamanio que se aloja
     t_paquete* paquete_mem_alloc = crear_paquete(MEM_ALLOC);
 
-    agregar_a_paquete(paquete_mem_alloc, &pid, sizeof(uint32_t));
+    agregar_a_paquete(paquete_mem_alloc, &(proceso->PID), sizeof(uint32_t));
     agregar_a_paquete(paquete_mem_alloc, &id_segmento, sizeof(uint32_t));
     agregar_a_paquete(paquete_mem_alloc, &tamanio, sizeof(uint32_t));
 
@@ -248,7 +256,7 @@ int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
 
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
-            log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC", pid);
+            log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC", proceso->PID);
             break;
         }
         case INICIAR_COMPACTACION:{
@@ -261,7 +269,7 @@ int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
             t_paquete* paquete_cpus_desalojadas = crear_paquete(CPUS_DESALOJADAS);
             t_paquete* respuesta_km_compactacion = enviar_y_esperar_km(paquete_cpus_desalojadas);
 
-            log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC creando el segmento %d de tamanio %d", pid, id_segmento, tamanio);
+            log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC creando el segmento %d de tamanio %d", proceso->PID, id_segmento, tamanio);
 
             if(respuesta_km_compactacion->codigo_operacion == FIN_COMPACTACION){
                 // Devolvemos el permiso: corto plazo puede volver a planificar
@@ -273,10 +281,12 @@ int atender_mem_alloc(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
                 return EXIT_FAILURE;
             }
             eliminar_paquete(respuesta_km_compactacion);
+            notificar_syscall_ok(proceso->socket_cpu);
             break;
         }
         default:{
             log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", pid);
+            notificar_syscall_ok(proceso->socket_cpu);
             break;
         }
     }
@@ -307,21 +317,19 @@ int atender_mem_free(uint32_t pid, uint32_t id_segmento){
         }
     }
     eliminar_paquete(respuesta);
+    notificar_syscall_ok(proceso->socket_cpu);
+
 }
 
 //REVISAAAAAAAAR ESTA ###########################################################################
 void atender_iniciar_proceso(t_pcb* proceso, char* path_instrucciones, uint32_t prioridad){
-    t_paquete* respuesta = crear_paquete(SYSCALL_OK);
 
     crear_proceso(path_instrucciones, prioridad, socket_km_servidor);
     
-    enviar_paquete(respuesta, proceso->socket_cpu);
-    eliminar_paquete(respuesta);
+    notificar_syscall_ok(proceso->socket_cpu);
 }
 
-void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){
-    t_paquete* respuesta = crear_paquete(SYSCALL_OK);
-    
+void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){    
     pthread_mutex_lock(&mutex_lista_pseudo_mutex);
     
     if(buscar_mutex(nombre_mutex) != NULL){
@@ -341,9 +349,7 @@ void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
     log_info(logger, "Mutex %s creado", nombre_mutex);
-
-    enviar_paquete(respuesta, proceso->socket_cpu);
-    eliminar_paquete(respuesta);
+    notificar_syscall_ok(proceso->socket_cpu);
 }
 
 /*#######################################################################################################################################################
@@ -416,7 +422,7 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
         pasar_block_a_ready(proceso_desbloqueado); 
         quitear_herencia_de_prioridades(proceso_desbloqueado);
     }
-
+    notificar_syscall_ok(proceso->socket_cpu);
     return;
 }
 

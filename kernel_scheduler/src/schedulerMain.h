@@ -28,4 +28,6 @@ void aceptar_cliente(void);
 
 void* atender_cliente(void* socket_recibido);
 
+void finalizar_scheduler(char* motivo);
+
 #endif

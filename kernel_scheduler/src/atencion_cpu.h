@@ -9,11 +9,11 @@
 extern t_queue* cola_cpus_libres;
 extern sem_t sem_cpus_libres; 
 extern pthread_mutex_t mutex_cpus_libres;
-extern pthread_mutex_t mutex_compactacion;
 
 // Funciones de atención de clientes
 int atender_CPU(int32_t id_cpu, int socket_cpu);
 void agregar_cpu_libre(int socket_cpu);
+void notificar_syscall_ok(int socket_cpu);
 
 // Funciones de atención de syscalls
 void atender_exit(t_pcb* proceso);
