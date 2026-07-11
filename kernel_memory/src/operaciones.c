@@ -248,7 +248,7 @@ void op_leer_memoria(int socket_cliente, t_paquete* paquete) {
 
 
 
-void op_escribir_memoria(int socket_cliente, t_paquete* paquete) {   //FALTA
+void op_escribir_memoria(int socket_cliente, t_paquete* paquete) {
     int offset = 0;
 
     uint32_t pid;
@@ -974,11 +974,21 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
             if (!resp_swap || resp_swap->codigo_operacion != MEMORIA_OK) {
                 if (resp_swap) eliminar_paquete(resp_swap);
                 free(buffer);
+                pthread_mutex_lock(&mutex_huecos);
+
+                while (list_size(huecos_reservados) > 0) {
+                    t_hueco* h = list_remove(huecos_reservados, 0);
+                    list_add(tabla_huecos, h);
+                }
+
+                consolidar_huecos(tabla_huecos);
+                pthread_mutex_unlock(&mutex_huecos);
+                
                 list_destroy(segs_swap_proceso);
                 list_destroy(huecos_reservados);
                 pthread_mutex_unlock(&mutex_procesos);
                 pthread_mutex_unlock(&mutex_memoria);
-                log_error(logger, "## Error leyendo bloque %u del SWAP. Estado inconsistente, el proceso quedó parcialmente restaurado", *nro_bloque);
+                log_error(logger, "## Error leyendo bloque %u del SWAP al des-suspender. Estado inconsistente, el proceso quedó parcialmente restaurado", *nro_bloque);
                 t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
                 enviar_paquete(resp, socket_cliente);
                 eliminar_paquete(resp);
