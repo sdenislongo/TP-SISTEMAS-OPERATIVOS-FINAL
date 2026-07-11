@@ -4,7 +4,9 @@
 #include "planificador.h"
 #include "schedulerMain.h"
 
+void iniciar_hilo_mediano_plazo(void);
 void iniciar_hilo_suspension_bloqueo(t_pcb* proceso);
+void avisar_nueva_memoria(void);
 void finalizar_bloqueo_proceso(t_pcb* proceso);
 void intentar_desuspender_suspendidos(void);
 void desalojar_cpus_para_compactacion(void);

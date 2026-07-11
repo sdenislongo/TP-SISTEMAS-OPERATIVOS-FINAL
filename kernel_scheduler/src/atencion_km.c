@@ -65,8 +65,11 @@ static void* atender_KM(void* arg)
             // Avisos de KM: los resuelve el propio hilo lector, sin pasar por la casilla
             case NUEVA_MEMORIA:
                 log_debug(logger, "## KM avisó que hay más memoria disponible");
-                // Hay mas memoria: reintentamos des-suspender candidatos en SUSP. READY
-                intentar_desuspender_suspendidos();
+                // Hay mas memoria: le avisamos al hilo de mediano plazo para que
+                // revise los suspendidos. No lo hacemos aca porque ese chequeo
+                // manda pedidos a KM y espera respuesta, y este mismo hilo es
+                // el unico que puede leer esa respuesta: se colgaria esperandose a si mismo
+                avisar_nueva_memoria();
                 break;
             case MEMORIA_CORRUPTA:
                 finalizar_scheduler("Memoria corrupta");
