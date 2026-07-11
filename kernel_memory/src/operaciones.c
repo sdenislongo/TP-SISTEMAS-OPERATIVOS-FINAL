@@ -236,6 +236,7 @@ void op_leer_memoria(int socket_cliente, t_paquete* paquete) {
         return;
     }
 
+    log_info(logger, "## PID: %u - Lectura - Dir. Física: %u - Tamaño: %u", pid, dir_fisica, tamanio_a_leer);
     t_paquete* lectura = crear_paquete(LECTURA_STDOUT);
     agregar_a_paquete(lectura, &pid, sizeof(uint32_t));
     agregar_a_paquete(lectura, &tamanio_a_leer, sizeof(uint32_t));
@@ -1031,7 +1032,7 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
             eliminar_paquete(resp);
             return;
         }
-        
+
         free(buffer);
         free(hueco_reservado);
 
