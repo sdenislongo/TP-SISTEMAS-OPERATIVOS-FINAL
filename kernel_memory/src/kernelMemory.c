@@ -119,8 +119,6 @@ int main(int argc, char* argv[]) {
         list_destroy(tabla_huecos);
         config_destroy(config);
         log_destroy(logger);
-        config_destroy(config);
-        log_destroy(logger);
         return EXIT_FAILURE;
     }
 
