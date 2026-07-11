@@ -171,13 +171,16 @@ void finalizar_proceso(int socket, char* motivo){
     agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
 
     //enviamos el paquete a KM para que libere los recursos del proceso
-    enviar_paquete(paquete, socket_km_servidor);
-
-    cambiar_estado(proceso, ESTADO_EXIT);
-
-    log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso->PID, motivo);
-
-    destruir_pcb(proceso); // libera path, mutex de estado y el PCB
+    t_paquete* respuesta = enviar_y_esperar_km(paquete);
+    if(respuesta->codigo_operacion == MEMORIA_OK){
+        cambiar_estado(proceso, ESTADO_EXIT);
+        log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso->PID, motivo);
+        destruir_pcb(proceso); // libera path, mutex de estado y el PCB
+    }
+    else{
+        log_error(logger, "NO SE HA PODIDO ELIMINAR EL PROCESO (%d)", proceso->PID);
+    }
+    eliminar_paquete(respuesta);
 }
 
 void destruir_pcb(t_pcb* proceso)
