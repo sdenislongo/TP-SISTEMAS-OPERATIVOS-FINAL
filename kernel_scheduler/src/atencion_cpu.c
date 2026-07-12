@@ -397,7 +397,7 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
         t_paquete* paquete_mutex_bloqueado = recibir_paquete(cpu); // Se espera a que CPU acknowledgee la idea
         if(paquete_mutex_bloqueado->codigo_operacion == INTERRUPTION_ACK){
             pasar_exec_a_block(proceso);
-            setear_herencia_de_prioridades(mutex, proceso); //SE CHEQUEA SI HAY INVERSION DE PRIORIDADES (POR OBVIAMENTE FALTABA)
+            setear_herencia_de_prioridades(mutex, mutex->proceso_act); //SE CHEQUEA SI HAY INVERSION DE PRIORIDADES (POR OBVIAMENTE FALTABA)
             agregar_cpu_libre(cpu);
         }
         else{
@@ -435,7 +435,7 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
 
     if(proceso_desbloqueado != NULL){ 
         finalizar_bloqueo_proceso(data_sleep->proceso); 
-        quitear_herencia_de_prioridades(proceso_desbloqueado);
+        quitear_herencia_de_prioridades(proceso);
     }
     liberar_cpu_por_syscall(proceso);
     return;
@@ -449,7 +449,7 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
 void setear_herencia_de_prioridades(pseudo_mutex_t* mutex, t_pcb* proceso){
     t_pcb* proceso_con_prioridad_maxima = list_get_maximum(mutex->lista, obtener_prioridad_mayor);
     uint16_t mayor_prioridad = proceso_con_prioridad_maxima->prioridad_original;
-    if(proceso->prioridad_actual < mayor_prioridad) {
+    if(proceso->prioridad_actual > mayor_prioridad) {
 
         log_info(logger, "## %u Cambio de prioridad: %u - %u", proceso->PID, proceso->prioridad_actual, mayor_prioridad);
         proceso->prioridad_actual = mayor_prioridad;

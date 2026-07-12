@@ -200,7 +200,7 @@ void destruir_pcb(t_pcb* proceso)
 void* obtener_prioridad_mayor(void* a, void* b){
     t_pcb* proceso_a = (t_pcb*) a;
     t_pcb* proceso_b = (t_pcb*) b;
-    return proceso_a->prioridad_original >= proceso_b->prioridad_original ? proceso_a : proceso_b;
+    return proceso_a->prioridad_original >= proceso_b->prioridad_original ? proceso_b : proceso_a;
     // Retorna el primero si es verdad, retorna el segundo si es falso
 }
 
