@@ -11,6 +11,9 @@ bool esCMN;
 int cantidad_colas_ready = 1;
 char** algoritmos_colas_cmn = NULL;
 
+char* desalojo_entre_colas = NULL ;
+bool hay_desalojo_entre_colas = false; 
+
 // Definicion real de las estructuras de mediano plazo (suspension)
 t_list* lista_susp_ready;
 t_list* lista_susp_block;
@@ -50,6 +53,9 @@ void inicializar_estructuras_planificador(void)
 
         cantidad_colas_ready = string_array_size(algoritmos_colas_cmn);
 
+        desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
+        hay_desalojo_entre_colas = (strcmp(desalojo_entre_colas, "TRUE") == 0);
+
         log_debug(logger, "CMN habilitado - Cantidad de colas READY: %d", cantidad_colas_ready);
 
         // Reservamos un array de colas.
@@ -64,10 +70,7 @@ void inicializar_estructuras_planificador(void)
         for (int i = 0; i < cantidad_colas_ready; i++) {
             cola_ready[i] = queue_create();
 
-            log_debug(logger,
-                      "READY[%d] creada - Algoritmo interno: %s",
-                      i,
-                      algoritmos_colas_cmn[i]);
+            log_debug(logger, "READY[%d] creada - Algoritmo interno: %s", i, algoritmos_colas_cmn[i]);
         }
     }
     else {
@@ -179,6 +182,13 @@ void agregar_ready(t_pcb* proceso){
         queue_push(cola_ready[proceso->prioridad_actual], proceso);
 
         log_debug(logger,"PID %u agregado a READY[%u] - Tamaño READY[%u]: %d", proceso->PID,proceso->prioridad_actual,proceso->prioridad_actual,queue_size(cola_ready[proceso->prioridad_actual]));
+
+        if(hay_desalojo_entre_colas && (queue_size(cola_cpus_libres)==0)){
+            if(realizar_desalojo_por_prioridad_cola(buscar_cpu_victima(proceso))){
+                pthread_mutex_unlock(&mutex_ready);
+                return;}
+        }
+
     }
     else {
         // FIFO y RR ignoran prioridad, por eso usan siempre READY[0].

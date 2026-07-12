@@ -12,6 +12,21 @@ void* planificador_corto_plazo(void* arg)
     // Según el enunciado, no cambia durante la prueba.
     char* algoritmo = config_get_string_value(config, "PLANIFICATION_ALGORITHM");
 
+    // Leo todo lo referente a CMN
+    char** lista_algoritmos_CMN = NULL;
+    bool hay_desalojo_entre_colas = false;
+    if(strcmp(algoritmo, "CMN") == 0 ){
+        lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
+        char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
+
+        if (strcmp(desalojo_entre_colas, "TRUE") == 0) hay_desalojo_entre_colas = true; // strcmp devuelve 0 si son iguales
+        else if (strcmp(desalojo_entre_colas, "FALSE") == 0) hay_desalojo_entre_colas = false;
+        else {
+            log_error(logger, "No hay un valor valido en QUEUE_PREEMPTION");
+            return EXIT_FAILURE;
+        }
+    }
+
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
 
     while (1) {
@@ -37,13 +52,13 @@ void* planificador_corto_plazo(void* arg)
         // Seleccionamos el próximo proceso según el algoritmo configurado.
         // Todas las ramas reusan la misma CPU ya obtenida arriba.
         if (strcmp(algoritmo, "FIFO") == 0) {
-            planificar_FIFO(socket_cpu, 0);
+            planificar_FIFO(socket_cpu, 0, true);
         }
         else if (strcmp(algoritmo, "RR") == 0) {
-            planificar_RR(socket_cpu, 0);
+            planificar_RR(socket_cpu, 0, true);
         }
         else if (strcmp(algoritmo, "CMN") == 0) {
-            planificar_CMN(socket_cpu);
+            planificar_CMN(lista_algoritmos_CMN, hay_desalojo_entre_colas, socket_cpu);
         }
         else {
             log_error(logger, "Algoritmo de planificación no soportado: %s", algoritmo);
@@ -56,15 +71,18 @@ void* planificador_corto_plazo(void* arg)
     return NULL;
 }
 
-bool planificar_FIFO(int socket_cpu, uint16_t prioridad){
+bool planificar_FIFO(int socket_cpu, uint16_t prioridad, bool liberar_cpu){
 
     //obtenemos el proceso de la cola de ready
     t_pcb* proceso = sacar_de_ready(prioridad);
 
     //si no hay procesos en ready, devolvemos la CPU libre y seguimos esperando
     if (proceso == NULL) {
-        log_warning(logger, "No se pudo planificar FIFO: no hay procesos en la cola de READY");
-        devolver_cpu_libre(socket_cpu);
+        log_warning(logger, "No se pudo planificar FIFO: no hay procesos en la cola de READY de prioridad %d", prioridad);
+        // Se devuelve solo si se lo permito con el booleano, el booleano es false cuando lo planifica CMN
+        if(liberar_cpu){
+            devolver_cpu_libre(socket_cpu);
+        }
         return false;
     }
 
@@ -72,7 +90,7 @@ bool planificar_FIFO(int socket_cpu, uint16_t prioridad){
     if (socket_cpu == -1) {
         log_warning(logger, "No se pudo planificar FIFO: no hay CPU libre");
         agregar_ready(proceso);
-        return true; // Retornea true para volver al inicio
+        return false; 
     }
 
     pasar_ready_a_exec(proceso, socket_cpu);
@@ -80,22 +98,25 @@ bool planificar_FIFO(int socket_cpu, uint16_t prioridad){
 }
 
 
-bool planificar_RR(int socket_cpu, uint16_t prioridad)
+bool planificar_RR(int socket_cpu, uint16_t prioridad, bool liberar_cpu)
 {
 
     //obtenemos el proceso de la cola de ready
     t_pcb* proceso = sacar_de_ready(prioridad);
     
     if (proceso == NULL) {
-        log_warning(logger, "No se pudo planificar RR: proceso NULL");
-        devolver_cpu_libre(socket_cpu);
+        log_warning(logger, "No se pudo planificar RR: no hay procesos en la cola de READY de prioridad %d", prioridad);
+        // Se devuelve solo si se lo permito con el booleano, el booleano es false cuando lo planifica CMN
+        if(liberar_cpu){
+            devolver_cpu_libre(socket_cpu);
+        }
         return false;
     }
 
     if (socket_cpu == -1) {
         log_warning(logger, "No se pudo planificar RR: no hay CPU libre");
         agregar_ready(proceso);
-        return true;
+        return false;
     }
     //pasar el proceso a exec y asignarle la CPU
     pasar_ready_a_exec(proceso, socket_cpu);
@@ -105,17 +126,7 @@ bool planificar_RR(int socket_cpu, uint16_t prioridad)
     return true;
 } 
 
-int planificar_CMN(int socket_cpu){
-    char** lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
-    char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
-    bool hay_desalojo_entre_colas;
-
-    if (strcmp(desalojo_entre_colas, "TRUE") == 0) hay_desalojo_entre_colas = true; // strcmp devuelve 0 si son iguales
-    else if (strcmp(desalojo_entre_colas, "FALSE") == 0) hay_desalojo_entre_colas = false;
-    else {
-        log_error(logger, "No hay un valor valido en QUEUE_PREEMPTION");
-        return EXIT_FAILURE;
-    }
+int planificar_CMN(char** lista_algoritmos_CMN, int socket_cpu){
 
     int cantidad_colas = string_array_size(lista_algoritmos_CMN);
     bool se_planifico = false;
@@ -123,10 +134,10 @@ int planificar_CMN(int socket_cpu){
     for(int i = 0; i<cantidad_colas; i++){
         char* algoritmo_actual = lista_algoritmos_CMN[i];
         if (strcmp(algoritmo_actual, "FIFO") == 0){
-            se_planifico = planificar_FIFO(socket_cpu, i);
+            se_planifico = planificar_FIFO(socket_cpu, i, false);
         }
         else if (strcmp(algoritmo_actual, "RR") == 0) {
-            se_planifico = planificar_RR(socket_cpu, i);
+            se_planifico = planificar_RR(socket_cpu, i, false);
         }
         else {
             log_error(logger, "No hay un valor valido en la lista de algoritmos de CMN");
@@ -134,10 +145,15 @@ int planificar_CMN(int socket_cpu){
 
         if(se_planifico) break;
 
-        /* Aca hay que trabajar con algo de las prioridades y 
-        tener en cuenta lo de desalojo_entre_colas. FALTA BASTANTE */
     }
-    if(hay_desalojo_entre_colas){
+
+    if(!se_planifico){
+        log_info(logger, "## No se ha podido planificar con CMN, todas las colas estaban vacias");
+        devolver_cpu_libre(socket_cpu);
+        return 0;
+    }
+
+    /*if(hay_desalojo_entre_colas){
         t_pcb* proceso_a_desalojar = buscar_pcb_por_socket_cpu(socket_cpu);        
 
         for(int i = 0; i<proceso_a_desalojar->prioridad_actual; i++){
@@ -154,10 +170,49 @@ int planificar_CMN(int socket_cpu){
                 log_debug(logger, "## (%u) Prioridad: %u - Desalojado por cola más prioritaria por el proceso %u con prioridad %u", proceso_a_desalojar->PID, proceso_que_desaloja->PID, proceso_a_desalojar->prioridad_actual, i);
             }
         }
-    }
-    string_array_destroy(lista_algoritmos_CMN);
+    }*/
+
     return 1;
 }   
+
+bool realizar_desalojo_por_prioridad_cola(int socket_cpu){
+    t_pcb* proceso_a_desalojar = buscar_pcb_por_socket_cpu(socket_cpu);        
+    for(int i = 0; i<proceso_a_desalojar->prioridad_actual; i++){
+        if(queue_size(cola_ready[i]) > 0 ){
+            //creamos el paquete para enviar la interrupción de fin de quantum a la CPU
+            t_paquete* paquete = crear_paquete(DESALOJO_CPU);
+            //agregamos el PID del proceso al paquete
+            agregar_a_paquete(paquete, &proceso_a_desalojar->PID, sizeof(uint32_t));
+            enviar_paquete(paquete, socket_cpu);
+            t_pcb* proceso_que_desaloja = queue_peek(cola_ready[i]);
+            log_debug(logger, "## (%u) Prioridad: %u - Desalojado por cola más prioritaria por el proceso %u con prioridad %u", proceso_a_desalojar->PID, proceso_que_desaloja->PID, proceso_a_desalojar->prioridad_actual, i);
+            return true;
+        }
+    }
+    return false;
+}
+
+int buscar_cpu_victima(t_pcb* proceso_nuevo){
+    int socket_victima = -1;
+    uint32_t peor_prioridad = proceso_nuevo->prioridad_actual;
+
+    pthread_mutex_lock(&mutex_exec); // Protegemos la lista de ejecucion
+
+    for(int i = 0; i < list_size(lista_exec); i++) {
+        t_pcb* pcb_ejecutando = list_get(lista_exec, i);
+
+        // Si el proceso en CPU tiene una prioridad PEOR (número mayor)
+        if (pcb_ejecutando->prioridad_actual > peor_prioridad) {
+            peor_prioridad = pcb_ejecutando->prioridad_actual;
+            socket_victima = pcb_ejecutando->socket_cpu; // O como sea que obtengas su socket
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_exec);
+    
+    return socket_victima;
+}
+
 
 void iniciar_quantum_rr(t_pcb* proceso)
 {
