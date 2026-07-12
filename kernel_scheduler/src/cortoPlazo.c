@@ -17,8 +17,6 @@ void* planificador_corto_plazo(void* arg)
 
     if(strcmp(algoritmo, "CMN") == 0 ){
         lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
-        char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
-
     }
 
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
@@ -393,6 +391,8 @@ void desalojar_toda_cpu(){
         t_paquete* paquete_desalojo_por_compactacion = crear_paquete(DESALOJO_CPU);
         enviar_paquete(paquete_desalojo_por_compactacion, proceso->socket_cpu);
         eliminar_paquete(paquete_desalojo_por_compactacion);
+
+        recibir_paquete(proceso->socket_cpu);
 
         list_add(procesos_a_reencolar, proceso);
     }
