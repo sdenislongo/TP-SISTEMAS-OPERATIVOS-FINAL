@@ -18,7 +18,7 @@ typedef struct {
 
 typedef struct {
     uint32_t pid;
-    size_t tamanio;
+    uint32_t tamanio;
     char* cadena;
 }t_datos_stdout;
 

@@ -182,7 +182,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 }
 
 void notificar_syscall_ok(int socket_cpu){
-    t_paquete* syscall_ok = crear_paquete(SYSCALL_OK);
+    t_paquete* syscall_ok = crear_paquete(DESALOJO_CPU);
     enviar_paquete(syscall_ok, socket_cpu);
     eliminar_paquete(syscall_ok);
 }
@@ -194,7 +194,7 @@ void atender_exit(t_pcb* proceso){
     int cpu = proceso->socket_cpu;
     finalizar_proceso(cpu, "EXIT");
 
-     notificar_syscall_ok(cpu);
+    notificar_syscall_ok(cpu);
     
     //Se marco la CPU como libre para que el planificador pueda usarla para otro proceso
     agregar_cpu_libre(cpu);
@@ -274,7 +274,7 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
 
             log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC creando el segmento %d de tamanio %d", proceso_solicitante->PID, id_segmento, tamanio);
 
-            if(respuesta_km_compactacion->codigo_operacion == FIN_COMPACTACION){
+            if(respuesta_km_compactacion->codigo_operacion == MEMORIA_OK){
                 // Devolvemos el permiso: corto plazo puede volver a planificar
                 sem_post(&sem_puede_planificar);
             }
@@ -305,23 +305,20 @@ int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
     agregar_a_paquete(paquete_mem_free, &id_segmento, sizeof(uint32_t));
 
     t_paquete* respuesta = enviar_y_esperar_km(paquete_mem_free);
-    enviar_paquete(paquete_mem_free, socket_km_servidor);
 
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
             log_info(logger,"## El proceso (%d) ha realizado un MEM_FREE del segmento %d", proceso_solicitante->PID, id_segmento);
-            return 1;
             break;
         }
         default:{
             log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", proceso_solicitante->PID);
-            return -1;
-            break;
+            break; 
         }
     }
     eliminar_paquete(respuesta);
     notificar_syscall_ok(proceso_solicitante->socket_cpu);
-
+    return 1;
 }
 
 //REVISAAAAAAAAR ESTA ###########################################################################
@@ -338,6 +335,7 @@ void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){
     if(buscar_mutex(nombre_mutex) != NULL){
         pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
         log_warning(logger, "Mutex %s ya existe", nombre_mutex);
+        notificar_syscall_ok(proceso->socket_cpu);
         return;
     }
     
@@ -390,6 +388,10 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
             setear_herencia_de_prioridades(mutex, proceso); //SE CHEQUEA SI HAY INVERSION DE PRIORIDADES (POR OBVIAMENTE FALTABA)
             agregar_cpu_libre(cpu);
         }
+        else{
+            log_error(logger, "No se ha podido recibir el codigo de interruption_ack");
+        }
+        eliminar(paquete_mutex_bloqueado);
     }
     else {
         t_paquete* paquete_mutex_no_bloqueado = crear_paquete(MUTEX_NO_BLOQUEADO);
