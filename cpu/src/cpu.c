@@ -237,6 +237,8 @@ void execute(t_instruccion* instruccion){
         case STDIN:
         case STDOUT:
             io(instruccion->valor1, instruccion->size1, instruccion->valor2, instruccion->size2,instruccion->opcode);
+            desalojada = true; //desalojo preeventivo de mi lado para que no siga ejecutando y reviente todo
+            // tarde o temprano va a recibir del KS desalojar
             break;
         case MEM_ALLOC:
             mem_alloc(*(uint32_t*)instruccion->valor1, *(uint32_t*)instruccion->valor2);
@@ -344,9 +346,10 @@ int main(int argc, char* argv[]) {
         pthread_t hilo_atender_paquetes_km;
         int* puntero_kernel_memory = malloc(sizeof(int));
         *puntero_kernel_memory = conexion_kernel_memory;
-        pthread_create(&hilo_recibir_interrupts, NULL, atender_paquetes_km, (void*) puntero_kernel_memory);
+        pthread_create(&hilo_atender_paquetes_km, NULL, atender_paquetes_km, (void*) puntero_kernel_memory);
 
     pedir_contexto(conexion_kernel_memory);
+    sem_wait(&semaforo_contexto);
 
     t_instruccion* instruccion_siguiente = malloc(sizeof(t_instruccion));
     char* instruccion_string;
@@ -358,7 +361,7 @@ int main(int argc, char* argv[]) {
         log_info(logger, "## PID: %u - FETCH - Program Counter: %u", PID, registros->PC);
         opcode_string = decode(instruccion_siguiente, instruccion_string);
         execute(instruccion_siguiente);
-        log_info(logger, "## PID: %u - Ejecutando: %s - %s", PID, opcode_string , (instruccion_string + (strlen(opcode_string + 1))));
+        log_info(logger, "## PID: %u - Ejecutando: %s - %s", PID, opcode_string , (instruccion_string + (strlen(opcode_string) + 1)));
         free(instruccion_string);
         free(opcode_string);
         if (instruccion_siguiente->puedofreear1 == true) free(instruccion_siguiente->valor1);

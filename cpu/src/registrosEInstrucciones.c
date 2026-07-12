@@ -96,6 +96,7 @@ void io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio
             segfaultcheck* dir_fisica_8 = mmu(loquesemanda, 0);
             if (dir_fisica_8->hubo_segfault){
                 exit_syscall("SEGMENTATION FAULT");
+                sem_wait(&semaforo_syscalls);
                 return true;
             }
             agregar_a_paquete(paquete, &dir_fisica_8->direccion_fisica, sizeof(uint32_t));
@@ -105,6 +106,7 @@ void io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio
             segfaultcheck* dir_fisica_32 = mmu(dirlogica32, 0);
             if (dir_fisica_32->hubo_segfault){
                 exit_syscall("SEGMENTATION FAULT");
+                sem_wait(&semaforo_syscalls);
                 return true;
             }
             agregar_a_paquete(paquete, &dir_fisica_32->direccion_fisica, sizeof(uint32_t));
@@ -169,14 +171,29 @@ bool mov_in(void *reg, size_t size){
     segfaultcheck* dir_fisica = mmu(registros->SI, size - 1);
     if (dir_fisica->hubo_segfault){
         exit_syscall("SEGMENTATION FAULT");
+        sem_wait(&semaforo_syscalls);
         return true;
     }
     switch(size){
         case 1:{
-            *(uint8_t*) reg = *(uint8_t*) leer_de_memoria(dir_fisica->direccion_fisica, 1);
+            uint8_t* buffer_lectura8 = (uint8_t*) leer_de_memoria(dir_fisica->direccion_fisica, 1);
+            if (buffer_lectura8 == NULL) return true;
+            *(uint8_t*) reg = *buffer_lectura8;
+            for(int tam = 1; tam>0; tam--){
+            int desplazamiento = 0;
+            log_info(logger, "PID: %u - Acción: LEER - Dirección Física: %u - Valor: %hhu", PID, dir_fisica->direccion_fisica + desplazamiento, *(char*)buffer_lectura8+desplazamiento)
+            desplazamiento++;
+            }
             break;}
         case 4:{
-            *(uint32_t*) reg = *(uint32_t*) leer_de_memoria(dir_fisica->direccion_fisica, 4);
+            uint32_t* buffer_lectura32 = (uint32_t*) leer_de_memoria(dir_fisica->direccion_fisica, 4);
+            if (buffer_lectura32 == NULL) return true;
+            *(uint32_t*) reg = *buffer_lectura32;
+            for(int tam = 4; tam>0; tam--){
+            int desplazamiento = 0;
+            log_info(logger, "PID: %u - Acción: LEER - Dirección Física: %u - Valor: %hhu", PID, dir_fisica->direccion_fisica + desplazamiento, *(char*)buffer_lectura32+desplazamiento)
+            desplazamiento++;
+            }
             break;}
     }
     return false;
@@ -186,14 +203,25 @@ bool mov_out(void *reg, size_t size){
     segfaultcheck* dir_fisica = mmu(registros->DI, size - 1);
     if (dir_fisica->hubo_segfault){
         exit_syscall("SEGMENTATION FAULT");
+        sem_wait(&semaforo_syscalls);
         return true;
     }
     switch(size){
         case 1:{
-            escribir_en_memoria(dir_fisica->direccion_fisica, reg, 1);
+            if (!escribir_en_memoria(dir_fisica->direccion_fisica, reg, 1)) return true;
+            for(int tam = 1; tam>0; tam--){
+            int desplazamiento = 0;
+            log_info(logger, "PID: %u - Acción: ESCRIBIR - Dirección Física: %u - Valor: %hhu", PID, dir_fisica->direccion_fisica + desplazamiento, *(char*)reg+desplazamiento)
+            desplazamiento++;
+            }
             break;}
         case 4:{
-            escribir_en_memoria(dir_fisica->direccion_fisica, reg, 4);
+            if (!escribir_en_memoria(dir_fisica->direccion_fisica, reg, 4)) return true;
+            for(int tam = 4; tam>0; tam--){
+            int desplazamiento = 0;
+            log_info(logger, "PID: %u - Acción: ESCRIBIR - Dirección Física: %u - Valor: %hhu", PID, dir_fisica->direccion_fisica + desplazamiento, *(char*)reg+desplazamiento)
+            desplazamiento++;
+            }
             break;}
     }
     return false;
@@ -204,22 +232,47 @@ bool copy_mem(void *reg, size_t size){
     segfaultcheck* dir_fisica_leer = mmu(registros->SI, size - 1);
     if (dir_fisica_leer->hubo_segfault){
         exit_syscall("SEGMENTATION FAULT");
+        sem_wait(&semaforo_syscalls);
         return true;
     }
-    segfaultcheck* dir_fisica_escribir = mmu(registros->SI, size - 1);
+
+    segfaultcheck* dir_fisica_escribir = mmu(registros->DI, size - 1);
     if (dir_fisica_escribir->hubo_segfault){
         exit_syscall("SEGMENTATION FAULT");
+        sem_wait(&semaforo_syscalls);
         return true;
     }
 
     switch(size){
         case 1:{
             void* buffer_escritura = leer_de_memoria(dir_fisica_leer->direccion_fisica, *(uint8_t*)reg);
-            escribir_en_memoria(dir_fisica_escribir->direccion_fisica, buffer_escritura, *(uint8_t*)reg);
+            if (buffer_escritura == NULL) return true;
+            for(int tam = *(uint8_t*)reg; tam>0; tam--){
+            int desplazamiento = 0;
+            log_info(logger, "PID: %u - Acción: LEER - Dirección Física: %u - Valor: %hhu", PID, dir_fisica_leer->direccion_fisica + desplazamiento, *(char*)buffer_escritura+desplazamiento)
+            desplazamiento++;
+            }
+            if (!escribir_en_memoria(dir_fisica_escribir->direccion_fisica, buffer_escritura, *(uint8_t*)reg)) return true;
+            for(int tam = *(uint8_t*)reg; tam>0; tam--){
+            int desplazamiento = 0;
+            log_info(logger, "PID: %u - Acción: ESCRIBIR - Dirección Física: %u - Valor: %hhu", PID, dir_fisica_escribir->direccion_fisica + desplazamiento, *(char*)buffer_escritura+desplazamiento)
+            desplazamiento++;
+            }
             break;}
         case 4:{
             void* buffer_escritura = leer_de_memoria(dir_fisica_leer->direccion_fisica, *(uint32_t*)reg);
-            escribir_en_memoria(dir_fisica_escribir->direccion_fisica, buffer_escritura, *(uint8_t*)reg);
+            if (buffer_escritura == NULL) return true;
+            for(int tam = *(uint32_t*)reg; tam>0; tam--){
+            int desplazamiento = 0;
+            log_info(logger, "PID: %u - Acción: LEER - Dirección Física: %u - Valor: %hhu", PID, dir_fisica_leer->direccion_fisica + desplazamiento, *(char*)buffer_escritura+desplazamiento)
+            desplazamiento++;
+            }
+            if (!escribir_en_memoria(dir_fisica_escribir->direccion_fisica, buffer_escritura, *(uint32_t*)reg)) return true;
+            for(int tam = *(uint32_t*)reg; tam>0; tam--){
+            int desplazamiento = 0;
+            log_info(logger, "PID: %u - Acción: ESCRIBIR - Dirección Física: %u - Valor: %hhu", PID, dir_fisica_escribir->direccion_fisica + desplazamiento, *(char*)buffer_escritura+desplazamiento)
+            desplazamiento++;
+            }
             break;}
     }
 

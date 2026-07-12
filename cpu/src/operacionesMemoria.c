@@ -124,7 +124,7 @@ void* leer_de_memoria(uint32_t base_global, uint32_t tamanio) {
     return buffer;
 }
 
-void escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
+bool escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
     uint32_t bytes_escritos = 0;
 
     while (bytes_escritos < tamanio) {
@@ -161,11 +161,12 @@ void escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
         t_paquete* respuesta = recibir_paquete(socket_ms);
         if (!respuesta) {
             log_error(logger, "Error al escribir en Memory Stick %d", id_ms);
-            return;
+            return false;
         }
         eliminar_paquete(respuesta);
 
         bytes_escritos += bytes_a_escribir;
     }
+    return true;
 }
 

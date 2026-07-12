@@ -126,17 +126,19 @@ void atender_interrupts(t_paquete* paquete_interrupt){
    switch(paquete_interrupt->codigo_operacion){
     case DESALOJO_CPU:
         desalojar_cpu();
+        enviar_acknowledgement();
         break;
     case EXEC_PROCESO:
         context_switch(paquete_interrupt);
         alojar_cpu();
     case MUTEX_NO_BLOQUEADO:
         alojar_cpu();
+        break;
     default:
         break;
    }
    eliminar_paquete(paquete_interrupt);
-    enviar_acknowledgement();
+   
 }
 
 void enviar_acknowledgement(){

@@ -25,6 +25,6 @@ t_memory_stick* buscar_memory_stick(uint32_t dir_fisica_global);
 
 void* leer_de_memoria(uint32_t base_global, uint32_t tamanio);
 
-void escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio);
+bool escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio);
 
 #endif
