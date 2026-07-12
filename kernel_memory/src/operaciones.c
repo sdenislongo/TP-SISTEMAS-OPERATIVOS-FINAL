@@ -501,7 +501,7 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
             log_error(logger, "## Error durante compactación - Memoria corrupta");
 
             pthread_mutex_lock(&mutex_socket_ks);
-            t_paquete* aviso_corrupcion = crear_paquete(MEMORIA_NO_OK);
+            t_paquete* aviso_corrupcion = crear_paquete(MEMORIA_CORRUPTA);
             enviar_paquete(aviso_corrupcion, socket_kernel_scheduler);
             eliminar_paquete(aviso_corrupcion);
             pthread_mutex_unlock(&mutex_socket_ks);
