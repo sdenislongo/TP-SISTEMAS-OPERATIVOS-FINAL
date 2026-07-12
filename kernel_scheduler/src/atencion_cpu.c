@@ -478,7 +478,7 @@ void quitear_herencia_de_prioridades(t_pcb* proceso){
         i++;
     }
 
-    if(proceso->prioridad_actual < mayor_prioridad) proceso->prioridad_actual = mayor_prioridad;
+    if(proceso->prioridad_actual > mejor_prioridad_pendiente) proceso->prioridad_actual = mejor_prioridad_pendiente;
     list_destroy(lista_pseudo_mutex_con_mi_proceso);
 }
 
