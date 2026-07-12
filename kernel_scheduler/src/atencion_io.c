@@ -67,7 +67,7 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             free(cadena_escrita);   
 
             //Al finalizar la IO se desbloquea el proceso
-            finalizar_bloqueo_proceso(data_sleep->proceso);
+            finalizar_bloqueo_proceso(data_stdin->proceso);
             log_info(logger,":## %d finalizó IO y pasa a %s", data_stdin->proceso->PID , estado_a_texto(data_stdin->proceso->estado));
             free(data_stdin);
             break;
@@ -107,7 +107,7 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             eliminar_paquete(paquete_respuesta);
 
             //Al finalizar la IO se desbloquea el proceso
-            finalizar_bloqueo_proceso(data_sleep->proceso);
+            finalizar_bloqueo_proceso(data_stdout->proceso);
             log_info(logger,":## %d finalizó IO y pasa a %s", data_stdout->proceso->PID , estado_a_texto(data_stdout->proceso->estado));
             free(data_stdout);
             break;

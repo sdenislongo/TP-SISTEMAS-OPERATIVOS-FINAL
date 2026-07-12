@@ -434,7 +434,7 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
     if(proceso_desbloqueado != NULL){ 
-        finalizar_bloqueo_proceso(data_sleep->proceso); 
+        finalizar_bloqueo_proceso(proceso_desbloqueado); 
         quitear_herencia_de_prioridades(proceso);
     }
     liberar_cpu_por_syscall(proceso);
