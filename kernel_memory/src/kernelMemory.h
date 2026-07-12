@@ -9,8 +9,6 @@ extern int     instruction_delay_ms;
 extern uint32_t segment_max_size;
 extern char*            log_level_str;
 
-extern bool cpus_desalojadas;
-
 // Memoria global
 extern uint32_t memoria_total;
 extern uint32_t memoria_libre_total;
@@ -33,8 +31,6 @@ extern pthread_mutex_t mutex_socket_ks;
 
 extern pthread_mutex_t mutex_memoria; // protege memoria_libre_total y operaciones
 
-extern pthread_mutex_t mutex_compactacion;
-extern pthread_cond_t  cond_compactacion;
 extern int             compaction_delay_ms;
 
 extern char* allocation_strategy;
