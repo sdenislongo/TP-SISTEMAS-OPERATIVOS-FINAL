@@ -45,7 +45,6 @@ typedef enum {
     DESALOJO_CPU,
     MUTEX_NO_BLOQUEADO,
     INTERRUPTION_ACK,
-    SYSCALL_OK,
     // Operaciones CPU -> KM
     FETCH_INSTRUCCION,
     PEDIR_CONTEXTO,

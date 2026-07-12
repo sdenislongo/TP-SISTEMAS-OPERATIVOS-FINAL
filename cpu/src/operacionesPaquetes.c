@@ -97,18 +97,9 @@ void* recibir_interrupts(void* puntero_kernel_scheduler){
     while(1){
    t_paquete* interrupcion = recibir_paquete(conexion_kernel_scheduler);
    log_info(logger, "## Interrupción recibida");
-   // TIENE QUE ATENDER SI O SI LOS SYSCALL OK PARA QUE CONTINUE LA EJECUCION
-   if (interrupcion->codigo_operacion == SYSCALL_OK){
-    sem_post(&semaforo_syscalls);
-    eliminar_paquete(interrupcion);
-    enviar_acknowledgement();
-   }
-
-   else{
    pthread_mutex_lock(&mutex_cola_interrupts);
    queue_push(cola_interrupts, (void*)interrupcion);
    pthread_mutex_unlock(&mutex_cola_interrupts);
-   } 
    }
    return NULL;
 }
@@ -131,6 +122,7 @@ void atender_interrupts(t_paquete* paquete_interrupt){
     case EXEC_PROCESO:
         context_switch(paquete_interrupt);
         alojar_cpu();
+        break;
     case MUTEX_NO_BLOQUEADO:
         alojar_cpu();
         break;
