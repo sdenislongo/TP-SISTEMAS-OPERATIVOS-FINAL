@@ -48,6 +48,7 @@ void desempaquetar_contexto(t_paquete* paquete){
         stream += sizeof(segmento_a_copiar->base);
         memcpy(&(segmento_a_copiar->limite), stream, sizeof(segmento_a_copiar->limite));
         stream += sizeof(segmento_a_copiar->limite);
+        
         list_add(lista_de_segmentos, (void*)segmento_a_copiar);
     }
     free(cant_segmentos);
@@ -96,12 +97,16 @@ void* recibir_interrupts(void* puntero_kernel_scheduler){
     int conexion_kernel_scheduler = *(int*) puntero_kernel_scheduler;
     while(1){
    t_paquete* interrupcion = recibir_paquete(conexion_kernel_scheduler);
+   if (interrupcion == NULL){
+        log_error(logger, "Se cayó Kernel Scheduler");
+        return NULL;
+    }
    log_info(logger, "## Interrupción recibida");
    pthread_mutex_lock(&mutex_cola_interrupts);
    queue_push(cola_interrupts, (void*)interrupcion);
    pthread_mutex_unlock(&mutex_cola_interrupts);
    }
-   return NULL;
+   
 }
 
 void check_interrupts(){
@@ -121,9 +126,6 @@ void atender_interrupts(t_paquete* paquete_interrupt){
         break;
     case EXEC_PROCESO:
         context_switch(paquete_interrupt);
-        alojar_cpu();
-        break;
-    case MUTEX_NO_BLOQUEADO:
         alojar_cpu();
         break;
     default:
@@ -166,14 +168,22 @@ void recibir_tam_max_seg(){
 void* atender_paquetes_km(void* puntero_kernel_memory){
     while(1){
     t_paquete* paquete_km = recibir_paquete(*(int*)puntero_kernel_memory);
+    if (paquete_km == NULL){
+        log_error(logger, "Se cayo Kernel Memory");
+        return NULL;
+    }
     switch (paquete_km->codigo_operacion){
         case CONTEXTO_RESP:{
+            pthread_mutex_lock(&mutex_lista_segmentos);
             actualizar_contexto(paquete_km);
+            pthread_mutex_unlock(&mutex_lista_segmentos);
             sem_post(&semaforo_contexto);
             break;
         }
         case LISTA_MS:{
+            pthread_mutex_lock(&mutex_lista_memoria);
             actualizar_lista_ms(paquete_km);
+            pthread_mutex_unlock(&mutex_lista_memoria);
             break;
         }
         case FETCH_INSTRUCCION:{
@@ -187,7 +197,6 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
     }
     }   
 }
-return NULL;
 }
 
 void actualizar_lista_ms(t_paquete* lista_ms){
