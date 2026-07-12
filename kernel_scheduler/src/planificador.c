@@ -235,12 +235,10 @@ void pasar_ready_a_exec(t_pcb* proceso, int socket_cpu)
     if(proceso == NULL) return;
 
     pthread_mutex_lock(&mutex_exec);
-    void* removido = list_remove(lista_exec, proceso); 
+    bool removido = list_remove_element(lista_exec, proceso);
     pthread_mutex_unlock(&mutex_exec);
 
-    if (removido == NULL) {
-        // El proceso ya no estaba en lista_exec: alguien más (compaction)
-        // ya lo movió a READY. Este ACK llegó tarde, lo ignoro.
+    if (!removido) {
         log_warning(logger, "PID %u: ACK de desalojo tardío, proceso ya reencolado", proceso->PID);
         return;
     }
