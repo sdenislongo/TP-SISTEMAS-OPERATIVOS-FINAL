@@ -234,15 +234,6 @@ void pasar_ready_a_exec(t_pcb* proceso, int socket_cpu)
 
     if(proceso == NULL) return;
 
-    pthread_mutex_lock(&mutex_exec);
-    bool removido = list_remove_element(lista_exec, proceso);
-    pthread_mutex_unlock(&mutex_exec);
-
-    if (!removido) {
-        log_warning(logger, "PID %u: ACK de desalojo tardío, proceso ya reencolado", proceso->PID);
-        return;
-    }
-
     //asignamos la CPU al proceso
     proceso->socket_cpu = socket_cpu;
 
@@ -399,8 +390,13 @@ void pasar_exec_a_ready(t_pcb* proceso)
     }
 
     pthread_mutex_lock(&mutex_exec);
-    list_remove_element(lista_exec, proceso);
+    bool removido = list_remove_element(lista_exec, proceso);
     pthread_mutex_unlock(&mutex_exec);
+
+    if (!removido) {
+        log_warning(logger, "PID %u: ACK de desalojo tardío, proceso ya reencolado", proceso->PID);
+        return;
+    }
 
     proceso->socket_cpu = -1;
 

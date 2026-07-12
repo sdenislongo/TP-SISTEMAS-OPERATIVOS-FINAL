@@ -215,7 +215,6 @@ bool realizar_desalojo_por_prioridad_cola(int socket_cpu){
 
 int buscar_cpu_victima(t_pcb* proceso_nuevo){
     int socket_victima = -1;
-    t_pcb* proceso_victima = NULL;
     uint32_t peor_prioridad = proceso_nuevo->prioridad_actual;
 
     pthread_mutex_lock(&mutex_exec); // Protegemos la lista de ejecucion
@@ -229,7 +228,6 @@ int buscar_cpu_victima(t_pcb* proceso_nuevo){
         if (proceso_ejecutando->prioridad_actual > peor_prioridad) {
             peor_prioridad = proceso_ejecutando->prioridad_actual;
             socket_victima = proceso_ejecutando->socket_cpu; // O como sea que obtengas su socket
-            proceso_victima = proceso_ejecutando;
         }
     }
 
@@ -391,8 +389,6 @@ void desalojar_toda_cpu(){
         t_paquete* paquete_desalojo_por_compactacion = crear_paquete(DESALOJO_CPU);
         enviar_paquete(paquete_desalojo_por_compactacion, proceso->socket_cpu);
         eliminar_paquete(paquete_desalojo_por_compactacion);
-
-        recibir_paquete(proceso->socket_cpu);
 
         list_add(procesos_a_reencolar, proceso);
     }

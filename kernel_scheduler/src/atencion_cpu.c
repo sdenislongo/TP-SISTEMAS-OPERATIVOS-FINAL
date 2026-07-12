@@ -402,7 +402,7 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
         else{
             log_error(logger, "No se ha podido recibir el codigo de interruption_ack");
         }
-        eliminar(paquete_mutex_bloqueado);
+        eliminar_paquete(paquete_mutex_bloqueado);
     }
     else {
         t_paquete* paquete_mutex_no_bloqueado = crear_paquete(MUTEX_NO_BLOQUEADO);
