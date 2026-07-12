@@ -20,8 +20,6 @@ int socket_kernel_scheduler;
 pthread_mutex_t mutex_socket_ks;
 char* allocation_strategy;
 pthread_mutex_t mutex_memoria;
-pthread_mutex_t mutex_compactacion;
-pthread_cond_t  cond_compactacion;
 int             compaction_delay_ms;
 uint32_t segment_max_size;
 t_list*          lista_sockets_cpu;
@@ -34,8 +32,6 @@ uint32_t         swap_total_size;
 t_list*          lista_bloques_libres_swap;
 pthread_mutex_t  mutex_bloques_swap;
 pthread_mutex_t mutex_socket_swap;
-
-bool cpus_desalojadas;
 
 
 int main(int argc, char* argv[]) {
@@ -86,8 +82,6 @@ int main(int argc, char* argv[]) {
     pthread_mutex_init(&mutex_sockets_cpu, NULL);
 
     pthread_mutex_init(&mutex_memoria, NULL);
-    pthread_mutex_init(&mutex_compactacion, NULL);
-    pthread_cond_init(&cond_compactacion, NULL);
 
     tabla_swap = list_create();
     lista_bloques_libres_swap = list_create();
@@ -98,8 +92,6 @@ int main(int argc, char* argv[]) {
     memoria_total = 0;
     memoria_libre_total = 0;
     proxima_base_global = 0;
-
-    cpus_desalojadas = false;
 
 
 
@@ -112,8 +104,6 @@ int main(int argc, char* argv[]) {
         pthread_mutex_destroy(&mutex_huecos);
         pthread_mutex_destroy(&mutex_socket_ks);
         pthread_mutex_destroy(&mutex_memoria);
-        pthread_mutex_destroy(&mutex_compactacion);
-        pthread_cond_destroy(&cond_compactacion);
         list_destroy(lista_procesos);
         list_destroy(lista_memory_sticks);
         list_destroy(tabla_huecos);
@@ -141,8 +131,6 @@ int main(int argc, char* argv[]) {
     pthread_mutex_destroy(&mutex_huecos);
     pthread_mutex_destroy(&mutex_socket_ks);
     pthread_mutex_destroy(&mutex_memoria);
-    pthread_mutex_destroy(&mutex_compactacion);
-    pthread_cond_destroy(&cond_compactacion);
     list_destroy_and_destroy_elements(lista_procesos, (void*)liberar_proceso);
     list_destroy_and_destroy_elements(lista_memory_sticks, destruir_memory_stick);
     list_destroy_and_destroy_elements(tabla_huecos, free);
@@ -233,12 +221,6 @@ void atender_kernel_scheduler(int socket_cliente) {
             case MEM_ALLOC: op_mem_alloc(socket_cliente, paquete); break; //Nuevo segmento
             case MEM_FREE: op_mem_free(socket_cliente, paquete); break; //Eliminación de un segmento
             case FINALIZAR_PROCESO: op_finalizar_proceso(socket_cliente, paquete); break;
-            case CPUS_DESALOJADAS: 
-                pthread_mutex_lock(&mutex_compactacion);
-                cpus_desalojadas = true;
-                pthread_cond_signal(&cond_compactacion);
-                pthread_mutex_unlock(&mutex_compactacion);
-                break;
             case SUSPENDER_PROCESO: op_suspender_proceso(socket_cliente, paquete); break;
             case DES_SUSPENDER_PROCESO: op_des_suspender_proceso(socket_cliente, paquete); break;//Para mas adelante
             default:

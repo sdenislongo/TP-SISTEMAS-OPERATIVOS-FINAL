@@ -17,8 +17,6 @@ void* planificador_corto_plazo(void* arg)
 
     if(strcmp(algoritmo, "CMN") == 0 ){
         lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
-        char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
-
     }
 
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
@@ -192,6 +190,16 @@ bool realizar_desalojo_por_prioridad_cola(int socket_cpu){
 
     if (indice_encontrado == -1) return false;
 
+    // Marco y mando bajo el mismo lock: si por una carrera fina otro hilo
+    // ya lo estaba desalojando (entre el filtro de buscar_cpu_victima y
+    // este punto), no mando un segundo paquete a la misma CPU
+    pthread_mutex_lock(&mutex_exec);
+    bool ya_en_desalojo = proceso_a_desalojar->desalojo_en_curso;
+    if (!ya_en_desalojo) proceso_a_desalojar->desalojo_en_curso = true;
+    pthread_mutex_unlock(&mutex_exec);
+
+    if (ya_en_desalojo) return false;
+
     // Creamos el paquete para enviar la interrupción de fin de quantum a la CPU
     t_paquete* paquete = crear_paquete(DESALOJO_CPU);
     // Agregamos el PID del proceso al paquete
@@ -215,16 +223,14 @@ int buscar_cpu_victima(t_pcb* proceso_nuevo){
     for(int i = 0; i < list_size(lista_exec); i++) {
         t_pcb* proceso_ejecutando = list_get(lista_exec, i);
 
+        if (proceso_ejecutando->desalojo_en_curso) continue; // ya se esta desalojando por otro camino, no lo vuelvo a elegir
+
         // Si el proceso en CPU tiene una prioridad PEOR (número mayor)
         if (proceso_ejecutando->prioridad_actual > peor_prioridad) {
             peor_prioridad = proceso_ejecutando->prioridad_actual;
             socket_victima = proceso_ejecutando->socket_cpu; // O como sea que obtengas su socket
             proceso_victima = proceso_ejecutando;
         }
-    }
-
-    if (proceso_victima != NULL) {
-        proceso_victima->desalojo_en_curso = true;   // <- lo marco ANTES de soltar el mutex
     }
 
     pthread_mutex_unlock(&mutex_exec);
@@ -385,6 +391,8 @@ void desalojar_toda_cpu(){
         t_paquete* paquete_desalojo_por_compactacion = crear_paquete(DESALOJO_CPU);
         enviar_paquete(paquete_desalojo_por_compactacion, proceso->socket_cpu);
         eliminar_paquete(paquete_desalojo_por_compactacion);
+
+        recibir_paquete(proceso->socket_cpu);
 
         list_add(procesos_a_reencolar, proceso);
     }

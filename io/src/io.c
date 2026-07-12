@@ -89,8 +89,8 @@ int main(int argc, char* argv[]) {
             memcpy(&(datos->pid), stream, sizeof(uint32_t));
             stream += sizeof(uint32_t);
 
-            memcpy(&(datos->tamanio), stream, sizeof(size_t));
-            stream += sizeof(size_t);
+            memcpy(&(datos->tamanio), stream, sizeof(uint32_ts));
+            stream += sizeof(uint32_ts);
 
             datos->cadena = malloc(datos->tamanio);
             memcpy(datos->cadena, stream, datos->tamanio);

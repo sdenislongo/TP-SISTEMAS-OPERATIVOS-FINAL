@@ -71,6 +71,9 @@ static void* atender_KM(void* arg)
             case MEMORIA_CORRUPTA:
                 finalizar_scheduler("Memoria corrupta");
                 break;
+            case FIN_COMPACTACION:
+                log_info(logger, "Se ha finalizado compactacion");
+                break;
             default:
                 // No es un aviso: es la respuesta al unico pedido pendiente (mutex_km lo garantiza)
                 respuesta_km_pendiente = paquete;

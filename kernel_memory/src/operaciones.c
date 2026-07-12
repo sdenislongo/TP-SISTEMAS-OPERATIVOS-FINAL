@@ -471,12 +471,26 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
         pthread_mutex_unlock(&mutex_socket_ks);
 
         // Esperar confirmación del KS de que desalojó las CPUs
-        pthread_mutex_lock(&mutex_compactacion);
-        while (!cpus_desalojadas) {
-            pthread_cond_wait(&cond_compactacion, &mutex_compactacion);
+        t_paquete* confirmacion = recibir_paquete(socket_cliente);
+
+        if (!confirmacion) {
+            pthread_mutex_unlock(&mutex_memoria);
+            log_error(logger, "## Kernel Scheduler desconectado durante la compactacion");
+            return;
         }
-        cpus_desalojadas = false; 
-        pthread_mutex_unlock(&mutex_compactacion);
+
+        if (confirmacion->codigo_operacion != CPUS_DESALOJADAS) {
+            log_error(logger, "## Se esperaba CPUS_DESALOJADAS y se recibio la operacion %d", confirmacion->codigo_operacion);
+            eliminar_paquete(confirmacion);
+            pthread_mutex_unlock(&mutex_memoria);
+
+            t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+            enviar_paquete(resp, socket_cliente);
+            eliminar_paquete(resp);
+            return;
+        }
+
+        eliminar_paquete(confirmacion);
 
         // Compactar
         log_info(logger, "## Inicio de compactación");
@@ -487,7 +501,7 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
             log_error(logger, "## Error durante compactación - Memoria corrupta");
 
             pthread_mutex_lock(&mutex_socket_ks);
-            t_paquete* aviso_corrupcion = crear_paquete(MEMORIA_NO_OK);
+            t_paquete* aviso_corrupcion = crear_paquete(MEMORIA_CORRUPTA);
             enviar_paquete(aviso_corrupcion, socket_kernel_scheduler);
             eliminar_paquete(aviso_corrupcion);
             pthread_mutex_unlock(&mutex_socket_ks);
