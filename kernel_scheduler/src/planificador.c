@@ -197,7 +197,7 @@ void agregar_ready(t_pcb* proceso){
     sem_post(&sem_ready);
 
 
-    if(esCMN && hay_desalojo_entre_colas && (queue_size(cola_cpus_libres)==0)){
+    if(esCMN && hay_desalojo_entre_colas) {
             intentar_desalojo_por_prioridad(proceso);
         }
 

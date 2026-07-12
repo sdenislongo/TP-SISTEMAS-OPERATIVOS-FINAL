@@ -181,10 +181,18 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
     }
 }
 
-void notificar_syscall_ok(int socket_cpu){
-    t_paquete* syscall_ok = crear_paquete(DESALOJO_CPU);
-    enviar_paquete(syscall_ok, socket_cpu);
-    eliminar_paquete(syscall_ok);
+void liberar_cpu_por_syscall(t_pcb* proceso){
+    pthread_mutex_lock(&mutex_exec);
+    bool ya_en_desalojo = proceso->desalojo_en_curso;
+    if (!ya_en_desalojo) proceso->desalojo_en_curso = true;
+    pthread_mutex_unlock(&mutex_exec);
+
+    if (ya_en_desalojo) return; // ya se esta desalojando por otro motivo (RR, desalojo entre colas)
+
+    t_paquete* paquete = crear_paquete(DESALOJO_CPU);
+    agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
+    enviar_paquete(paquete, proceso->socket_cpu);
+    eliminar_paquete(paquete);
 }
 
 // Funciones de atencion de syscalls --------------------------------------------------------------------------------------------
@@ -194,7 +202,7 @@ void atender_exit(t_pcb* proceso){
     int cpu = proceso->socket_cpu;
     finalizar_proceso(cpu, "EXIT");
 
-    notificar_syscall_ok(cpu);
+    liberar_cpu_por_syscall(proceso);
     
     //Se marco la CPU como libre para que el planificador pueda usarla para otro proceso
     agregar_cpu_libre(cpu);
@@ -259,7 +267,7 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
             log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC", proceso_solicitante->PID);
-            notificar_syscall_ok(proceso_solicitante->socket_cpu);
+            liberar_cpu_por_syscall(proceso_solicitante);
             break;
         }
         case INICIAR_COMPACTACION:{
@@ -281,15 +289,18 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
             else{
                 log_error(logger, "No se ha recibido una respuesta correcta del Kernel Memory al finalizar compactacion");
                 sem_post(&sem_puede_planificar); // devolvemos igual el permiso para no dejar el sistema colgado
+                eliminar_paquete(respuesta_km_compactacion);
+                eliminar_paquete(respuesta);
+                finalizar_scheduler("FALLO COMPACTACION");
                 return EXIT_FAILURE;
             }
             eliminar_paquete(respuesta_km_compactacion);
-            notificar_syscall_ok(proceso_solicitante->socket_cpu);
+            liberar_cpu_por_syscall(proceso_solicitante);
             break;
         }
         default:{
             log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", proceso_solicitante->PID);
-            notificar_syscall_ok(proceso_solicitante->socket_cpu);
+            liberar_cpu_por_syscall(proceso_solicitante);
             break;
         }
     }
@@ -317,16 +328,16 @@ int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
         }
     }
     eliminar_paquete(respuesta);
-    notificar_syscall_ok(proceso_solicitante->socket_cpu);
+    liberar_cpu_por_syscall(proceso_solicitante);
     return 1;
 }
 
 //REVISAAAAAAAAR ESTA ###########################################################################
 void atender_iniciar_proceso(t_pcb* proceso, char* path_instrucciones, uint32_t prioridad){
 
-    crear_proceso(path_instrucciones, prioridad, socket_km_servidor);
+    if(crear_proceso(path_instrucciones, prioridad, socket_km_servidor)) liberar_cpu_por_syscall(proceso);
+    else exit(EXIT_FAILURE);
     
-    notificar_syscall_ok(proceso->socket_cpu);
 }
 
 void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){    
@@ -335,7 +346,7 @@ void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){
     if(buscar_mutex(nombre_mutex) != NULL){
         pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
         log_warning(logger, "Mutex %s ya existe", nombre_mutex);
-        notificar_syscall_ok(proceso->socket_cpu);
+        liberar_cpu_por_syscall(proceso);
         return;
     }
     
@@ -350,7 +361,7 @@ void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
     log_info(logger, "Mutex %s creado", nombre_mutex);
-    notificar_syscall_ok(proceso->socket_cpu);
+    liberar_cpu_por_syscall(proceso);
 }
 
 /*#######################################################################################################################################################
@@ -427,7 +438,7 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
         pasar_block_a_ready(proceso_desbloqueado); 
         quitear_herencia_de_prioridades(proceso_desbloqueado);
     }
-    notificar_syscall_ok(proceso->socket_cpu);
+    liberar_cpu_por_syscall(proceso);
     return;
 }
 

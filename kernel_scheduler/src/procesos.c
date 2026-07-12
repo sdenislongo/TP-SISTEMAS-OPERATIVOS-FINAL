@@ -24,6 +24,7 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
     nuevoPCB->socket_cpu = -1;
     nuevoPCB->instante_suspendido_ms = 0; // se setea cuando pasa a SUSP. BLOCK
     nuevoPCB->path_proceso = strdup(archivo_de_instrucciones);
+    nuevoPCB->desalojo_en_curso = false;
 
     if (nuevoPCB -> path_proceso == NULL) {
         log_error(logger, "No se pudo copiar el path del proceso");
@@ -40,24 +41,25 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
 }
 
 //para crear el proceso llamando al PCB y enviarlo a KM
-void crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM)
+bool crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socket_KM)
 {    
     
     t_pcb* proceso = crear_pcb(archivo_de_instrucciones, prioridad);
 
     if (proceso == NULL) {
-        return;
+        return false;
     }
     
     // Enviamos PID + path a KM para que cree el contexto del proceso
     if(!enviar_proceso_nuevo(proceso, socket_KM)){
         log_error(logger, "## (%u) No se ha podido crear el proceso, error en memoria", proceso->PID);
-        return;
+        return false;
     }
 
     // Envio el proceso al final de la cola de new
     agregar_new(proceso);
     log_info(logger, "## (%u) Se crea el proceso - Estado: NEW", proceso->PID);
+    return true;
 
 }
 
