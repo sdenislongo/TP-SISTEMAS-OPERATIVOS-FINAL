@@ -464,12 +464,17 @@ void quitear_herencia_de_prioridades(t_pcb* proceso){
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex); //Desactivar mutex
 
     int i = 0;
-    uint16_t mayor_prioridad = 0;
+    uint16_t mejor_prioridad_pendiente = proceso->prioridad_original; // piso: no baja de lo que ya tiene
 
     while(i<list_size(lista_pseudo_mutex_con_mi_proceso)){
         pseudo_mutex_t* mutex_actual = (pseudo_mutex_t*) list_get(lista_pseudo_mutex_con_mi_proceso, i);
-        t_pcb* proceso_con_prioridad_buscada = list_get_maximum(mutex_actual->lista, obtener_prioridad_mayor);
-        if(mayor_prioridad < proceso_con_prioridad_buscada->prioridad_original) mayor_prioridad = proceso_con_prioridad_buscada->prioridad_original;;
+        if(!list_is_empty(mutex_actual->lista)){
+            t_pcb* proceso_con_prioridad_buscada = list_get_maximum(mutex_actual->lista, obtener_prioridad_mayor);
+            if(proceso_con_prioridad_buscada->prioridad_original < mejor_prioridad_pendiente){
+                mejor_prioridad_pendiente  = proceso_con_prioridad_buscada->prioridad_original;
+            } 
+        }
+        
         i++;
     }
 
