@@ -160,19 +160,6 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 log_info(logger, "## (%d) - Acepto solicitud de interrupcion", proceso_actual->PID);
                 uint32_t pid;
                 deserializar_numero(&stream, &pid);
-                
-
-    if(pid == proceso_actual->PID){
-    bool era_compactacion = proceso_actual->desalojo_por_compactacion;
-    proceso_actual->desalojo_por_compactacion = false;
-    pasar_exec_a_ready(proceso_actual);
-    agregar_cpu_libre(socket_cpu);
-    if(era_compactacion){
-        sem_post(&sem_ack_compactacion);
-    }
-}
-
-
                 if(pid == proceso_actual->PID){
                     bool era_compactacion = proceso_actual->desalojo_por_compactacion;
                     proceso_actual->desalojo_por_compactacion = false;
