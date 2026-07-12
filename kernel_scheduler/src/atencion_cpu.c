@@ -6,6 +6,7 @@
 #include "estructuras.h"
 #include "cortoPlazo.h"
 #include "atencion_km.h"
+#include "medianoPlazo.h"
 
 t_queue* cola_cpus_libres;
 sem_t sem_cpus_libres; 
@@ -405,9 +406,7 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
         eliminar_paquete(paquete_mutex_bloqueado);
     }
     else {
-        t_paquete* paquete_mutex_no_bloqueado = crear_paquete(MUTEX_NO_BLOQUEADO);
-        enviar_paquete(paquete_mutex_no_bloqueado, cpu);
-        eliminar_paquete(paquete_mutex_no_bloqueado);
+        liberar_cpu_por_syscall(proceso);
     }
 
     return;
@@ -435,7 +434,7 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
     if(proceso_desbloqueado != NULL){ 
-        pasar_block_a_ready(proceso_desbloqueado); 
+        finalizar_bloqueo_proceso(data_sleep->proceso); 
         quitear_herencia_de_prioridades(proceso_desbloqueado);
     }
     liberar_cpu_por_syscall(proceso);
