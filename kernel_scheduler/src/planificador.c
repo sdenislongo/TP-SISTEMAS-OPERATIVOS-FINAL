@@ -183,12 +183,6 @@ void agregar_ready(t_pcb* proceso){
 
         log_debug(logger,"PID %u agregado a READY[%u] - Tamaño READY[%u]: %d", proceso->PID,proceso->prioridad_actual,proceso->prioridad_actual,queue_size(cola_ready[proceso->prioridad_actual]));
 
-        if(hay_desalojo_entre_colas && (queue_size(cola_cpus_libres)==0)){
-            if(realizar_desalojo_por_prioridad_cola(buscar_cpu_victima(proceso))){
-                pthread_mutex_unlock(&mutex_ready);
-                return;}
-        }
-
     }
     else {
         // FIFO y RR ignoran prioridad, por eso usan siempre READY[0].
@@ -201,6 +195,12 @@ void agregar_ready(t_pcb* proceso){
 
     // Avisamos al corto plazo que hay un proceso READY.
     sem_post(&sem_ready);
+
+
+    if(esCMN && hay_desalojo_entre_colas && (queue_size(cola_cpus_libres)==0)){
+            intentar_desalojo_por_prioridad(proceso);
+        }
+
 }
 
 t_pcb* sacar_de_ready(uint16_t prioridad)
@@ -231,11 +231,27 @@ t_pcb* sacar_de_ready(uint16_t prioridad)
 
 void pasar_ready_a_exec(t_pcb* proceso, int socket_cpu)
 {
+
+    if(proceso == NULL) return;
+
+    pthread_mutex_lock(&mutex_exec);
+    void* removido = list_remove(lista_exec, proceso); 
+    pthread_mutex_unlock(&mutex_exec);
+
+    if (removido == NULL) {
+        // El proceso ya no estaba en lista_exec: alguien más (compaction)
+        // ya lo movió a READY. Este ACK llegó tarde, lo ignoro.
+        log_warning(logger, "PID %u: ACK de desalojo tardío, proceso ya reencolado", proceso->PID);
+        return;
+    }
+
     //asignamos la CPU al proceso
     proceso->socket_cpu = socket_cpu;
 
     //cambiamos el estado del proceso a exec
     cambiar_estado(proceso, ESTADO_EXEC);
+
+    proceso->desalojo_en_curso = false;
 
     //semaforo para controlar el acceso a la lista de exec
     pthread_mutex_lock(&mutex_exec);

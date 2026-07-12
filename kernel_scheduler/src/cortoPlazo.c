@@ -14,17 +14,11 @@ void* planificador_corto_plazo(void* arg)
 
     // Leo todo lo referente a CMN
     char** lista_algoritmos_CMN = NULL;
-    bool hay_desalojo_entre_colas = false;
+
     if(strcmp(algoritmo, "CMN") == 0 ){
         lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
         char* desalojo_entre_colas = config_get_string_value(config, "QUEUE_PREEMPTION");
 
-        if (strcmp(desalojo_entre_colas, "TRUE") == 0) hay_desalojo_entre_colas = true; // strcmp devuelve 0 si son iguales
-        else if (strcmp(desalojo_entre_colas, "FALSE") == 0) hay_desalojo_entre_colas = false;
-        else {
-            log_error(logger, "No hay un valor valido en QUEUE_PREEMPTION");
-            return EXIT_FAILURE;
-        }
     }
 
     log_debug(logger, "Planificador de corto plazo iniciado con algoritmo: %s", algoritmo);
@@ -58,7 +52,7 @@ void* planificador_corto_plazo(void* arg)
             planificar_RR(socket_cpu, 0, true);
         }
         else if (strcmp(algoritmo, "CMN") == 0) {
-            planificar_CMN(lista_algoritmos_CMN, hay_desalojo_entre_colas, socket_cpu);
+            planificar_CMN(lista_algoritmos_CMN, socket_cpu);
         }
         else {
             log_error(logger, "Algoritmo de planificación no soportado: %s", algoritmo);
@@ -153,59 +147,84 @@ int planificar_CMN(char** lista_algoritmos_CMN, int socket_cpu){
         return 0;
     }
 
-    /*if(hay_desalojo_entre_colas){
-        t_pcb* proceso_a_desalojar = buscar_pcb_por_socket_cpu(socket_cpu);        
-
-        for(int i = 0; i<proceso_a_desalojar->prioridad_actual; i++){
-            if(queue_size(cola_ready[i]) > 0 ){
-                //creamos el paquete para enviar la interrupción de fin de quantum a la CPU
-                t_paquete* paquete = crear_paquete(DESALOJO_CPU);
-
-                //agregamos el PID del proceso al paquete
-                agregar_a_paquete(paquete, &proceso_a_desalojar->PID, sizeof(uint32_t));
-                enviar_paquete(paquete, socket_cpu);
-
-                t_pcb* proceso_que_desaloja = queue_peek(cola_ready[i]);
-
-                log_debug(logger, "## (%u) Prioridad: %u - Desalojado por cola más prioritaria por el proceso %u con prioridad %u", proceso_a_desalojar->PID, proceso_que_desaloja->PID, proceso_a_desalojar->prioridad_actual, i);
-            }
-        }
-    }*/
-
     return 1;
 }   
 
+void intentar_desalojo_por_prioridad(t_pcb* proceso_nuevo){
+    pthread_mutex_lock(&mutex_cpus_libres);
+    bool hay_cpu_libre = (queue_size(cola_cpus_libres) > 0);
+    pthread_mutex_unlock(&mutex_cpus_libres);
+
+    if (hay_cpu_libre) {
+        return; // hay CPU libre, nadie a quien desalojar
+    }
+
+    int socket_victima = buscar_cpu_victima(proceso_nuevo);
+    if (socket_victima == -1) {
+        return; // nadie ejecutando tiene prioridad peor que el recien llegado
+    }
+
+    realizar_desalojo_por_prioridad_cola(socket_victima);
+
+}
+
 bool realizar_desalojo_por_prioridad_cola(int socket_cpu){
+    if(socket_cpu == -1) return false;
+
     t_pcb* proceso_a_desalojar = buscar_pcb_por_socket_cpu(socket_cpu);        
+    if (proceso_a_desalojar == NULL) return false;   // por si acaso, nunca deberia pasar ya
+
+    int indice_encontrado = -1;
+    uint32_t pid_que_desaloja = 0;
+
+    pthread_mutex_lock(&mutex_ready);
+
     for(int i = 0; i<proceso_a_desalojar->prioridad_actual; i++){
         if(queue_size(cola_ready[i]) > 0 ){
-            //creamos el paquete para enviar la interrupción de fin de quantum a la CPU
-            t_paquete* paquete = crear_paquete(DESALOJO_CPU);
-            //agregamos el PID del proceso al paquete
-            agregar_a_paquete(paquete, &proceso_a_desalojar->PID, sizeof(uint32_t));
-            enviar_paquete(paquete, socket_cpu);
             t_pcb* proceso_que_desaloja = queue_peek(cola_ready[i]);
-            log_debug(logger, "## (%u) Prioridad: %u - Desalojado por cola más prioritaria por el proceso %u con prioridad %u", proceso_a_desalojar->PID, proceso_que_desaloja->PID, proceso_a_desalojar->prioridad_actual, i);
-            return true;
+            pid_que_desaloja = proceso_que_desaloja->PID;
+            indice_encontrado = i;
+            break;
         }
     }
-    return false;
+
+    pthread_mutex_unlock(&mutex_ready);
+
+    if (indice_encontrado == -1) return false;
+
+    // Creamos el paquete para enviar la interrupción de fin de quantum a la CPU
+    t_paquete* paquete = crear_paquete(DESALOJO_CPU);
+    // Agregamos el PID del proceso al paquete
+    agregar_a_paquete(paquete, &proceso_a_desalojar->PID, sizeof(uint32_t));
+    enviar_paquete(paquete, socket_cpu);
+    eliminar_paquete(paquete);   
+
+    log_debug(logger, "## (%u) Prioridad: %u - Desalojado por cola más prioritaria por el proceso %u con prioridad %u",
+    proceso_a_desalojar->PID, proceso_a_desalojar->prioridad_actual, pid_que_desaloja, indice_encontrado);
+    return true;
+
 }
 
 int buscar_cpu_victima(t_pcb* proceso_nuevo){
     int socket_victima = -1;
+    t_pcb* proceso_victima = NULL;
     uint32_t peor_prioridad = proceso_nuevo->prioridad_actual;
 
     pthread_mutex_lock(&mutex_exec); // Protegemos la lista de ejecucion
 
     for(int i = 0; i < list_size(lista_exec); i++) {
-        t_pcb* pcb_ejecutando = list_get(lista_exec, i);
+        t_pcb* proceso_ejecutando = list_get(lista_exec, i);
 
         // Si el proceso en CPU tiene una prioridad PEOR (número mayor)
-        if (pcb_ejecutando->prioridad_actual > peor_prioridad) {
-            peor_prioridad = pcb_ejecutando->prioridad_actual;
-            socket_victima = pcb_ejecutando->socket_cpu; // O como sea que obtengas su socket
+        if (proceso_ejecutando->prioridad_actual > peor_prioridad) {
+            peor_prioridad = proceso_ejecutando->prioridad_actual;
+            socket_victima = proceso_ejecutando->socket_cpu; // O como sea que obtengas su socket
+            proceso_victima = proceso_ejecutando;
         }
+    }
+
+    if (proceso_victima != NULL) {
+        proceso_victima->desalojo_en_curso = true;   // <- lo marco ANTES de soltar el mutex
     }
 
     pthread_mutex_unlock(&mutex_exec);
@@ -252,28 +271,38 @@ void iniciar_quantum_rr(t_pcb* proceso)
 
 void* controlar_quantum_rr(void* arg)
 {
-    //argumentos para el hilo de control de quantum
     t_quantum_rr* args = (t_quantum_rr*) arg;
-
-    //quantum en milisegundos definido en el archivo de configuración
     int quantum = config_get_int_value(config, "RR_QUANTUM");
-
-    //esperamos a que el quantum se cumpla
     usleep(quantum * 1000);
 
-    //validamos que el proceso siga en exec después de que se cumpla el quantum
-    if (proceso_sigue_en_exec(args->pid, args->socket_cpu)) {
-        log_info(logger, "## (%u) - Desalojado por fin de quantum", args->pid);
+    // ARRANCO ESTO PARA VER SI EL PROCESO YA ESTA SIENDO DESALOJADO POR OTRA COSA
+    pthread_mutex_lock(&mutex_exec);
 
+    t_pcb* proceso_actual_pcb = NULL;
+    for (int i = 0; i < list_size(lista_exec); i++) {
+        t_pcb* p = list_get(lista_exec, i);
+        if (p->PID == args->pid && p->socket_cpu == args->socket_cpu && p->estado == ESTADO_EXEC) {
+            proceso_actual_pcb = p;
+            break;
+        }
+    }
+
+    bool disparar = false;
+    if (proceso_actual_pcb != NULL && !proceso_actual_pcb->desalojo_en_curso) {
+        proceso_actual_pcb->desalojo_en_curso = true;
+        disparar = true;
+    }
+
+    pthread_mutex_unlock(&mutex_exec);
+
+    if (disparar) {
+        log_info(logger, "## (%u) - Desalojado por fin de quantum", args->pid);
         enviar_interrupcion_fin_quantum(args->pid, args->socket_cpu);
     }
 
-    //liberamos la memoria de los argumentos
     free(args);
-
     return NULL;
 }
-
 //controlamos el quantum
 bool proceso_sigue_en_exec(uint32_t pid, int socket_cpu)
 {
@@ -324,30 +353,61 @@ void enviar_interrupcion_fin_quantum(uint32_t pid, int socket_cpu)
 }
 
 void desalojar_toda_cpu(){
-    /* Aca recorro toda la lista_exec y paso 1 a 1 todos sus procesos a ready,
-    no utilizo la funcion pasar_exec_a_ready porque tiene un mutex interno que puede 
-    llegar a, en este caso, generar problemas de sincronizacion */
+    /* Recorro lista_exec y marco los procesos a desalojar, pero NO llamo a
+    agregar_ready mientras mutex_exec sigue tomado: si hay desalojo entre
+    colas activo, agregar_ready -> buscar_cpu_victima intenta tomar
+    mutex_exec de nuevo en el mismo hilo -> deadlock. Por eso separo en dos
+    pasadas: primero marco y mando los paquetes bajo el lock, despues
+    reencolo afuera. */
+
+    t_list* procesos_a_reencolar = list_create();
+
     pthread_mutex_lock(&mutex_exec);
-    while(list_size(lista_exec) != 0){
-        	t_pcb* proceso = list_get(lista_exec, 0);
-            if (proceso == NULL) {
-                log_error(logger, "No se puede desalojar por compactacion un proceso: proceso NULL");
-                pthread_mutex_unlock(&mutex_exec);
-                return;
-            }
 
-            list_remove_element(lista_exec, proceso);
-            
-            t_paquete* paquete_desalojo_por_compactacion = crear_paquete(DESALOJO_CPU);
-            enviar_paquete(paquete_desalojo_por_compactacion, proceso->socket_cpu);
-            eliminar_paquete(paquete_desalojo_por_compactacion);
+    for (int i = 0; i < list_size(lista_exec); i++) {
+        t_pcb* proceso = list_get(lista_exec, i);
 
-            devolver_cpu_libre(proceso->socket_cpu);
-            proceso->socket_cpu = -1;
+        if (proceso == NULL) {
+            log_error(logger, "No se puede desalojar por compactacion un proceso: proceso NULL");
+            continue;
+        }
 
-            cambiar_estado(proceso, ESTADO_READY);
+        if (proceso->desalojo_en_curso) {
+            // Ya hay un DESALOJO_CPU en vuelo para este proceso (quantum RR
+            // o desalojo entre colas). No mando un segundo paquete a la
+            // misma CPU: cuando llegue su INTERRUPTION_ACK, pasar_exec_a_ready
+            // lo va a sacar de lista_exec y reencolar por su cuenta.
+            continue;
+        }
 
-            agregar_ready(proceso);
+        proceso->desalojo_en_curso = true;
+
+        t_paquete* paquete_desalojo_por_compactacion = crear_paquete(DESALOJO_CPU);
+        enviar_paquete(paquete_desalojo_por_compactacion, proceso->socket_cpu);
+        eliminar_paquete(paquete_desalojo_por_compactacion);
+
+        list_add(procesos_a_reencolar, proceso);
     }
+
+    // Saco de lista_exec en una pasada aparte para no correr los indices
+    // mientras recorro la lista arriba
+    for (int j = 0; j < list_size(procesos_a_reencolar); j++) {
+        list_remove_element(lista_exec, list_get(procesos_a_reencolar, j));
+    }
+
     pthread_mutex_unlock(&mutex_exec);
-} 
+
+    // Reencolo afuera de mutex_exec: agregar_ready puede necesitar tomarlo
+    // de nuevo (buscar_cpu_victima) si hay desalojo entre colas
+    for (int j = 0; j < list_size(procesos_a_reencolar); j++) {
+        t_pcb* proceso = list_get(procesos_a_reencolar, j);
+
+        devolver_cpu_libre(proceso->socket_cpu);
+        proceso->socket_cpu = -1;
+
+        cambiar_estado(proceso, ESTADO_READY);
+        agregar_ready(proceso);
+    }
+
+    list_destroy(procesos_a_reencolar);
+}
