@@ -17,9 +17,13 @@ bool wait_pseudo_mutex(pseudo_mutex_t* mutex, t_pcb* proceso){
 t_pcb* signal_pseudo_mutex(pseudo_mutex_t* mutex){
     t_pcb* proceso = NULL;
     mutex->valor++;
+    // Si valor <= 0, significa que había al menos un proceso bloqueado esperando
     if(mutex->valor <= 0 && !list_is_empty(mutex->lista)){
-        proceso = list_get(mutex->lista, 0);
-        mutex->lista = list_take_and_remove(mutex->lista, 1);
+        
+        // Removemos el primer elemento de la lista y lo retornamos
+        proceso = list_remove(mutex->lista, 0);
+
+        // Lo asignamos como el proceso actual del mutex
         mutex->proceso_act = proceso;
     }
     else {

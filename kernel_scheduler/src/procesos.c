@@ -223,7 +223,8 @@ char* estado_a_texto(estado_proceso estado){
             return "SUSP READY";
         }
         case ESTADO_EXIT:{
-            return "EXIT";
+            return "EXIT";  
         }
     }
+    return "ERROR";
 }
