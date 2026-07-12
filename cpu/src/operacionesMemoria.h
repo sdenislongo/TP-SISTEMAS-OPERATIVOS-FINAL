@@ -5,6 +5,7 @@
 
 extern uint32_t PID;
 extern uint32_t TAM_MAX_SEGMENTO;
+extern pthread_mutex_t mutex_lista_segmentos;
 extern pthread_mutex_t mutex_lista_memoria;
 extern t_list* lista_de_segmentos;
 extern t_list* lista_de_memory_sticks; 

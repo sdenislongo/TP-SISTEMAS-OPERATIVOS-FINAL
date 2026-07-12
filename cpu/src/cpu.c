@@ -12,9 +12,9 @@ t_registros* registros;
 t_queue* cola_interrupts;
 pthread_mutex_t mutex_cola_interrupts;
 pthread_mutex_t mutex_lista_memoria;
+pthread_mutex_t mutex_lista_segmentos;
 sem_t semaforo_fetch;
 sem_t semaforo_contexto;
-sem_t semaforo_syscalls;
 t_list* lista_de_segmentos;
 t_list* lista_de_memory_sticks; 
 uint32_t TAM_MAX_SEGMENTO;
@@ -164,7 +164,8 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
         case MOV_OUT:
         case MUTEX_CREATE:
         case MUTEX_LOCK:
-        case MUTEX_UNLOCK:   
+        case MUTEX_UNLOCK:
+        case SLEEP:   
             break;
         case SUM:
         case SUB:
@@ -184,7 +185,6 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
             break;
         case SET:    
         case MEM_ALLOC:
-        case SLEEP:
         case JNZ:
         case INIT_PROC:
             uint32_t* operandonum2 = malloc(sizeof(uint32_t));
@@ -211,6 +211,7 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
 
 void execute(t_instruccion* instruccion){
     bool exiteo = false;
+    registros->PC++;
     switch(instruccion->opcode){
         case NOOP:
             break;
@@ -225,11 +226,8 @@ void execute(t_instruccion* instruccion){
             break;
         case JNZ:
             jnz(instruccion->valor1, instruccion->size1, *(uint32_t*)(instruccion->valor2));
-            registros->PC--;
             break;
         case MUTEX_LOCK:
-            desalojada = true; //desalojo preeventivo de mi lado para que no siga ejecutando y reviente todo
-            // mutex lock espera a recibir del KS mutex no bloqueado o desalojar.
         case MUTEX_CREATE:
         case MUTEX_UNLOCK:
             mutex(instruccion->valor1, instruccion->size1, instruccion->opcode);
@@ -237,8 +235,6 @@ void execute(t_instruccion* instruccion){
         case STDIN:
         case STDOUT:
             io(instruccion->valor1, instruccion->size1, instruccion->valor2, instruccion->size2,instruccion->opcode);
-            desalojada = true; //desalojo preeventivo de mi lado para que no siga ejecutando y reviente todo
-            // tarde o temprano va a recibir del KS desalojar
             break;
         case MEM_ALLOC:
             mem_alloc(*(uint32_t*)instruccion->valor1, *(uint32_t*)instruccion->valor2);
@@ -248,15 +244,12 @@ void execute(t_instruccion* instruccion){
             break;
         case SLEEP:
             sleep_syscall(*(uint32_t*)instruccion->valor1);
-            desalojada = true; //desalojo preeventivo de mi lado para que no siga ejecutando y reviente todo
-            // tarde o temprano va a recibir del KS desalojar
             break;
         case INIT_PROC:
             init_proc(instruccion->valor1, instruccion->size1, *(uint32_t*)instruccion->valor2);
             break;
         case EXIT:
             exit_syscall("EXIT");
-            exiteo = true; 
             break;
         case MOV_IN:
             exiteo = mov_in(instruccion->valor1, instruccion->size1);
@@ -271,19 +264,12 @@ void execute(t_instruccion* instruccion){
             break;
     };
 
-    if (instruccion->opcode >= MUTEX_CREATE) sem_wait(&semaforo_syscalls);  //es una syscall
+    if (instruccion->opcode >= MUTEX_CREATE){
+        desalojada = true;
+    } //es una syscall
     if (exiteo){
         desalojada = true;
     }
-    else{
-    registros->PC++;
-    if (instruccion->opcode == MEM_ALLOC || MEM_FREE){ //hay que actualizar la tabla de segmentos
-        guardar_contexto();
-        pedir_contexto();
-        sem_wait(&semaforo_contexto);
-    }
-    }
-    
 }
 
 int main(int argc, char* argv[]) {
@@ -332,8 +318,8 @@ int main(int argc, char* argv[]) {
     //inicializar semaforos
         pthread_mutex_init(&mutex_cola_interrupts, NULL);
         pthread_mutex_init(&mutex_lista_memoria, NULL);
+        pthread_mutex_init(&mutex_lista_segmentos, NULL);
         sem_init(&semaforo_fetch, 0, 0);
-        sem_init(&semaforo_syscalls, 0, 0);
         sem_init(&semaforo_contexto, 0, 0);
 
 
@@ -356,6 +342,9 @@ int main(int argc, char* argv[]) {
     char* opcode_string;
 
     while (1){
+        int res_km = pthread_tryjoin_np(hilo_atender_paquetes_km, NULL);
+        int res_ks = pthread_tryjoin_np(hilo_recibir_interrupts, NULL);
+        if (res_km == 0 || res_ks == 0) break; //finalizo el hilo de atencion, significa que murio kernel memory o kernel scheduler
         if(!desalojada){
         instruccion_string = fetch();
         log_info(logger, "## PID: %u - FETCH - Program Counter: %u", PID, registros->PC);

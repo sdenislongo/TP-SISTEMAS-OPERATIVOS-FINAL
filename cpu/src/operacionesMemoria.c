@@ -11,7 +11,9 @@ segfaultcheck* mmu(uint32_t dir_logica, uint32_t bytes){
     NUM_SEGMENTO_COMPARACION = floor(dir_logica / TAM_MAX_SEGMENTO);
     uint32_t desplazamiento_segmento = dir_logica % TAM_MAX_SEGMENTO;
 
+    pthread_mutex_lock(&mutex_lista_segmentos);
     t_segmento* segmento = list_find(lista_de_segmentos, encontrar_segmento);
+    pthread_mutex_unlock(&mutex_lista_segmentos);
     if(segmento == NULL){
         segfault("Segmento Inexistente");
         returnvalue->hubo_segfault = true;
@@ -52,6 +54,7 @@ void segfault(char* str){
 }
 
 t_memory_stick* buscar_memory_stick(uint32_t dir_fisica_global) {
+    pthread_mutex_lock(&mutex_lista_memoria);
     for (int i = 0; i < list_size(lista_de_memory_sticks); i++) {
 
         t_memory_stick* ms = list_get(lista_de_memory_sticks, i);
@@ -63,6 +66,7 @@ t_memory_stick* buscar_memory_stick(uint32_t dir_fisica_global) {
             return ms;
         }
     }
+    pthread_mutex_unlock(&mutex_lista_memoria);
     return NULL;
 }
 
