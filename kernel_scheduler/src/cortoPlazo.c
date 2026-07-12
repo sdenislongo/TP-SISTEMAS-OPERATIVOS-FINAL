@@ -356,15 +356,15 @@ void enviar_interrupcion_fin_quantum(uint32_t pid, int socket_cpu)
     eliminar_paquete(paquete);
 }
 
-void desalojar_toda_cpu(){
-    /* Recorro lista_exec y marco los procesos a desalojar, pero NO llamo a
-    agregar_ready mientras mutex_exec sigue tomado: si hay desalojo entre
-    colas activo, agregar_ready -> buscar_cpu_victima intenta tomar
-    mutex_exec de nuevo en el mismo hilo -> deadlock. Por eso separo en dos
-    pasadas: primero marco y mando los paquetes bajo el lock, despues
-    reencolo afuera. */
+void desalojar_toda_cpu(t_pcb* proceso_solicitante){
+    /* Marco y mando los DESALOJO_CPU bajo mutex_exec, pero NO reencolo yo:
+    el reencolamiento real (agregar_ready, devolver_cpu_libre) lo hace
+    atender_CPU cuando llega el INTERRUPTION_ACK real de cada CPU, igual
+    que para RR y desalojo entre colas. Esta funcion solo espera (via
+    sem_ack_compactacion) a que esos ACKs realmente lleguen antes de
+    devolver el control. */
 
-    t_list* procesos_a_reencolar = list_create();
+    int cantidad_a_esperar = 0;
 
     pthread_mutex_lock(&mutex_exec);
 
@@ -376,42 +376,26 @@ void desalojar_toda_cpu(){
             continue;
         }
 
-        if (proceso->desalojo_en_curso) {
-            // Ya hay un DESALOJO_CPU en vuelo para este proceso (quantum RR
-            // o desalojo entre colas). No mando un segundo paquete a la
-            // misma CPU: cuando llegue su INTERRUPTION_ACK, pasar_exec_a_ready
-            // lo va a sacar de lista_exec y reencolar por su cuenta.
-            continue;
+        if (proceso == proceso_solicitante) continue;
+
+        proceso->desalojo_por_compactacion = true;
+        cantidad_a_esperar++;
+
+        if (!proceso->desalojo_en_curso) {
+            proceso->desalojo_en_curso = true;
+
+            t_paquete* paquete_desalojo_por_compactacion = crear_paquete(DESALOJO_CPU);
+            enviar_paquete(paquete_desalojo_por_compactacion, proceso->socket_cpu);
+            eliminar_paquete(paquete_desalojo_por_compactacion);
         }
-
-        proceso->desalojo_en_curso = true;
-
-        t_paquete* paquete_desalojo_por_compactacion = crear_paquete(DESALOJO_CPU);
-        enviar_paquete(paquete_desalojo_por_compactacion, proceso->socket_cpu);
-        eliminar_paquete(paquete_desalojo_por_compactacion);
-
-        list_add(procesos_a_reencolar, proceso);
-    }
-
-    // Saco de lista_exec en una pasada aparte para no correr los indices
-    // mientras recorro la lista arriba
-    for (int j = 0; j < list_size(procesos_a_reencolar); j++) {
-        list_remove_element(lista_exec, list_get(procesos_a_reencolar, j));
+        /* si ya estaba desalojo_en_curso por RR/prioridad, no mando un
+        segundo DESALOJO_CPU: igual cuento su ACK, porque la compactacion
+        tiene que esperar a que esa CPU también frene */
     }
 
     pthread_mutex_unlock(&mutex_exec);
 
-    // Reencolo afuera de mutex_exec: agregar_ready puede necesitar tomarlo
-    // de nuevo (buscar_cpu_victima) si hay desalojo entre colas
-    for (int j = 0; j < list_size(procesos_a_reencolar); j++) {
-        t_pcb* proceso = list_get(procesos_a_reencolar, j);
-
-        devolver_cpu_libre(proceso->socket_cpu);
-        proceso->socket_cpu = -1;
-
-        cambiar_estado(proceso, ESTADO_READY);
-        agregar_ready(proceso);
+    for (int i = 0; i < cantidad_a_esperar; i++) {
+        sem_wait(&sem_ack_compactacion);
     }
-
-    list_destroy(procesos_a_reencolar);
 }

@@ -49,6 +49,8 @@ sem_t sem_finalizo_io_stdout;
 sem_t sem_finalizo_io_sleep;
 
 sem_t sem_puede_planificar;
+sem_t sem_ack_compactacion;
+
 
 
 int main(int argc, char* argv[]) {

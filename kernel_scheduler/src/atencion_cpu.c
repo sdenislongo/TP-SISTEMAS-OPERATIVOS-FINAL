@@ -160,10 +160,28 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 log_info(logger, "## (%d) - Acepto solicitud de interrupcion", proceso_actual->PID);
                 uint32_t pid;
                 deserializar_numero(&stream, &pid);
+                
+
+    if(pid == proceso_actual->PID){
+    bool era_compactacion = proceso_actual->desalojo_por_compactacion;
+    proceso_actual->desalojo_por_compactacion = false;
+    pasar_exec_a_ready(proceso_actual);
+    agregar_cpu_libre(socket_cpu);
+    if(era_compactacion){
+        sem_post(&sem_ack_compactacion);
+    }
+}
+
 
                 if(pid == proceso_actual->PID){
+                    bool era_compactacion = proceso_actual->desalojo_por_compactacion;
+                    proceso_actual->desalojo_por_compactacion = false;
                     pasar_exec_a_ready(proceso_actual);
                     agregar_cpu_libre(socket_cpu);
+
+                    if(era_compactacion){
+                    sem_post(&sem_ack_compactacion);
+                    }  
                 }
                 else{
                     log_error(logger, "NO SE PUDO DESALOJAR EL PROCESO, PID RECIBIDO: %d != PID PROCESO_ACTUAL: %d",pid, proceso_actual->PID);
@@ -276,7 +294,7 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
             // hasta que lo devolvamos al terminar la compactacion.
             sem_wait(&sem_puede_planificar);
 
-            desalojar_toda_cpu();
+            desalojar_toda_cpu(proceso_solicitante);
 
             t_paquete* paquete_cpus_desalojadas = crear_paquete(CPUS_DESALOJADAS);
             t_paquete* respuesta_km_compactacion = enviar_y_esperar_km(paquete_cpus_desalojadas);

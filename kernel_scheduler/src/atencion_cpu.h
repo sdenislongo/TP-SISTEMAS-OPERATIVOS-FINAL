@@ -9,6 +9,8 @@
 extern t_queue* cola_cpus_libres;
 extern sem_t sem_cpus_libres; 
 extern pthread_mutex_t mutex_cpus_libres;
+extern sem_t sem_ack_compactacion;
+ 
 
 // Funciones de atención de clientes
 int atender_CPU(int32_t id_cpu, int socket_cpu);
