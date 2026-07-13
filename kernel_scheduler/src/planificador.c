@@ -209,6 +209,9 @@ void agregar_ready(t_pcb* proceso){
 
 t_pcb* sacar_de_ready(uint16_t prioridad)
 {
+
+    t_pcb* proceso;
+
     if (prioridad >= cantidad_colas_ready) {
         log_error(logger,"No se puede sacar de READY[%u] porque está fuera de rango. Cantidad de colas: %d",prioridad,cantidad_colas_ready);
 
@@ -217,7 +220,7 @@ t_pcb* sacar_de_ready(uint16_t prioridad)
 
     pthread_mutex_lock(&mutex_ready);
 
-    t_pcb* proceso = queue_pop(cola_ready[prioridad]);
+    if(!queue_is_empty(cola_ready[prioridad])) proceso = queue_pop(cola_ready[prioridad]);
 
     if (proceso != NULL) {
         log_debug(logger, "PID %u sacado de READY[%u] - Tamaño READY[%u]: %d", proceso->PID, prioridad, prioridad, queue_size(cola_ready[prioridad]));
