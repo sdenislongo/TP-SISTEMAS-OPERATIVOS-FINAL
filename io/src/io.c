@@ -58,7 +58,6 @@ int main(int argc, char* argv[]) {
 
         if (paquete_IO == NULL){
             log_error(logger, "Conexión cerrada al momento de recibir el packete de IO");
-            eliminar_paquete(paquete_IO);
             return EXIT_FAILURE;
         }
 
