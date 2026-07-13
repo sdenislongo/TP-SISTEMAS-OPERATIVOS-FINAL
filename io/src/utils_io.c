@@ -49,21 +49,19 @@ void atender_stdin(uint32_t pid, uint32_t cantidad_caracteres, int socket){
             }
             else
             {
-                longitud_a_enviar = longitud_escrito+1;
+                longitud_a_enviar = longitud_escrito + 1;
             }
             agregar_a_paquete(paquete_a_enviar, &longitud_a_enviar, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_enviar, leido, longitud_a_enviar);
+            free(leido);
         }
         else{
             log_error(logger, "Lo envíado por teclado no ha llegado correctamente");
-        }   
-        free(leido);
+        }      
     }    
 
     enviar_paquete(paquete_a_enviar, socket);
     log_info(logger, "Se ha envíado el paquete con lo envíado por teclado");
-
-    free(leido);
     eliminar_paquete(paquete_a_enviar);
 };
 
