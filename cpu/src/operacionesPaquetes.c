@@ -33,7 +33,7 @@ void desempaquetar_contexto(t_paquete* paquete){
     memcpy(&(registros->SI), stream, sizeof(registros->SI));
     stream += sizeof(registros->SI);
     memcpy(&(registros->DI), stream, sizeof(registros->DI));
-    stream += sizeof(registros->SI);
+    stream += sizeof(registros->DI);
     
     uint32_t* cant_segmentos = malloc(sizeof(uint32_t));
     memcpy(cant_segmentos, stream, sizeof(uint32_t));
@@ -51,8 +51,8 @@ void desempaquetar_contexto(t_paquete* paquete){
         
         list_add(lista_de_segmentos, (void*)segmento_a_copiar);
     }
+    if (*cant_segmentos > 0) free(segmento_a_copiar);
     free(cant_segmentos);
-    free(segmento_a_copiar);
 }
 
 char* desempaquetar_instruccion(t_paquete* paquete){
@@ -101,7 +101,7 @@ void* recibir_interrupts(void* puntero_kernel_scheduler){
         log_error(logger, "Se cayó Kernel Scheduler");
         return NULL;
     }
-   log_info(logger, "## Interrupción recibida");
+   log_info(logger, "## Interrupción recibida %u", interrupcion->codigo_operacion);
    pthread_mutex_lock(&mutex_cola_interrupts);
    queue_push(cola_interrupts, (void*)interrupcion);
    pthread_mutex_unlock(&mutex_cola_interrupts);
@@ -144,8 +144,10 @@ void enviar_acknowledgement(){
 }
 
 void context_switch(t_paquete* paquete_interrupt){
+    printf("%u", PID);
     void* stream = paquete_interrupt->buffer->stream;
     memcpy(&PID, stream, sizeof(uint32_t));
+    printf("%u", PID);
     pedir_contexto();
     sem_wait(&semaforo_contexto);
 }
