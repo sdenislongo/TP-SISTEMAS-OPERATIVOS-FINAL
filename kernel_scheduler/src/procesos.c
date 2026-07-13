@@ -55,7 +55,7 @@ bool crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socke
     if(!enviar_proceso_nuevo(proceso, socket_KM)){
         log_error(logger, "## (%u) No se ha podido crear el proceso, error en memoria", proceso->PID);
         destruir_pcb(proceso); // libera path, mutex de estado y el PCB (si no, se pierde esta memoria)
-        return;
+        return false;
     }
 
     // Envio el proceso al final de la cola de new
@@ -181,14 +181,22 @@ void finalizar_proceso(int socket, char* motivo){
 
     //enviamos el paquete a KM para que libere los recursos del proceso
     t_paquete* respuesta = enviar_y_esperar_km(paquete);
+
+    if (respuesta == NULL) {
+        log_error(logger, "No se encontró proceso ejecutando en CPU socket %d: no hubo respuesta de KM al finalizarlo", socket);
+        destruir_pcb(proceso); // igual liberamos el PCB del lado del scheduler para no dejarlo huérfano
+        return;
+    }
+
     if(respuesta->codigo_operacion == MEMORIA_OK){
         cambiar_estado(proceso, ESTADO_EXIT);
         log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso->PID, motivo);
-        destruir_pcb(proceso); // libera path, mutex de estado y el PCB
     }
     else{
-        log_error(logger, "NO SE HA PODIDO ELIMINAR EL PROCESO (%d)", proceso->PID);
+        log_error(logger, "No se encontró proceso ejecutando en CPU socket %d: KM no pudo eliminar el proceso (%d)", socket, proceso->PID);
     }
+
+    destruir_pcb(proceso); // libera path, mutex de estado y el PCB
     eliminar_paquete(respuesta);
 }
 
