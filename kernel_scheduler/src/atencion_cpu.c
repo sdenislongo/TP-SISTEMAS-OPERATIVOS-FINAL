@@ -201,6 +201,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
         }
     eliminar_paquete(syscall);
     }
+    return 1;
 }
 
 void liberar_cpu_por_syscall(t_pcb* proceso){
