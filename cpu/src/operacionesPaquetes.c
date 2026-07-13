@@ -127,8 +127,6 @@ void atender_interrupts(t_paquete* paquete_interrupt){
         context_switch(paquete_interrupt);
         alojar_cpu();
         break;
-    case MEMORIA_OK: //habria que hacer algo aca
-        break;
     default:
     log_warning(logger, "PAQUETE DESCONOCIDO KS %u", paquete_interrupt->codigo_operacion);
         break;
@@ -195,6 +193,8 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
             sem_post(&semaforo_fetch);
             break;
         }
+        case MEMORIA_OK: //habria que hacer algo aca
+            break;
         default:{
         log_warning(logger, "PAQUETE DESCONOCIDO KM %u", paquete_km->codigo_operacion);
         break;
