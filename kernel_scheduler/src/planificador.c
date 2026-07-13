@@ -332,17 +332,14 @@ void pasar_susp_block_a_susp_ready(t_pcb* proceso)
         return;
     }
 
-    // sacamos el proceso de la lista de suspendidos bloqueados
     pthread_mutex_lock(&mutex_suspension);
+    // sacamos el proceso de la lista de suspendidos bloqueados
     list_remove_element(lista_susp_block, proceso);
+    // lo agregamos a la lista de suspendidos listos, a la espera de memoria
+    list_add(lista_susp_ready, proceso);
     pthread_mutex_unlock(&mutex_suspension);
 
     cambiar_estado(proceso, ESTADO_SUSP_READY);
-
-    // lo agregamos a la lista de suspendidos listos, a la espera de memoria
-    pthread_mutex_lock(&mutex_suspension);
-    list_add(lista_susp_ready, proceso);
-    pthread_mutex_unlock(&mutex_suspension);
 }
 
 void pasar_susp_ready_a_ready(t_pcb* proceso)

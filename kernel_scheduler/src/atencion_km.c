@@ -57,7 +57,13 @@ static void* atender_KM(void* arg)
         t_paquete* paquete = recibir_paquete(socket_km_servidor);
 
         if (paquete == NULL) {
-            log_error(logger, "Se perdió la conexión con Kernel Memory");
+            // Se corto la conexion con KM: sin KM el sistema no puede seguir
+            // (nadie puede crear procesos, leer instrucciones, ni pedir memoria),
+            // asi que cerramos todo de forma prolija con la misma funcion que
+            // ya se usa para MEMORIA_CORRUPTA, en vez de dejar el hilo morir en
+            // silencio y que otros pedidos se queden esperando una respuesta que
+            // ya nunca va a llegar
+            finalizar_scheduler("Se perdió la conexión con Kernel Memory");
             break;
         }
 

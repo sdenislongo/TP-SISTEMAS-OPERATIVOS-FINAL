@@ -39,6 +39,13 @@ void iniciar_hilo_suspension_bloqueo(t_pcb* proceso)
         return;
     }
 
+    // guardamos el instante real en que entro a BLOCK, para que el hilo de
+    // mediano plazo duerma solo lo que falta y no el timeout completo de nuevo
+    // (si no, dos procesos bloqueados casi juntos podrian tardar el doble).
+    // Este valor se pisa despues en pasar_block_a_susp_block con el instante
+    // de suspension real, que es lo que usa comparar_suspendidos para desempatar
+    proceso->instante_suspendido_ms = obtener_tiempo_actual_ms();
+
     pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
     queue_push(cola_bloqueados_a_vigilar, proceso);
     pthread_mutex_unlock(&mutex_cola_bloqueados_a_vigilar);
@@ -159,8 +166,15 @@ void* planificador_mediano_plazo(void* arg)
             continue;
         }
 
-        //esperamos el tiempo de suspensión antes de revisar si sigue bloqueado
-        usleep((useconds_t) suspension_timeout * 1000);
+        // esperamos solo lo que falta del timeout, no el timeout completo de
+        // nuevo: si este proceso esperó en la cola porque el hilo estaba
+        // ocupado con otro, ya paso tiempo desde que entro a BLOCK
+        uint64_t tiempo_ya_esperado = obtener_tiempo_actual_ms() - proceso->instante_suspendido_ms;
+        int64_t tiempo_restante = (int64_t) suspension_timeout - (int64_t) tiempo_ya_esperado;
+
+        if (tiempo_restante > 0) {
+            usleep((useconds_t) tiempo_restante * 1000);
+        }
 
         pthread_mutex_lock(&mutex_block);
         //revisamos si el proceso sigue en block
