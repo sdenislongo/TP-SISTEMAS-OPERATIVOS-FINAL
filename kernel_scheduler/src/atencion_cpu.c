@@ -66,6 +66,9 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 log_info(logger, "## (%d) - Solicitó syscall: SLEEP", proceso_actual->PID);
                 // SE DEBE BLOQUEAR PROCESO
                 //se bloquea el proceso que hizo la syscall de sleep
+
+                liberar_cpu_por_syscall(proceso_actual);
+
                 pasar_exec_a_block(proceso_actual);
                 agregar_cpu_libre(socket_cpu);
 
@@ -79,6 +82,9 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 log_info(logger, "## (%d) - Solicitó syscall: STDOUT", proceso_actual->PID);
                 // SE DEBE BLOQUEAR PROCESO
                 //se bloquea el proceso que hizo la syscall de sleep
+
+                liberar_cpu_por_syscall(proceso_actual);
+
                 pasar_exec_a_block(proceso_actual);
                 agregar_cpu_libre(socket_cpu);
                 
@@ -95,6 +101,9 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
             }
             case STDIN:{
                 log_info(logger, "## (%d) - Solicitó syscall: STDIN", proceso_actual->PID);
+
+                liberar_cpu_por_syscall(proceso_actual);
+
                 //se bloquea el proceso que hizo la syscall de sleep
                 pasar_exec_a_block(proceso_actual);
                 agregar_cpu_libre(socket_cpu);
