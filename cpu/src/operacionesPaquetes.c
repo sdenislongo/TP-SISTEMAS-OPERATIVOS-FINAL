@@ -187,10 +187,8 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
             break;
         }
         case INSTRUCCION_RESP:{
-            instruccion_fetch = recibir_paquete(conexion_kernel_memory);
-            printf("pruebaantes");
+            instruccion_fetch = paquete_km;
             sem_post(&semaforo_fetch);
-            printf("pruebadespues");
             break;
         }
         default:{
