@@ -30,9 +30,12 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
         t_pcb* proceso_actual = buscar_pcb_por_socket_cpu(socket_cpu);
     
+        // Puede pasar legitimamente: un ACK de desalojo que llega tarde, cuando el proceso
+        // ya salio de EXEC por una syscall (SLEEP, EXIT). Se ignora, no se corta la conexion.
         if(proceso_actual == NULL){
-            log_error(logger, "No hay proceso ejecutando en CPU %d", id_cpu);
-            return -1;
+            log_warning(logger, "No hay proceso ejecutando en CPU %d, se descarta el paquete", id_cpu);
+            eliminar_paquete(syscall);
+            continue;
         }
 
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
