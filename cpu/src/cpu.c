@@ -250,6 +250,7 @@ void execute(t_instruccion* instruccion){
             break;
         case EXIT:
             exit_syscall("EXIT");
+            exiteo = true;
             break;
         case MOV_IN:
             exiteo = mov_in(instruccion->valor1, instruccion->size1);
