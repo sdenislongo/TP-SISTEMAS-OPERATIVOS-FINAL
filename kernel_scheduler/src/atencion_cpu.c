@@ -183,7 +183,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                     }  
                 }
                 else{
-                    log_error(logger, "NO SE PUDO DESALOJAR EL PROCESO, PID RECIBIDO: %d != PID PROCESO_ACTUAL: %d",pid, proceso_actual->PID);
+                    log_warning(logger, "ACK de desalojo obsoleto para CPU %d: PID %d ya no está ahí (ahora está %d)", id_cpu, pid, proceso_actual->PID);
                 }
                 break;
             }

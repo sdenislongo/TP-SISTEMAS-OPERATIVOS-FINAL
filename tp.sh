@@ -29,7 +29,7 @@ SESSION="tp"
 
 # Path (relativo a SCRIPTS_BASEPATH del kernelMemory.config) del pseudocódigo
 # del proceso inicial que arranca kernel_scheduler.
-PROCESO_INICIAL="${PROCESO_INICIAL:-proceso1.txt}"
+PROCESO_INICIAL="${PROCESO_INICIAL:-PLANI_PRE_0.prc}"
 
 # Cantidad de CPUs a levantar (todas reusan cpu/cpu.config, solo cambia el ID).
 CPU_COUNT="${CPU_COUNT:-1}"
