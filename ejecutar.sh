@@ -12,6 +12,10 @@ sleep 1
 xterm -hold -e "./memory_stick/bin/memory_stick ./memory_stick/memoryStick.config 256" &
 sleep 1
 
+xterm -hold -e "./io/bin/io ./io/io.config STDIN" &
+sleep 1
+xterm -hold -e "./io/bin/io ./io/io.config STDOUT" &
+sleep 1
 xterm -hold -e "./io/bin/io ./io/io.config SLEEP" &
 sleep 1
 
