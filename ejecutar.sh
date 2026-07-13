@@ -3,7 +3,7 @@
 xterm -hold -e "./kernel_memory/bin/kernel_memory ./kernel_memory/kernelMemory.config" &
 sleep 1
 
-xterm -hold -e "./kernel_scheduler/bin/kernel_scheduler ./kernel_scheduler/kernelScheduler.config PLANI_PRE_0.prc" &
+xterm -hold -e "./kernel_scheduler/bin/kernel_scheduler ./kernel_scheduler/kernelScheduler.config MEMORIA_PRE_0.prc" &
 sleep 1
 
 xterm -hold -e "./swap/bin/swap ./swap/swap.config" &

@@ -20,8 +20,14 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
         if (syscall == NULL) {
             log_warning(logger, "CPU %d desconectada", id_cpu);
-            eliminar_paquete(syscall);
-            continue;
+
+            t_pcb* proceso = buscar_pcb_por_socket_cpu(socket_cpu);
+            if (proceso != NULL) {
+                int pid = proceso->PID;
+                finalizar_proceso(socket_cpu, "DESCONEXION_CPU");
+                log_warning(logger, "## (%d) finalizado forzosamente por desconexión de CPU %d", pid, id_cpu);
+            }
+            break;
         }
 
         op_code tipo_syscall = syscall->codigo_operacion;
