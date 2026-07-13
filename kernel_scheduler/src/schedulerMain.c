@@ -214,7 +214,6 @@ void* atender_cliente(void* socket_recibido) {
         }
         case -1:{
             log_warning(logger, "Handshake inválido");
-            close(socket_cliente);
             break;
         }
     }

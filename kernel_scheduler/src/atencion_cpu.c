@@ -20,7 +20,8 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
         if (syscall == NULL) {
             log_warning(logger, "CPU %d desconectada", id_cpu);
-        return -1;
+            eliminar_paquete(syscall);
+            continue;
         }
 
         op_code tipo_syscall = syscall->codigo_operacion;
@@ -181,13 +182,11 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 }
                 else{
                     log_error(logger, "NO SE PUDO DESALOJAR EL PROCESO, PID RECIBIDO: %d != PID PROCESO_ACTUAL: %d",pid, proceso_actual->PID);
-                    return EXIT_FAILURE;
                 }
                 break;
             }
             default:{
                 log_warning(logger, "SYSCALL no valida o CPU %d desconectada", id_cpu);
-                return EXIT_FAILURE;
                 break;
             }
         
@@ -343,8 +342,6 @@ int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
             // Se libero memoria: avisamos a mediano plazo para que revise si algun
             // proceso suspendido puede volver a READY (lo pide el enunciado)
             avisar_nueva_memoria();
-
-            return 1;
             break;
         }
         default:{
@@ -353,6 +350,7 @@ int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
         }
     }
     eliminar_paquete(respuesta);
+    eliminar_paquete(paquete_mem_free);
     liberar_cpu_por_syscall(proceso_solicitante);
     return 1;
 }
