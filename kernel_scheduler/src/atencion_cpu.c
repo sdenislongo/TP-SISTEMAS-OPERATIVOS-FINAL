@@ -214,10 +214,9 @@ void liberar_cpu_por_syscall(t_pcb* proceso){
 void atender_exit(t_pcb* proceso){
     //Se finalizo el proceso
     int cpu = proceso->socket_cpu;
+    
     finalizar_proceso(cpu, "EXIT");
 
-    liberar_cpu_por_syscall(proceso);
-    
     //Se marco la CPU como libre para que el planificador pueda usarla para otro proceso
     agregar_cpu_libre(cpu);
 }
