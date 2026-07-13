@@ -54,7 +54,8 @@ bool crear_proceso(char* archivo_de_instrucciones, uint32_t prioridad, int socke
     // Enviamos PID + path a KM para que cree el contexto del proceso
     if(!enviar_proceso_nuevo(proceso, socket_KM)){
         log_error(logger, "## (%u) No se ha podido crear el proceso, error en memoria", proceso->PID);
-        return false;
+        destruir_pcb(proceso); // libera path, mutex de estado y el PCB (si no, se pierde esta memoria)
+        return;
     }
 
     // Envio el proceso al final de la cola de new
@@ -84,6 +85,11 @@ bool enviar_proceso_nuevo(t_pcb* proceso, int socket_KM)
 
     // Se encarga el dispatcher
     t_paquete* respuesta_creacion = enviar_y_esperar_km(paquete);
+
+    if (respuesta_creacion == NULL) {
+        log_error(logger, "No se recibió respuesta de KM al crear el proceso");
+        return false;
+    }
 
     if(respuesta_creacion->codigo_operacion != MEMORIA_OK){
         log_error(logger, "No se ha podido crear el proceso");
