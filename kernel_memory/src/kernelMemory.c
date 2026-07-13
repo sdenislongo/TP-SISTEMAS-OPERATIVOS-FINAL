@@ -359,9 +359,10 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* 
 
     while (1) {
 
-        t_paquete* paquete = recibir_paquete(socket_cliente);
+        char byte;
+        ssize_t bytes_recibidos = recv(socket_cliente, &byte, sizeof(byte), MSG_PEEK);
 
-        if (!paquete) {
+        if (bytes_recibidos <= 0) {
 
             log_warning(logger, "Memory Stick %d desconectado - memoria corrupta", ms->id);
 
@@ -382,7 +383,7 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* 
             free(ms);
             break;
         }
-        eliminar_paquete(paquete);
+        usleep(1000);
     }
 
 }
