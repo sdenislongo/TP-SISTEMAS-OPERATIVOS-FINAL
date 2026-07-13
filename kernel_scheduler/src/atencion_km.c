@@ -57,7 +57,13 @@ static void* atender_KM(void* arg)
         t_paquete* paquete = recibir_paquete(socket_km_servidor);
 
         if (paquete == NULL) {
-            log_error(logger, "Se perdió la conexión con Kernel Memory");
+            // Se corto la conexion con KM: sin KM el sistema no puede seguir
+            // (nadie puede crear procesos, leer instrucciones, ni pedir memoria),
+            // asi que cerramos todo de forma prolija con la misma funcion que
+            // ya se usa para MEMORIA_CORRUPTA, en vez de dejar el hilo morir en
+            // silencio y que otros pedidos se queden esperando una respuesta que
+            // ya nunca va a llegar
+            finalizar_scheduler("Se perdió la conexión con Kernel Memory");
             break;
         }
 
@@ -65,8 +71,11 @@ static void* atender_KM(void* arg)
             // Avisos de KM: los resuelve el propio hilo lector, sin pasar por la casilla
             case NUEVA_MEMORIA:
                 log_debug(logger, "## KM avisó que hay más memoria disponible");
-                // Hay mas memoria: reintentamos des-suspender candidatos en SUSP. READY
-                intentar_desuspender_suspendidos();
+                // Hay mas memoria: le avisamos al hilo de mediano plazo para que
+                // revise los suspendidos. No lo hacemos aca porque ese chequeo
+                // manda pedidos a KM y espera respuesta, y este mismo hilo es
+                // el unico que puede leer esa respuesta: se colgaria esperandose a si mismo
+                avisar_nueva_memoria();
                 break;
             case MEMORIA_CORRUPTA:
                 finalizar_scheduler("Memoria corrupta");

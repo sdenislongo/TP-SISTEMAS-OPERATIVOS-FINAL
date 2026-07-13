@@ -3,34 +3,67 @@
 
 #include <sys/time.h>
 
-void* controlar_suspension_bloqueo(void* arg);
+void* planificador_mediano_plazo(void* arg);
 bool comparar_suspendidos(void* a, void* b);
 bool solicitar_suspension_kernel_memory(t_pcb* proceso);
 bool solicitar_desuspension_kernel_memory(t_pcb* proceso);
 
-/*
+//cola de avisos para el hilo de mediano plazo: puede traer un proceso que
+//acaba de entrar a BLOCK (hay que vigilarlo), o NULL como aviso de que
+//llego NUEVA_MEMORIA y hay que revisar los suspendidos (mismo patron que cola_new/sem_new)
+t_queue* cola_bloqueados_a_vigilar;
+pthread_mutex_t mutex_cola_bloqueados_a_vigilar;
+sem_t sem_hay_bloqueado_a_vigilar;
+
+// Pone en marcha el hilo unico de mediano plazo (mismo patron que
+// planificador_largo_plazo y planificador_corto_plazo).
 void iniciar_hilo_mediano_plazo(void)
 {
+    cola_bloqueados_a_vigilar = queue_create();
+    pthread_mutex_init(&mutex_cola_bloqueados_a_vigilar, NULL);
+    sem_init(&sem_hay_bloqueado_a_vigilar, 0, 0);
+
     pthread_t hilo_mediano_plazo;
-
-    pthread_create(&hilo_mediano_plazo, NULL, monitorear_kernel_memory, NULL);
+    pthread_create(&hilo_mediano_plazo, NULL, planificador_mediano_plazo, NULL);
     pthread_detach(hilo_mediano_plazo);
-}*/
 
+    log_debug(logger, "Planificador de mediano plazo iniciado");
+}
+
+//se llama cuando un proceso entra a BLOCK: en vez de crear un hilo por
+//proceso, lo encolamos para que el hilo unico de mediano plazo lo vigile
 void iniciar_hilo_suspension_bloqueo(t_pcb* proceso)
 {
-    if(proceso == NULL) {
-        log_error(logger, "No se puede iniciar hilo de suspensión para proceso NULL");
+    if (proceso == NULL) {
+        log_error(logger, "No se puede vigilar la suspensión de un proceso NULL");
         return;
     }
-    //variable para el hilo de suspensión de bloqueo
-    pthread_t hilo_suspension;
-    
-    //creamos el hilo de suspensión de bloqueo
-    pthread_create(&hilo_suspension, NULL, controlar_suspension_bloqueo, proceso);
-    
-    //desacoplamos el hilo de suspensión de bloqueo para que se ejecute en segundo plano
-    pthread_detach(hilo_suspension);
+
+    // guardamos el instante real en que entro a BLOCK, para que el hilo de
+    // mediano plazo duerma solo lo que falta y no el timeout completo de nuevo
+    // (si no, dos procesos bloqueados casi juntos podrian tardar el doble).
+    // Este valor se pisa despues en pasar_block_a_susp_block con el instante
+    // de suspension real, que es lo que usa comparar_suspendidos para desempatar
+    proceso->instante_suspendido_ms = obtener_tiempo_actual_ms();
+
+    pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
+    queue_push(cola_bloqueados_a_vigilar, proceso);
+    pthread_mutex_unlock(&mutex_cola_bloqueados_a_vigilar);
+
+    sem_post(&sem_hay_bloqueado_a_vigilar);
+}
+
+//se llama cuando KM avisa que hay mas memoria disponible (NUEVA_MEMORIA):
+//en vez de revisar los suspendidos ahi mismo, se lo dejamos como aviso al
+//hilo de mediano plazo. Si lo hiciera el hilo que lee el socket de KM, se
+//quedaria esperando su propia respuesta y todo el TP se cuelga
+void avisar_nueva_memoria(void)
+{
+    pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
+    queue_push(cola_bloqueados_a_vigilar, NULL); // NULL = aviso de "revisar suspendidos", no es un proceso
+    pthread_mutex_unlock(&mutex_cola_bloqueados_a_vigilar);
+
+    sem_post(&sem_hay_bloqueado_a_vigilar);
 }
 
 //Cuando ternina el bloqueo, se llama a esta función para ver si el proceso estaba suspendido y pasarlo a ready
@@ -107,39 +140,59 @@ void intentar_desuspender_suspendidos(void)
 }
 
 
-//hilo que controla la suspensión de un proceso que está bloqueado, si el proceso sigue bloqueado después del timeout, se solicita a kernel memory que lo suspenda
-void* controlar_suspension_bloqueo(void* arg)
+//hilo unico de mediano plazo: mismo patron que planificador_largo_plazo,
+//toma un proceso bloqueado a la vez, espera el timeout y lo suspende si sigue en block
+void* planificador_mediano_plazo(void* arg)
 {
-    //obtenemos el proceso que se va a monitorear
-    t_pcb* proceso = (t_pcb*) arg;
-
-    //validamos el proceso 
-    if (proceso == NULL) {
-        return NULL;
-    }
-
-    //leemos el archivo de configuracion para tomar el valor del time out 
+    //leemos el archivo de configuracion una sola vez, no cambia durante la prueba
     int suspension_timeout = config_get_int_value(config, "SUSPENSION_TIMEOUT");
 
-    //esperamos el tiempo de suspensión antes de suspender el proceso
-    usleep((useconds_t) suspension_timeout * 1000);
+    while (1) {
+        log_debug(logger, "Planificador mediano plazo esperando procesos en BLOCK");
 
-    pthread_mutex_lock(&mutex_block);
-    //revisamos si el proceso esta en block
-    bool sigue_en_block = (proceso->estado == ESTADO_BLOCK);
-    pthread_mutex_unlock(&mutex_block);
+        //semaforo para indicar que hay un proceso bloqueado para vigilar
+        sem_wait(&sem_hay_bloqueado_a_vigilar);
 
-    //si el proceso ya no esta en block, no hacemos nada
-    if (!sigue_en_block) {
-        return NULL;
-    }
+        //mutex para controlar el acceso a la cola de bloqueados a vigilar
+        pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
+        //obtenemos el proceso de la cola
+        t_pcb* proceso = queue_pop(cola_bloqueados_a_vigilar);
+        pthread_mutex_unlock(&mutex_cola_bloqueados_a_vigilar);
 
-    //si el proceso sigue en block, solicitamos a kernel memory que lo suspenda
-    if (solicitar_suspension_kernel_memory(proceso)) {
-        //si kernel memory acepto la suspensión, pasamos el proceso a SUSP. BLOCK
-        log_debug(logger, "## (%u) - Bloqueo excedió el timeout y pasa a SUSP. BLOCK", proceso->PID);
-        //pasamos el proceso a SUSP. BLOCK
-        pasar_block_a_susp_block(proceso);
+        if (proceso == NULL) {
+            //NULL es el aviso de que llego NUEVA_MEMORIA: revisamos si algun
+            //proceso suspendido puede volver a READY, y volvemos a esperar
+            intentar_desuspender_suspendidos();
+            continue;
+        }
+
+        // esperamos solo lo que falta del timeout, no el timeout completo de
+        // nuevo: si este proceso esperó en la cola porque el hilo estaba
+        // ocupado con otro, ya paso tiempo desde que entro a BLOCK
+        uint64_t tiempo_ya_esperado = obtener_tiempo_actual_ms() - proceso->instante_suspendido_ms;
+        int64_t tiempo_restante = (int64_t) suspension_timeout - (int64_t) tiempo_ya_esperado;
+
+        if (tiempo_restante > 0) {
+            usleep((useconds_t) tiempo_restante * 1000);
+        }
+
+        pthread_mutex_lock(&mutex_block);
+        //revisamos si el proceso sigue en block
+        bool sigue_en_block = (proceso->estado == ESTADO_BLOCK);
+        pthread_mutex_unlock(&mutex_block);
+
+        //si el proceso ya no esta en block, no hacemos nada
+        if (!sigue_en_block) {
+            continue;
+        }
+
+        //si el proceso sigue en block, solicitamos a kernel memory que lo suspenda
+        if (solicitar_suspension_kernel_memory(proceso)) {
+            //si kernel memory acepto la suspensión, pasamos el proceso a SUSP. BLOCK
+            log_debug(logger, "## (%u) - Bloqueo excedió el timeout y pasa a SUSP. BLOCK", proceso->PID);
+            //pasamos el proceso a SUSP. BLOCK
+            pasar_block_a_susp_block(proceso);
+        }
     }
 
     return NULL;

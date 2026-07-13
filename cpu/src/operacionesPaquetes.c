@@ -186,8 +186,8 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
             pthread_mutex_unlock(&mutex_lista_memoria);
             break;
         }
-        case FETCH_INSTRUCCION:{
-            instruccion_fetch = recibir_paquete(conexion_kernel_memory);
+        case INSTRUCCION_RESP:{
+            instruccion_fetch = paquete_km;
             sem_post(&semaforo_fetch);
             break;
         }
