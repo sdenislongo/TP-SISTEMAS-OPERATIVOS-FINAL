@@ -32,8 +32,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
     
         if(proceso_actual == NULL){
             log_error(logger, "No hay proceso ejecutando en CPU %d", id_cpu);
-            eliminar_paquete(syscall);
-            continue;
+            return -1;
         }
 
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
