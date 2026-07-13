@@ -51,7 +51,6 @@ void desempaquetar_contexto(t_paquete* paquete){
         
         list_add(lista_de_segmentos, (void*)segmento_a_copiar);
     }
-    if (*cant_segmentos > 0) free(segmento_a_copiar);
     free(cant_segmentos);
 }
 
@@ -88,7 +87,7 @@ void pedir_contexto(){
     eliminar_paquete(elpid);
 }
 void actualizar_contexto(t_paquete* elcontexto){
-    list_clean(lista_de_segmentos);
+    list_clean_and_destroy_elements(lista_de_segmentos, free);
     desempaquetar_contexto(elcontexto);
     eliminar_paquete(elcontexto);
 }

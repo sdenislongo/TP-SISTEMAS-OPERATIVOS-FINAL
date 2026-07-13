@@ -4,7 +4,7 @@
 
 segfaultcheck* mmu(uint32_t dir_logica, uint32_t bytes){
 
-    segfaultcheck* returnvalue = malloc(sizeof(segfaultcheck*));
+    segfaultcheck* returnvalue = malloc(sizeof(segfaultcheck));
     returnvalue->hubo_segfault = false;
     returnvalue->direccion_fisica = 0;
 
@@ -23,20 +23,10 @@ segfaultcheck* mmu(uint32_t dir_logica, uint32_t bytes){
     uint32_t dir_fisica = segmento->base + desplazamiento_segmento;
     returnvalue->direccion_fisica = dir_fisica;
 
-    char strdir[20];
-    char strreason[50];
-    char* strsegfault = malloc(70);
-    strcpy(strsegfault, "Acceso fuera del limite en ");
-
-    if(dir_fisica > segmento->limite + segmento->base){
-        snprintf(strdir, sizeof(strdir), "%d", dir_fisica);
-        strsegfault = strcat(strreason, strdir);
-        segfault(strsegfault);
-        returnvalue->hubo_segfault = true;
-    }
-    else if (dir_fisica + bytes > segmento->limite + segmento->base){
-        snprintf(strdir, sizeof(strdir), "%d", (dir_fisica + bytes));
-        strsegfault = strcat(strreason, strdir);
+    if (desplazamiento_segmento >= segmento->limite || bytes > segmento->limite - 1 - desplazamiento_segmento) {
+        char strsegfault[70];
+        snprintf(strsegfault, sizeof(strsegfault),
+                 "Acceso fuera del limite en %u", dir_fisica + bytes);
         segfault(strsegfault);
         returnvalue->hubo_segfault = true;
     }
@@ -63,6 +53,7 @@ t_memory_stick* buscar_memory_stick(uint32_t dir_fisica_global) {
         uint32_t fin    = inicio + ms->tamanio;
 
         if (dir_fisica_global >= inicio && dir_fisica_global < fin) {
+            pthread_mutex_unlock(&mutex_lista_memoria);
             return ms;
         }
     }
@@ -138,7 +129,7 @@ bool escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
     
         if (!ms) {
             log_error(logger, "No se encontró Memory Stick para dirección %u", dir_actual);
-            return;
+            return false;
         }
 
         int socket_ms = ms->socket;
