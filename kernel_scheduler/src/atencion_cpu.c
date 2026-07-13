@@ -357,7 +357,6 @@ int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
         }
     }
     eliminar_paquete(respuesta);
-    eliminar_paquete(paquete_mem_free);
     liberar_cpu_por_syscall(proceso_solicitante);
     return 1;
 }

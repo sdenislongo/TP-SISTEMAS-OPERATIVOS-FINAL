@@ -95,8 +95,8 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             
             t_paquete* paquete_a_kernel_memory = crear_paquete(LECTURA_STDOUT);
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->proceso->PID, sizeof(uint32_t));
-            agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->tamanio, sizeof(uint32_t));
             agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->direccion_logica, sizeof(uint32_t));
+            agregar_a_paquete(paquete_a_kernel_memory, &data_stdout->tamanio, sizeof(uint32_t));
             /* Le manda al kernel memory el tamanio a leer y la direccion logica fisica
             (tamanio = tamanio a leer, direccion_logica = direccion logica fisica) */;
 

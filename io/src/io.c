@@ -92,8 +92,9 @@ int main(int argc, char* argv[]) {
             memcpy(&(datos->tamanio), stream, sizeof(uint32_t));
             stream += sizeof(uint32_t);
 
-            datos->cadena = malloc(datos->tamanio);
+            datos->cadena = malloc(datos->tamanio+1);
             memcpy(datos->cadena, stream, datos->tamanio);
+            datos->cadena[datos->tamanio] = '\0';
             stream += datos->tamanio;
 
             atender_stdout(datos->pid, datos->cadena, socket_io_cliente);
