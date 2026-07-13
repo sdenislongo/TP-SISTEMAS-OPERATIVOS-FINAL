@@ -129,6 +129,7 @@ void atender_interrupts(t_paquete* paquete_interrupt){
         alojar_cpu();
         break;
     default:
+    log_warning(logger, "PAQUETE DESCONOCIDO KS %u", paquete_interrupt->codigo_operacion);
         break;
    }
    eliminar_paquete(paquete_interrupt);
@@ -192,7 +193,7 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
             break;
         }
         default:{
-        log_warning(logger, "PAQUETE DESCONOCIDO KM");
+        log_warning(logger, "PAQUETE DESCONOCIDO KM %u", paquete_km->codigo_operacion);
         break;
     }
     }   

@@ -63,7 +63,7 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             t_paquete* paquete_respuesta_km = enviar_y_esperar_km(paquete_resultados_a_km); // Recibo PID, Tamanio de cadena y cadena (en ese orden)
 
             
-            else if(paquete_respuesta_km->codigo_operacion != MEMORIA_OK) {
+            if(paquete_respuesta_km->codigo_operacion != MEMORIA_OK) {
                 log_error(logger, "## No se ha podido realizar STDIN en proceso (%d)", data_stdin->proceso->PID);
                 break;
                 }
