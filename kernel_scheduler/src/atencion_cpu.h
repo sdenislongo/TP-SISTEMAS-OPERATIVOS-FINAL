@@ -38,4 +38,6 @@ int obtener_cpu_libre(void);
 void devolver_cpu_libre(int socket_cpu);
 void agregar_cpu_libre(int socket_cpu);
 
+void liberar_cpu_por_syscall(t_pcb* proceso);
+
 #endif // ATENCION_CPU_H
