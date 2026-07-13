@@ -342,9 +342,9 @@ int main(int argc, char* argv[]) {
     char* opcode_string;
 
     while (1){
-        int res_km = pthread_tryjoin_np(hilo_atender_paquetes_km, NULL);
-        int res_ks = pthread_tryjoin_np(hilo_recibir_interrupts, NULL);
-        if (res_km == 0 || res_ks == 0) break; //finalizo el hilo de atencion, significa que murio kernel memory o kernel scheduler
+        //int res_km = pthread_tryjoin_np(hilo_atender_paquetes_km, NULL);
+        //int res_ks = pthread_tryjoin_np(hilo_recibir_interrupts, NULL);
+        //if (res_km == 0 || res_ks == 0) break; //finalizo el hilo de atencion, significa que murio kernel memory o kernel scheduler
         if(!desalojada){
         instruccion_string = fetch();
         log_info(logger, "## PID: %u - FETCH - Program Counter: %u", PID, registros->PC);

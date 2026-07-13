@@ -6,6 +6,9 @@ sleep 1
 xterm -hold -e "./kernel_scheduler/bin/kernel_scheduler ./kernel_scheduler/kernelScheduler.config PLANI_PRE_1.prc" &
 sleep 1
 
+xterm -hold -e "./memory_stick/bin/memory_stick ./memory_stick/memoryStick.config 256" &
+sleep 1
+
 xterm -hold -e "./swap/bin/swap ./swap/swap.config" &
 sleep 1
 

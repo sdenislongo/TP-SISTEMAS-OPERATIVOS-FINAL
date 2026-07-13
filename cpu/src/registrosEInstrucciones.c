@@ -118,7 +118,7 @@ void io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio
             break;}
         case 4:{
             uint32_t* tamanio32 = regtamanio;
-            agregar_a_paquete(paquete, *tamanio32, sizeof(uint32_t));
+            agregar_a_paquete(paquete, tamanio32, sizeof(uint32_t));
             break;}
     }
     enviar_paquete(paquete, conexion_kernel_scheduler);
