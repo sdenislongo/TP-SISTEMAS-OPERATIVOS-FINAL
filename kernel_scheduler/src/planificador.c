@@ -210,7 +210,7 @@ void agregar_ready(t_pcb* proceso){
 t_pcb* sacar_de_ready(uint16_t prioridad)
 {
 
-    t_pcb* proceso;
+    t_pcb* proceso = NULL;
 
     if (prioridad >= cantidad_colas_ready) {
         log_error(logger,"No se puede sacar de READY[%u] porque está fuera de rango. Cantidad de colas: %d",prioridad,cantidad_colas_ready);
