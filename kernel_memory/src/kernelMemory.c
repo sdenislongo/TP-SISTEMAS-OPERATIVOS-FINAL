@@ -423,12 +423,13 @@ void atender_swap(int socket_cliente) {
     log_info(logger, "## SWAP Conectado - Block Size: %u - Total: %u", swap_block_size, swap_total_size);
     
     while (1) {
-        t_paquete* paquete = recibir_paquete(socket_cliente);
-        if (!paquete) {
+        char byte;
+        ssize_t bytes_recibidos = recv(socket_cliente, &byte, sizeof(byte), MSG_PEEK);
+        if (bytes_recibidos <= 0) {
             log_warning(logger, "SWAP desconectado");
             break;
         }
-        eliminar_paquete(paquete);
+        usleep(1000);
     }
 }
 
