@@ -9,9 +9,9 @@ sleep 1
 xterm -hold -e "./swap/bin/swap ./swap/swap.config" &
 sleep 1
 
-xterm -hold -e "./memory_stick/bin/memory_stick ./memory_stick/memoryStick.config 16" &
-sleep 1
 xterm -hold -e "./memory_stick/bin/memory_stick ./memory_stick/memoryStick1.config 16" &
+sleep 1
+xterm -hold -e "./memory_stick/bin/memory_stick ./memory_stick/memoryStick2.config 16" &
 sleep 1
 
 xterm -hold -e "./io/bin/io ./io/io.config STDIN" &
