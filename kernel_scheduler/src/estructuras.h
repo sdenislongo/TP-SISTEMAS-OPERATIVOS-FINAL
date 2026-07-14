@@ -25,6 +25,7 @@ typedef struct {
     uint64_t instante_suspendido_ms; // Timestamp de cuando entro a SUSP. BLOCK, para desempate en mediano plazo
     bool desalojo_en_curso;          // false en crear_pcb
     bool desalojo_por_compactacion;   // false en crear_pcb
+    bool requiere_replanificar;
 }t_pcb;
 
 typedef struct {

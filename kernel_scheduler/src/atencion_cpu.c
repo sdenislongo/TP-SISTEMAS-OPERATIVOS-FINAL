@@ -180,9 +180,20 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 deserializar_numero(&stream, &pid);
                 if(pid == proceso_actual->PID){
                     bool era_compactacion = proceso_actual->desalojo_por_compactacion;
+                    bool va_directo = !proceso_actual->requiere_replanificar;
+                    
+                    // Pongo los valores para el siguiente ciclo
                     proceso_actual->desalojo_por_compactacion = false;
-                    pasar_exec_a_ready(proceso_actual);
-                    agregar_cpu_libre(socket_cpu);
+                    proceso_actual->requiere_replanificar = true;   
+                    
+                    if(va_directo){
+                        proceso_actual->desalojo_en_curso = false;
+                        enviar_proceso_a_cpu(proceso_actual, socket_cpu);
+                    }
+                    else{
+                        pasar_exec_a_ready(proceso_actual);
+                        agregar_cpu_libre(socket_cpu);
+                    }
 
                     if(era_compactacion){
                     sem_post(&sem_ack_compactacion);
@@ -206,8 +217,13 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
 void liberar_cpu_por_syscall(t_pcb* proceso){
     pthread_mutex_lock(&mutex_exec);
+
     bool ya_en_desalojo = proceso->desalojo_en_curso;
-    if (!ya_en_desalojo) proceso->desalojo_en_curso = true;
+    if (!ya_en_desalojo) {
+        proceso->desalojo_en_curso = true;
+        proceso->requiere_replanificar = false;   // Para que el proceso vuelva directo a CPU
+    }
+
     pthread_mutex_unlock(&mutex_exec);
 
     if (ya_en_desalojo) return; // ya se esta desalojando por otro motivo (RR, desalojo entre colas)
@@ -215,6 +231,7 @@ void liberar_cpu_por_syscall(t_pcb* proceso){
     t_paquete* paquete = crear_paquete(DESALOJO_CPU);
     agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
     enviar_paquete(paquete, proceso->socket_cpu);
+    t_paqueterecibir_paquete();
     eliminar_paquete(paquete);
 }
 
