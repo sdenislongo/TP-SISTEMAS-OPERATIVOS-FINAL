@@ -10,6 +10,7 @@ extern t_queue* cola_cpus_libres;
 extern sem_t sem_cpus_libres; 
 extern pthread_mutex_t mutex_cpus_libres;
 extern sem_t sem_ack_compactacion;
+extern pthread_mutex_t mutex_mem_alloc;
  
 
 // Funciones de atención de clientes

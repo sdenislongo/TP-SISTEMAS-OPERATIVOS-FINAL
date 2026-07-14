@@ -38,6 +38,8 @@ pthread_mutex_t mutex_cola_io_sleep;
 
 pthread_mutex_t mutex_lista_pseudo_mutex;
 
+pthread_mutex_t mutex_mem_alloc;
+
 sem_t sem_new;
 sem_t sem_ready;
 

@@ -134,7 +134,10 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 uint32_t tamanio;
                 deserializar_numero(&stream, &tamanio);
 
+                pthread_mutex_lock(&mutex_mem_alloc);
                 atender_mem_alloc(proceso_actual, id_segmento, tamanio);
+                pthread_mutex_unlock(&mutex_mem_alloc);
+
                 break;
             }
             case MEM_FREE:{
@@ -231,7 +234,6 @@ void liberar_cpu_por_syscall(t_pcb* proceso){
     t_paquete* paquete = crear_paquete(DESALOJO_CPU);
     agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
     enviar_paquete(paquete, proceso->socket_cpu);
-    t_paqueterecibir_paquete();
     eliminar_paquete(paquete);
 }
 
@@ -341,8 +343,13 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
             liberar_cpu_por_syscall(proceso_solicitante);
             break;
         }
+        case HANDSHAKE_FAIL:{
+            int cpu = proceso_solicitante->socket_cpu;
+            finalizar_proceso(cpu, "OUT OF MEMORY");
+            agregar_cpu_libre(cpu);
+        }
         default:{
-            log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer mem_free en proceso %d", proceso_solicitante->PID);
+            log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer MEM_ALLOC en proceso %d", proceso_solicitante->PID);
             liberar_cpu_por_syscall(proceso_solicitante);
             break;
         }

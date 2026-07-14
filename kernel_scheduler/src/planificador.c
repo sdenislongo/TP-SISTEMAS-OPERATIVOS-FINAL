@@ -121,7 +121,8 @@ void inicializar_estructuras_planificador(void)
     pthread_mutex_init(&mutex_cola_io_sleep, NULL);
     pthread_mutex_init(&mutex_cpus_libres, NULL);
     pthread_mutex_init(&mutex_lista_pseudo_mutex, NULL);
-
+    pthread_mutex_init(&mutex_mem_alloc, NULL);
+    
     // Semáforos principales
     sem_init(&sem_new, 0, 0);
     sem_init(&sem_ready, 0, 0);
