@@ -102,7 +102,7 @@ void io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio
             break;}
         case 4:{
             uint32_t* dirlogica32 = regdirlogica;
-            segfaultcheck* dir_fisica_32 = mmu(dirlogica32, 0);
+            segfaultcheck* dir_fisica_32 = mmu(*dirlogica32, 0);
             if (dir_fisica_32->hubo_segfault){
                 exit_syscall("SEGMENTATION FAULT");
                 return true;
