@@ -140,7 +140,7 @@ int planificar_CMN(char** lista_algoritmos_CMN, int socket_cpu){
     }
 
     if(!se_planifico){
-        log_info(logger, "## No se ha podido planificar con CMN, todas las colas estaban vacias");
+        log_debug(logger, "## No se ha podido planificar con CMN, todas las colas estaban vacias");
         devolver_cpu_libre(socket_cpu);
         return 0;
     }
@@ -207,7 +207,7 @@ bool realizar_desalojo_por_prioridad_cola(int socket_cpu){
     enviar_paquete(paquete, socket_cpu);
     eliminar_paquete(paquete);   
 
-    log_debug(logger, "## (%u) Prioridad: %u - Desalojado por cola más prioritaria por el proceso %u con prioridad %u",
+    log_info(logger, "## (%u) Prioridad: %u - Desalojado por cola más prioritaria por el proceso %u con prioridad %u",
     proceso_a_desalojar->PID, proceso_a_desalojar->prioridad_actual, pid_que_desaloja, indice_encontrado);
     return true;
 

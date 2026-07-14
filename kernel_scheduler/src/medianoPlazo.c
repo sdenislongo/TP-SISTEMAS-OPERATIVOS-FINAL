@@ -67,10 +67,10 @@ void avisar_nueva_memoria(void)
 }
 
 //Cuando ternina el bloqueo, se llama a esta función para ver si el proceso estaba suspendido y pasarlo a ready
-void finalizar_bloqueo_proceso(t_pcb* proceso)
+estado_proceso finalizar_bloqueo_proceso(t_pcb* proceso)
 {
     if (proceso == NULL) {
-        return;
+        return NO_STATE;
     }
 
     //caso 1: la io termino pero el proceso no esta en memoria, no se puede ir directo a ready
@@ -79,13 +79,13 @@ void finalizar_bloqueo_proceso(t_pcb* proceso)
         pasar_susp_block_a_susp_ready(proceso);
         //traemos procesos suspendidos a memoria, si hay memoria disponible
         intentar_desuspender_suspendidos();
-        return;
+        return ESTADO_SUSP_READY;
     }
 
     //caso 2: el proceso estaba bloqueado pero nunca fue suspendido, entonces pasa a ready
     if (proceso->estado == ESTADO_BLOCK) { 
         pasar_block_a_ready(proceso);
-        return;
+        return ESTADO_READY;
     }
 
     log_debug(logger, "## (%u) - Finalizó bloqueo pero el proceso no estaba en BLOCK ni SUSP. BLOCK", proceso->PID);
@@ -129,7 +129,7 @@ void intentar_desuspender_suspendidos(void)
         //le pedimos a kernel memory que des-suspenda el proceso, si hay memoria disponible
         if (solicitar_desuspension_kernel_memory(proceso)) {
             //se des-suspendió el proceso
-            log_info(logger, "## (%u) - Proceso des-suspendido", proceso->PID);
+            log_debug(logger, "## (%u) - Proceso des-suspendido", proceso->PID);
             //pasamos el proceso a ready
             pasar_susp_ready_a_ready(proceso);
         }

@@ -10,7 +10,8 @@ typedef enum {
     ESTADO_BLOCK,
     ESTADO_SUSP_BLOCK,
     ESTADO_SUSP_READY,
-    ESTADO_EXIT
+    ESTADO_EXIT,
+    NO_STATE,
 } estado_proceso;
 
 typedef struct {

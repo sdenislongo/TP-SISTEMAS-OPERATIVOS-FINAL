@@ -142,7 +142,7 @@ void inicializar_estructuras_planificador(void)
     sem_init(&sem_ack_compactacion, 0, 0);
 
 
-    log_info(logger, "Planificador inicializado - Colas, listas, mutex y semaforos creados");
+    log_debug(logger, "Planificador inicializado - Colas, listas, mutex y semaforos creados");
 }
 
 //agregamos un proceso a la cola de new, se llama desde el planificador de largo plazo

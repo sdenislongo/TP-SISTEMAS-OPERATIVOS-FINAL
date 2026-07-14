@@ -178,7 +178,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 break;
             }
             case INTERRUPTION_ACK:{
-                log_info(logger, "## (%d) - Acepto solicitud de interrupcion", proceso_actual->PID);
+                log_debug(logger, "## (%d) - Acepto solicitud de interrupcion", proceso_actual->PID);
                 uint32_t pid;
                 deserializar_numero(&stream, &pid);
                 if(pid == proceso_actual->PID){
@@ -307,7 +307,7 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
 
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
-            log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC", proceso_solicitante->PID);
+            log_debug(logger,"## El proceso (%d) ha realizado un MEM_ALLOC", proceso_solicitante->PID);
             liberar_cpu_por_syscall(proceso_solicitante);
             break;
         }
@@ -316,16 +316,18 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
             // hasta que lo devolvamos al terminar la compactacion.
             sem_wait(&sem_puede_planificar);
 
+            log_info(logger, "## Inicio de compactación");
+
             desalojar_toda_cpu(proceso_solicitante);
 
             t_paquete* paquete_cpus_desalojadas = crear_paquete(CPUS_DESALOJADAS);
             t_paquete* respuesta_km_compactacion = enviar_y_esperar_km(paquete_cpus_desalojadas);
 
-            log_info(logger,"## El proceso (%d) ha realizado un MEM_ALLOC creando el segmento %d de tamanio %d", proceso_solicitante->PID, id_segmento, tamanio);
-
             if(respuesta_km_compactacion->codigo_operacion == MEMORIA_OK){
                 // Devolvemos el permiso: corto plazo puede volver a planificar
                 sem_post(&sem_puede_planificar);
+
+                log_debug(logger,"## El proceso (%d) creo el segmento %d de tamanio %d", proceso_solicitante->PID, id_segmento, tamanio);
 
                 // Termino la compactacion: avisamos a mediano plazo para que revise
                 // si algun proceso suspendido puede volver a READY (lo pide el enunciado)
@@ -347,6 +349,7 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
             int cpu = proceso_solicitante->socket_cpu;
             finalizar_proceso(cpu, "OUT OF MEMORY");
             agregar_cpu_libre(cpu);
+            break;
         }
         default:{
             log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer MEM_ALLOC en proceso %d", proceso_solicitante->PID);
@@ -369,7 +372,7 @@ int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
 
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
-            log_info(logger,"## El proceso (%d) ha realizado un MEM_FREE del segmento %d", proceso_solicitante->PID, id_segmento);
+            log_debug(logger,"## El proceso (%d) ha realizado un MEM_FREE del segmento %d", proceso_solicitante->PID, id_segmento);
 
             // Se libero memoria: avisamos a mediano plazo para que revise si algun
             // proceso suspendido puede volver a READY (lo pide el enunciado)
@@ -413,7 +416,7 @@ void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){
 
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
-    log_info(logger, "Mutex %s creado", nombre_mutex);
+    log_debug(logger, "Mutex %s creado", nombre_mutex);
     liberar_cpu_por_syscall(proceso);
 }
 
@@ -454,6 +457,7 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
         eliminar_paquete(paquete_mutex_bloqueado);
     }
     else {
+        log_info(logger, "## (%u) Toma el Mutex %s", proceso->PID, nombre_mutex);
         liberar_cpu_por_syscall(proceso);
     }
 
@@ -478,11 +482,13 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
     }
 
     t_pcb* proceso_desbloqueado = signal_pseudo_mutex(mutex);
+    log_info(logger, "## (%u) Libera el Mutex %s", proceso->PID, nombre_mutex);
 
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
     if(proceso_desbloqueado != NULL){ 
         finalizar_bloqueo_proceso(proceso_desbloqueado); 
+        log_info(logger, "## (%u) Toma el Mutex %s", proceso_desbloqueado->PID, nombre_mutex);
         quitear_herencia_de_prioridades(proceso);
     }
     liberar_cpu_por_syscall(proceso);
@@ -499,7 +505,7 @@ void setear_herencia_de_prioridades(pseudo_mutex_t* mutex, t_pcb* proceso){
     uint16_t mayor_prioridad = proceso_con_prioridad_maxima->prioridad_original;
     if(proceso->prioridad_actual > mayor_prioridad) {
 
-        log_info(logger, "## (%u) Cambio de prioridad: %u - %u", proceso->PID, proceso->prioridad_actual, mayor_prioridad);
+        log_info(logger, "## %u Cambio de prioridad: %u - %u", proceso->PID, proceso->prioridad_actual, mayor_prioridad);
         proceso->prioridad_actual = mayor_prioridad;
     }
 
