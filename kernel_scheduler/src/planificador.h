@@ -94,6 +94,8 @@ void pasar_susp_block_a_susp_ready(t_pcb* proceso);
 
 void pasar_susp_ready_a_ready(t_pcb* proceso);
 
+void cambiar_de_cola_ready(t_pcb* proceso);
+
 // ------------------ Envío a CPU -----------------------
 
 void enviar_proceso_a_cpu(t_pcb* proceso, int socket_cpu);

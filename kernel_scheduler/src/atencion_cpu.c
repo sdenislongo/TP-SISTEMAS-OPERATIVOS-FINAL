@@ -362,7 +362,6 @@ int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
     return 1;
 }
 
-//REVISAAAAAAAAR ESTA ###########################################################################
 void atender_iniciar_proceso(t_pcb* proceso, char* path_instrucciones, uint32_t prioridad){
 
     if(crear_proceso(path_instrucciones, prioridad, socket_km_servidor)) liberar_cpu_por_syscall(proceso);
@@ -394,11 +393,6 @@ void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){
     liberar_cpu_por_syscall(proceso);
 }
 
-/*#######################################################################################################################################################
-A PARTIR DE ACA FALTAN AGREGAR LOS PAQUETES PARA CPU EN LAS SYSCALLS, TENER EN CUETNA ESO PLS VALEN O KARLENE NO SE OLVIDEN QUE SI NO MUERE TODO
-#########################################################################################################################################################*/
-
-
 void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
 
     pthread_mutex_lock(&mutex_lista_pseudo_mutex);
@@ -416,6 +410,7 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
 
     if(se_bloquea){
         //creamos el paquete para enviar la interrupción de fin de quantum a la CPU
+        log_debug(logger, "El proceso (%u) se bloquea en el mutex %s", proceso->PID, mutex->nombre);
         t_paquete* paquete = crear_paquete(DESALOJO_CPU);
 
         //agregamos el PID del proceso al paquete
@@ -426,7 +421,7 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
         t_paquete* paquete_mutex_bloqueado = recibir_paquete(cpu); // Se espera a que CPU acknowledgee la idea
         if(paquete_mutex_bloqueado->codigo_operacion == INTERRUPTION_ACK){
             pasar_exec_a_block(proceso);
-            setear_herencia_de_prioridades(mutex, mutex->proceso_act); //SE CHEQUEA SI HAY INVERSION DE PRIORIDADES (POR OBVIAMENTE FALTABA)
+            setear_herencia_de_prioridades(mutex, mutex->proceso_act); //SE CHEQUEA SI HAY INVERSION DE PRIORIDADES Y SE RESUELVE
             agregar_cpu_libre(cpu);
         }
         else{
@@ -480,9 +475,13 @@ void setear_herencia_de_prioridades(pseudo_mutex_t* mutex, t_pcb* proceso){
     uint16_t mayor_prioridad = proceso_con_prioridad_maxima->prioridad_original;
     if(proceso->prioridad_actual > mayor_prioridad) {
 
-        log_info(logger, "## %u Cambio de prioridad: %u - %u", proceso->PID, proceso->prioridad_actual, mayor_prioridad);
+        log_info(logger, "## (%u) Cambio de prioridad: %u - %u", proceso->PID, proceso->prioridad_actual, mayor_prioridad);
         proceso->prioridad_actual = mayor_prioridad;
     }
+
+    if((proceso->estado == ESTADO_READY || proceso->estado == ESTADO_SUSP_READY) && proceso->prioridad_original != proceso->prioridad_actual){
+            cambiar_de_cola_ready(proceso);
+        }
 }
 
 void quitear_herencia_de_prioridades(t_pcb* proceso){

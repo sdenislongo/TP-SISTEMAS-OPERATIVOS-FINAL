@@ -165,6 +165,7 @@ void agregar_new(t_pcb* proceso) {
     sem_post(&sem_new);
 }
 
+
 void agregar_ready(t_pcb* proceso){
     if (proceso == NULL) {
         log_error(logger, "No se puede agregar a READY un proceso NULL");
@@ -182,7 +183,7 @@ void agregar_ready(t_pcb* proceso){
 
             return;
         }
-
+        
         queue_push(cola_ready[proceso->prioridad_actual], proceso);
 
         log_debug(logger,"PID %u agregado a READY[%u] - Tamaño READY[%u]: %d", proceso->PID,proceso->prioridad_actual,proceso->prioridad_actual,queue_size(cola_ready[proceso->prioridad_actual]));
@@ -207,9 +208,30 @@ void agregar_ready(t_pcb* proceso){
 
 }
 
+void cambiar_de_cola_ready(t_pcb* proceso){
+    t_queue* cola_final = queue_create();
+
+    pthread_mutex_lock(&mutex_ready);
+
+    uint32_t tamanio_cola = queue_size(cola_ready[proceso->prioridad_original]);
+
+    for(int i = 0; i<tamanio_cola; i++){
+        t_pcb* proceso_quitado = queue_pop(cola_ready[proceso->prioridad_original]);
+        if(proceso_quitado == proceso) continue;
+        queue_push(cola_final, proceso_quitado);
+    }
+
+    queue_destroy(cola_ready[proceso->prioridad_original]);
+    cola_ready[proceso->prioridad_original] = cola_final;
+
+    pthread_mutex_unlock(&mutex_ready);
+
+    agregar_ready(proceso);
+
+}
+
 t_pcb* sacar_de_ready(uint16_t prioridad)
 {
-
     t_pcb* proceso = NULL;
 
     if (prioridad >= cantidad_colas_ready) {
