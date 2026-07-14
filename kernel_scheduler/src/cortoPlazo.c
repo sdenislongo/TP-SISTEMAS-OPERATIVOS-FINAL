@@ -295,8 +295,9 @@ void* controlar_quantum_rr(void* arg)
     if (proceso_actual_pcb != NULL && !proceso_actual_pcb->desalojo_en_curso) {
         proceso_actual_pcb->desalojo_en_curso = true;
         disparar = true;
-    } else {
+    } else if (proceso_actual_pcb != NULL) {
         proceso_actual_pcb->requiere_replanificar = true;  // Fuerza la replanificacion aunque ya haya sido desalojado, porque termino su Quantum
+        log_info(logger, "## (%u) - Desalojado por fin de quantum", args->pid);
     }
 
     pthread_mutex_unlock(&mutex_exec);
