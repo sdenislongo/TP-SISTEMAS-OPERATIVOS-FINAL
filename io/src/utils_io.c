@@ -35,6 +35,8 @@ void atender_stdin(uint32_t pid, uint32_t cantidad_caracteres, int socket){
     t_paquete* paquete_a_enviar = crear_paquete(IO_FINALIZADA);
     agregar_a_paquete(paquete_a_enviar, &pid, sizeof(uint32_t));
     
+    
+    log_info(logger, "## PID: %d - Inicio de IO", pid);
     log_info(logger, "## PID: %u - Ingrese %u caracteres:", pid, cantidad_caracteres);
 
     char* leido = NULL;
@@ -61,26 +63,30 @@ void atender_stdin(uint32_t pid, uint32_t cantidad_caracteres, int socket){
     }    
 
     enviar_paquete(paquete_a_enviar, socket);
-    log_info(logger, "Se ha envíado el paquete con lo envíado por teclado");
+    log_debug(logger, "Se ha envíado el paquete con lo envíado por teclado");
     eliminar_paquete(paquete_a_enviar);
+    log_info(logger, "## PID: %d - Fin de IO", pid);
 };
 
 //-------------------------------------------------------------------------------------
 
 void atender_stdout(uint32_t pid, char* cadena, int socket){
+    log_info(logger, "## PID: %d - Inicio de IO", pid);
     printf("%s\n", cadena);
     log_info(logger, "## PID: %u - %s", pid, cadena);
 
     t_paquete* paquete = crear_paquete(IO_FINALIZADA);
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     enviar_paquete(paquete, socket);
+    log_debug(logger, "Se ha envíado el paquete con lo escrito en memoria");
     eliminar_paquete(paquete);
-
+    log_info(logger, "## PID: %d - Fin de IO", pid);
 };
 
 //-------------------------------------------------------------------------------------
 
 void atender_sleep(uint32_t pid, uint32_t milisegundos, int socket){
+    log_info(logger, "## PID: %d - Inicio de IO", pid);
     useconds_t microsec = milisegundos * 1000;
     log_info(logger, "## PID: %u - Haciendo sleep por %u milisegundos", pid, milisegundos);
     usleep(microsec);
@@ -88,9 +94,10 @@ void atender_sleep(uint32_t pid, uint32_t milisegundos, int socket){
     t_paquete* paquete = crear_paquete(IO_FINALIZADA);
     agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
     
+    log_debug(logger, "Se ha envíado el paquete con la finalizacion del sleep");
     enviar_paquete(paquete, socket);
     eliminar_paquete(paquete);
-
+    log_info(logger, "## PID: %d - Fin de IO", pid);
 };
 
 //-------------------------------------------------------------------------------------
