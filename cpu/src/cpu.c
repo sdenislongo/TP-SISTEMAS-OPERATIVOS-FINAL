@@ -350,8 +350,8 @@ int main(int argc, char* argv[]) {
         instruccion_string = fetch();
         log_info(logger, "## PID: %u - FETCH - Program Counter: %u", PID, registros->PC);
         opcode_string = decode(instruccion_siguiente, instruccion_string);
-        execute(instruccion_siguiente);
         log_info(logger, "## PID: %u - Ejecutando: %s - %s", PID, opcode_string , (instruccion_string + (strlen(opcode_string) + 1)));
+        execute(instruccion_siguiente);
         free(instruccion_string);
         free(opcode_string);
         if (instruccion_siguiente->puedofreear1 == true) free(instruccion_siguiente->valor1);
