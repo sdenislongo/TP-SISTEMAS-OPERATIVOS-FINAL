@@ -46,7 +46,6 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
             case EXIT:{
-                log_info(logger, "## (%d) - Solicitó syscall: EXIT", proceso_actual->PID);
                 char* motivo_exit;
                 deserializar_cadena(&stream, &motivo_exit);
 

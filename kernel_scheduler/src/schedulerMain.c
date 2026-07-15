@@ -233,7 +233,7 @@ void finalizar_scheduler(char* motivo){
     while(queue_size(cola_new) > 0){
         t_pcb* p = queue_pop(cola_new);
         if(p) {
-            log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD", p->PID);
+            log_info(logger, "## (%d) finalizo su ejecucion con motivo de BSOD", p->PID);
             log_debug(logger, "## (Estaba en NEW)");
             }
     }
@@ -245,7 +245,8 @@ void finalizar_scheduler(char* motivo){
         while(queue_size(cola_ready[i]) > 0){
             t_pcb* p = queue_pop(cola_ready[i]);
             if(p) {
-            log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD", p->PID);
+            log_info(logger, "## (%d) finalizo su ejecucion con motivo de BSOD", p->PID);
+            
             log_debug(logger, "## (Estaba en READY)");
             }
         }
@@ -257,7 +258,7 @@ void finalizar_scheduler(char* motivo){
     for(int i = 0; i < list_size(lista_exec); i++){
         t_pcb* p = list_get(lista_exec, i);
         if(p) {
-            log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD", p->PID);
+            log_info(logger, "## (%d) finalizo su ejecucion con motivo de BSOD", p->PID);
             log_debug(logger, "## (Estaba en EXEC)");
             }
     }
@@ -268,7 +269,7 @@ void finalizar_scheduler(char* motivo){
     for(int i = 0; i < list_size(lista_block); i++){
         t_pcb* p = list_get(lista_block, i);
         if(p) {
-            log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD", p->PID);
+            log_info(logger, "## (%d) finalizo su ejecucion con motivo de BSOD", p->PID);
             log_debug(logger, "## (Estaba en BLOCK)");
             }
     }
@@ -279,14 +280,14 @@ void finalizar_scheduler(char* motivo){
     for(int i = 0; i < list_size(lista_susp_block); i++){
         t_pcb* p = list_get(lista_susp_block, i);
         if(p) {
-            log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD", p->PID);
+            log_info(logger, "## (%d) finalizo su ejecucion con motivo de BSOD", p->PID);
             log_debug(logger, "## (Estaba en SUSP.BLOCK)");
             }
     }
     for(int i = 0; i < list_size(lista_susp_ready); i++){
         t_pcb* p = list_get(lista_susp_ready, i);
         if(p) {
-            log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD", p->PID);
+            log_info(logger, "## (%d) finalizo su ejecucion con motivo de BSOD", p->PID);
             log_debug(logger, "## (Estaba en SUSP.READY)");
             }
     }
