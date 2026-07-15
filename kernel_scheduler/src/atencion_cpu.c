@@ -366,7 +366,7 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
         }
         default:{
             log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer MEM_ALLOC en proceso %d", proceso_solicitante->PID);
-            liberar_cpu_por_syscall(proceso_solicitante);
+            liberar_cpu_por_syscall(proceso_solicitante, false);
             break;
         }
     }
