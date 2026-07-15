@@ -193,23 +193,12 @@ bool realizar_desalojo_por_prioridad_cola(int socket_cpu){
     // Marco y mando bajo el mismo lock: si por una carrera fina otro hilo
     // ya lo estaba desalojando (entre el filtro de buscar_cpu_victima y
     // este punto), no mando un segundo paquete a la misma CPU
-    pthread_mutex_lock(&mutex_exec);
-    bool ya_en_desalojo = proceso_a_desalojar->desalojo_en_curso;
-    if (!ya_en_desalojo) proceso_a_desalojar->desalojo_en_curso = true;
-    pthread_mutex_unlock(&mutex_exec);
-
-    if (ya_en_desalojo) return false;
-
-    // Creamos el paquete para enviar la interrupción de fin de quantum a la CPU
-    t_paquete* paquete = crear_paquete(DESALOJO_CPU);
-    // Agregamos el PID del proceso al paquete
-    agregar_a_paquete(paquete, &proceso_a_desalojar->PID, sizeof(uint32_t));
-    enviar_paquete(paquete, socket_cpu);
-    eliminar_paquete(paquete);   
+    bool envio = desalojar_para_replanificar(proceso_a_desalojar);
 
     log_info(logger, "## (%u) Prioridad: %u - Desalojado por cola más prioritaria por el proceso %u con prioridad %u",
     proceso_a_desalojar->PID, proceso_a_desalojar->prioridad_actual, pid_que_desaloja, indice_encontrado);
-    return true;
+
+    return envio;
 
 }
 
@@ -291,7 +280,7 @@ void* controlar_quantum_rr(void* arg)
         }
     }
 
-    bool disparar = false;
+    /*bool disparar = false;
     if (proceso_actual_pcb != NULL && !proceso_actual_pcb->desalojo_en_curso) {
         proceso_actual_pcb->desalojo_en_curso = true;
         disparar = true;
@@ -305,6 +294,12 @@ void* controlar_quantum_rr(void* arg)
     if (disparar) {
         log_info(logger, "## (%u) - Desalojado por fin de quantum", args->pid);
         enviar_interrupcion_fin_quantum(args->pid, args->socket_cpu);
+    }
+    Lo hago en las siguientes cortas lineas todo esto, reutilizando para otras funciones*/
+
+    if(proceso_actual_pcb!=NULL){
+        log_info(logger, "## (%u) - Desalojado por fin de quantum", args->pid);
+        desalojar_para_replanificar(proceso_actual_pcb);
     }
 
     free(args);
@@ -336,7 +331,7 @@ bool proceso_sigue_en_exec(uint32_t pid, int socket_cpu)
     return sigue_en_exec;
 }
 
-void enviar_interrupcion_fin_quantum(uint32_t pid, int socket_cpu)
+/*void enviar_interrupcion_fin_quantum(uint32_t pid, int socket_cpu)
 {
     //validamos que el socket CPU no sea invalido
     if (socket_cpu == -1) {
@@ -359,6 +354,10 @@ void enviar_interrupcion_fin_quantum(uint32_t pid, int socket_cpu)
     eliminar_paquete(paquete);
 }
 
+// No me hace falta esta funcion, repite logica de enviar paquete
+
+*/
+
 void desalojar_toda_cpu(t_pcb* proceso_solicitante){
     /* Marco y mando los DESALOJO_CPU bajo mutex_exec, pero NO reencolo yo:
     el reencolamiento real (agregar_ready, devolver_cpu_libre) lo hace
@@ -367,8 +366,7 @@ void desalojar_toda_cpu(t_pcb* proceso_solicitante){
     sem_ack_compactacion) a que esos ACKs realmente lleguen antes de
     devolver el control. */
 
-    int cantidad_a_esperar = 0;
-
+    t_list* victimas = list_create();
     pthread_mutex_lock(&mutex_exec);
 
     for (int i = 0; i < list_size(lista_exec); i++) {
@@ -382,23 +380,21 @@ void desalojar_toda_cpu(t_pcb* proceso_solicitante){
         if (proceso == proceso_solicitante) continue;
 
         proceso->desalojo_por_compactacion = true;
-        cantidad_a_esperar++;
-
-        if (!proceso->desalojo_en_curso) {
-            proceso->desalojo_en_curso = true;
-
-            t_paquete* paquete_desalojo_por_compactacion = crear_paquete(DESALOJO_CPU);
-            enviar_paquete(paquete_desalojo_por_compactacion, proceso->socket_cpu);
-            eliminar_paquete(paquete_desalojo_por_compactacion);
+        list_add(victimas,proceso);
         }
-        /* si ya estaba desalojo_en_curso por RR/prioridad, no mando un
-        segundo DESALOJO_CPU: igual cuento su ACK, porque la compactacion
-        tiene que esperar a que esa CPU también frene */
-    }
 
     pthread_mutex_unlock(&mutex_exec);
 
-    for (int i = 0; i < cantidad_a_esperar; i++) {
+
+    // Aca evaluo si estan desalojando ya, si no mando desalojo
+    int cantidad_a_esperar = list_size(victimas);
+    for(int j = 0 ; j < cantidad_a_esperar ; j++){
+        desalojar_para_replanificar(list_get(victimas,j));
+    }
+    list_destroy(victimas);
+
+    // Aca me aseguro de que todos los ACK hayan llegado de CPU, no queda ningun proceso
+    for (int k = 0; k < cantidad_a_esperar; k++) {
         sem_wait(&sem_ack_compactacion);
     }
 }

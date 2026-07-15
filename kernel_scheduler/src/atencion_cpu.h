@@ -16,7 +16,7 @@ extern pthread_mutex_t mutex_mem_alloc;
 // Funciones de atención de clientes
 int atender_CPU(int32_t id_cpu, int socket_cpu);
 void agregar_cpu_libre(int socket_cpu);
-void notificar_syscall_ok(int socket_cpu);
+void liberar_cpu_por_syscall(t_pcb* proceso, bool se_bloquea);
 
 // Funciones de atención de syscalls
 void atender_exit(t_pcb* proceso);
@@ -38,7 +38,5 @@ void quitear_herencia_de_prioridades(t_pcb* proceso);
 int obtener_cpu_libre(void);
 void devolver_cpu_libre(int socket_cpu);
 void agregar_cpu_libre(int socket_cpu);
-
-void liberar_cpu_por_syscall(t_pcb* proceso, bool es_bloqueante);
 
 #endif // ATENCION_CPU_H

@@ -442,6 +442,29 @@ void pasar_exec_a_ready(t_pcb* proceso)
     eliminar_paquete(paquete);
 }*/
 
+bool desalojar_para_replanificar(t_pcb* proceso){
+        pthread_mutex_lock(&mutex_exec);
+    bool realizar_desalojo = false;
+    if (proceso != NULL && !proceso->desalojo_en_curso) {
+        proceso->desalojo_en_curso = true;
+        realizar_desalojo = true;
+    }
+    if (proceso != NULL) {
+        proceso->requiere_replanificar = true; // gane o pierda la carrera, esto se respeta
+    }
+    pthread_mutex_unlock(&mutex_exec);
+
+    if (realizar_desalojo) {
+        // Creamos el paquete para enviar el desalojo
+    t_paquete* paquete = crear_paquete(DESALOJO_CPU);
+    // Agregamos el PID del proceso al paquete
+    agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
+    enviar_paquete(paquete, proceso->socket_cpu);
+    eliminar_paquete(paquete);
+    }
+    return realizar_desalojo;
+}
+
 
 
 

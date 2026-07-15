@@ -100,4 +100,6 @@ void cambiar_de_cola_ready(t_pcb* proceso);
 
 void enviar_proceso_a_cpu(t_pcb* proceso, int socket_cpu);
 
+bool desalojar_para_replanificar(t_pcb* proceso);
+
 #endif
