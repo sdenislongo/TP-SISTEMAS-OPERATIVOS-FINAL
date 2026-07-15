@@ -197,24 +197,28 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 deserializar_numero(&stream, &pid);
                 if(pid == proceso_actual->PID){
                     bool era_compactacion = proceso_actual->desalojo_por_compactacion;
+                    pseudo_mutex_t* mutex_pendiente = proceso_actual->mutex_con_bloqueo_pendiente;
                     bool va_directo = !proceso_actual->requiere_replanificar;
-                    
-                    // Pongo los valores para el siguiente ciclo
+
                     proceso_actual->desalojo_por_compactacion = false;
-                    proceso_actual->requiere_replanificar = true;   
-                    
-                    if(va_directo){
-                        proceso_actual->desalojo_en_curso = false;
+                    proceso_actual->mutex_con_bloqueo_pendiente = NULL;
+                    proceso_actual->requiere_replanificar = true;
+                    proceso_actual->desalojo_en_curso = false;
+
+                    if (mutex_pendiente != NULL) {
+                        pasar_exec_a_block(proceso_actual);
+                        setear_herencia_de_prioridades(mutex_pendiente, mutex_pendiente->proceso_act);
+                        agregar_cpu_libre(socket_cpu);
+                    }
+                    else if (va_directo) {
                         enviar_proceso_a_cpu(proceso_actual, socket_cpu);
                     }
-                    else{
+                    else {
                         pasar_exec_a_ready(proceso_actual);
                         agregar_cpu_libre(socket_cpu);
                     }
 
-                    if(era_compactacion){
-                    sem_post(&sem_ack_compactacion);
-                    }  
+                    if(era_compactacion) sem_post(&sem_ack_compactacion);
                 }
                 else{
                     log_warning(logger, "ACK de desalojo obsoleto para CPU %d: PID %d ya no está ahí (ahora está %d)", id_cpu, pid, proceso_actual->PID);
@@ -366,7 +370,6 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
         }
         default:{
             log_error(logger, "El Kernel Memory ha devuelto una respuesta invalida al momento de hacer MEM_ALLOC en proceso %d", proceso_solicitante->PID);
-            liberar_cpu_por_syscall(proceso_solicitante);
             break;
         }
     }
@@ -403,7 +406,7 @@ int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
 
 void atender_iniciar_proceso(t_pcb* proceso, char* path_instrucciones, uint32_t prioridad){
     if(crear_proceso(path_instrucciones, prioridad, socket_km_servidor)) return;
-    else exit(EXIT_FAILURE); return;
+    else exit(EXIT_FAILURE);
     
 }
 
@@ -445,25 +448,22 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
     if(se_bloquea){
-        //creamos el paquete para enviar el desalojo a la cpu porque se bloqueo con el mutex
         log_debug(logger, "El proceso (%u) se bloquea en el mutex %s", proceso->PID, mutex->nombre);
+        pthread_mutex_lock(&mutex_exec);
+        bool ya_en_desalojo = proceso->desalojo_en_curso;
+        if (!ya_en_desalojo) proceso->desalojo_en_curso = true;
+        proceso->mutex_con_bloqueo_pendiente = mutex; // se pide siempre, gane o no la carrera
+        pthread_mutex_unlock(&mutex_exec);
 
-        liberar_cpu_por_syscall(proceso, true);
-
-        t_paquete* paquete_mutex_bloqueado = recibir_paquete(cpu); // Se espera a que CPU acknowledgee la idea
-        if(paquete_mutex_bloqueado->codigo_operacion == INTERRUPTION_ACK){
-            pasar_exec_a_block(proceso);
-            setear_herencia_de_prioridades(mutex, mutex->proceso_act); //SE CHEQUEA SI HAY INVERSION DE PRIORIDADES Y SE RESUELVE
-            agregar_cpu_libre(cpu);
+        if (!ya_en_desalojo) {
+            t_paquete* paquete = crear_paquete(DESALOJO_CPU);
+            agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
+            enviar_paquete(paquete, cpu);
+            eliminar_paquete(paquete);
         }
-        else{
-            log_error(logger, "No se ha podido recibir el codigo de interruption_ack");
-        }
-        eliminar_paquete(paquete_mutex_bloqueado);
     }
     else {
         log_info(logger, "## (%u) Toma el Mutex %s", proceso->PID, nombre_mutex);
-
         liberar_cpu_por_syscall(proceso, false);
     }
 

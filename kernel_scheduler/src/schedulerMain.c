@@ -234,7 +234,7 @@ void finalizar_scheduler(char* motivo){
         t_pcb* p = queue_pop(cola_new);
         if(p) {
             log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD", p->PID);
-            log_debug(logger, "## (Estaba en NEW)")
+            log_debug(logger, "## (Estaba en NEW)");
             }
     }
     if(lock_new) pthread_mutex_unlock(&mutex_new);
@@ -246,7 +246,7 @@ void finalizar_scheduler(char* motivo){
             t_pcb* p = queue_pop(cola_ready[i]);
             if(p) {
             log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD", p->PID);
-            log_debug(logger, "## (Estaba en READY)")
+            log_debug(logger, "## (Estaba en READY)");
             }
         }
     }
@@ -258,7 +258,7 @@ void finalizar_scheduler(char* motivo){
         t_pcb* p = list_get(lista_exec, i);
         if(p) {
             log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD", p->PID);
-            log_debug(logger, "## (Estaba en EXEC)")
+            log_debug(logger, "## (Estaba en EXEC)");
             }
     }
     if(lock_exec) pthread_mutex_unlock(&mutex_exec);
@@ -269,7 +269,7 @@ void finalizar_scheduler(char* motivo){
         t_pcb* p = list_get(lista_block, i);
         if(p) {
             log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD", p->PID);
-            log_debug(logger, "## (Estaba en BLOCK)")
+            log_debug(logger, "## (Estaba en BLOCK)");
             }
     }
     if(lock_block) pthread_mutex_unlock(&mutex_block);
@@ -280,14 +280,14 @@ void finalizar_scheduler(char* motivo){
         t_pcb* p = list_get(lista_susp_block, i);
         if(p) {
             log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD", p->PID);
-            log_debug(logger, "## (Estaba en SUSP.BLOCK)")
+            log_debug(logger, "## (Estaba en SUSP.BLOCK)");
             }
     }
     for(int i = 0; i < list_size(lista_susp_ready); i++){
         t_pcb* p = list_get(lista_susp_ready, i);
         if(p) {
             log_info(logger, "## (%d) - Finaliza el proceso - Motivo: BSOD", p->PID);
-            log_debug(logger, "## (Estaba en SUSP.READY)")
+            log_debug(logger, "## (Estaba en SUSP.READY)");
             }
     }
     if(lock_susp) pthread_mutex_unlock(&mutex_suspension);

@@ -71,11 +71,10 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
             eliminar_paquete(paquete_respuesta_km);
             free(cadena_escrita);   
 
-            estado_a_texto(data_stdin->proceso->estado);
 
             //Al finalizar la IO se desbloquea el proceso
             estado_proceso estado_final = finalizar_bloqueo_proceso(data_stdin->proceso);
-            log_info(logger,"## (%d) finalizó IO y pasa a %s", data_stdin->proceso->PID , estado_final);
+            log_info(logger,"## (%d) finalizó IO y pasa a %s", data_stdin->proceso->PID , estado_a_texto(estado_final));
             free(data_stdin);
             break;
         }
@@ -115,7 +114,7 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
 
             //Al finalizar la IO se desbloquea el proceso
             estado_proceso estado_final = finalizar_bloqueo_proceso(data_stdout->proceso);
-            log_info(logger,"## (%d) finalizó IO y pasa a %s", data_stdout->proceso->PID , estado_final);
+            log_info(logger,"## (%d) finalizó IO y pasa a %s", data_stdout->proceso->PID , estado_a_texto(estado_final));
             free(data_stdout);
             break;
         }
@@ -143,7 +142,7 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
 
             //Al finalizar la IO se desbloquea el proceso
             estado_proceso estado_final = finalizar_bloqueo_proceso(data_sleep->proceso);
-            log_info(logger,"## (%d) finalizó IO y pasa a %s", data_sleep->proceso->PID , estado_final);
+            log_info(logger,"## (%d) finalizó IO y pasa a %s", data_sleep->proceso->PID , estado_a_texto(estado_final));
 
             free(data_sleep);
             break;  
