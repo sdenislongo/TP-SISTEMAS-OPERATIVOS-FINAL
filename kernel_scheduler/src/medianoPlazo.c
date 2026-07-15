@@ -4,17 +4,19 @@
 #include <sys/time.h>
 
 void* planificador_mediano_plazo(void* arg);
+void* vigilar_suspension_bloqueo(void* arg);
 bool comparar_suspendidos(void* a, void* b);
 bool solicitar_suspension_kernel_memory(t_pcb* proceso);
 bool solicitar_desuspension_kernel_memory(t_pcb* proceso);
 
-// aviso liviano para la cola de vigilancia: guardamos PID + instante en vez
-// del puntero al PCB. Asi el hilo de mediano plazo no dereferencia un PCB que
-// pudo ser liberado por un EXIT mientras dormia el timeout (use-after-free).
+// aviso liviano para vigilar un bloqueo: guardamos PID + instante del bloqueo
+// (no el puntero al PCB). Asi el hilo que vigila no dereferencia un PCB que pudo
+// ser liberado por un EXIT mientras duerme el timeout (use-after-free), y ademas
+// puede distinguir un bloqueo viejo de uno nuevo del mismo proceso por el instante.
 typedef struct {
     uint32_t pid;
-    uint64_t instante_suspendido_ms;
-} t_vigilancia;
+    uint64_t instante_bloqueo_ms;
+} t_bloqueo_a_vigilar;
 
 //cola de avisos para el hilo de mediano plazo: puede traer un aviso de proceso
 //que acaba de entrar a BLOCK (hay que vigilarlo), o NULL como aviso de que
@@ -38,8 +40,9 @@ void iniciar_hilo_mediano_plazo(void)
     log_debug(logger, "Planificador de mediano plazo iniciado");
 }
 
-//se llama cuando un proceso entra a BLOCK: en vez de crear un hilo por
-//proceso, lo encolamos para que el hilo unico de mediano plazo lo vigile
+//se llama cuando un proceso entra a BLOCK: crea un hilo detached por cada
+//bloqueo que espera el timeout de forma independiente (como pide el enunciado,
+//el timeout corre por-proceso y no serializado detras de otros bloqueos)
 void iniciar_hilo_suspension_bloqueo(t_pcb* proceso)
 {
     if (proceso == NULL) {
@@ -47,24 +50,32 @@ void iniciar_hilo_suspension_bloqueo(t_pcb* proceso)
         return;
     }
 
-    // guardamos el instante real en que entro a BLOCK, para que el hilo de
-    // mediano plazo duerma solo lo que falta y no el timeout completo de nuevo
-    // (si no, dos procesos bloqueados casi juntos podrian tardar el doble).
-    // Este valor se pisa despues en pasar_block_a_susp_block con el instante
-    // de suspension real, que es lo que usa comparar_suspendidos para desempatar
-    proceso->instante_suspendido_ms = obtener_tiempo_actual_ms();
+    // marcamos el instante del bloqueo. Nos aseguramos de que sea estrictamente
+    // distinto del valor anterior para poder distinguir este bloqueo de uno
+    // previo del mismo proceso (asi un aviso viejo no suspende un bloqueo nuevo)
+    uint64_t instante_bloqueo = obtener_tiempo_actual_ms();
+    if (instante_bloqueo <= proceso->instante_suspendido_ms) {
+        instante_bloqueo = proceso->instante_suspendido_ms + 1;
+    }
+    proceso->instante_suspendido_ms = instante_bloqueo;
 
-    // encolamos solo PID + instante (no el puntero al PCB) para evitar el
+    // pasamos solo PID + instante (no el puntero al PCB) para evitar el
     // use-after-free si el proceso finaliza mientras el hilo duerme el timeout
-    t_vigilancia* aviso = malloc(sizeof(t_vigilancia));
-    aviso->pid = proceso->PID;
-    aviso->instante_suspendido_ms = proceso->instante_suspendido_ms;
+    t_bloqueo_a_vigilar* bloqueo = malloc(sizeof(t_bloqueo_a_vigilar));
+    if (bloqueo == NULL) {
+        log_error(logger, "No se pudo reservar el aviso de suspension para el PID %u", proceso->PID);
+        return;
+    }
+    bloqueo->pid = proceso->PID;
+    bloqueo->instante_bloqueo_ms = proceso->instante_suspendido_ms;
 
-    pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
-    queue_push(cola_bloqueados_a_vigilar, aviso);
-    pthread_mutex_unlock(&mutex_cola_bloqueados_a_vigilar);
-
-    sem_post(&sem_hay_bloqueado_a_vigilar);
+    pthread_t hilo_suspension;
+    if (pthread_create(&hilo_suspension, NULL, vigilar_suspension_bloqueo, bloqueo) != 0) {
+        log_error(logger, "No se pudo crear el hilo de suspension para el PID %u", bloqueo->pid);
+        free(bloqueo);
+        return;
+    }
+    pthread_detach(hilo_suspension);
 }
 
 //se llama cuando KM avisa que hay mas memoria disponible (NUEVA_MEMORIA):
@@ -104,6 +115,7 @@ estado_proceso finalizar_bloqueo_proceso(t_pcb* proceso)
 
     log_debug(logger, "## (%u) - Finalizó bloqueo pero el proceso no estaba en BLOCK ni SUSP. BLOCK", proceso->PID);
 
+    return NO_STATE;
 }
 
 //pasar procesos de susp ready a ready, si hay memoria disponible
@@ -154,75 +166,71 @@ void intentar_desuspender_suspendidos(void)
 }
 
 
-//hilo unico de mediano plazo: mismo patron que planificador_largo_plazo,
-//toma un proceso bloqueado a la vez, espera el timeout y lo suspende si sigue en block
+//hilo unico de mediano plazo: ahora se dedica SOLO a los avisos de NUEVA_MEMORIA.
+//La vigilancia del timeout de cada bloqueo la hace un hilo aparte por proceso
+//(vigilar_suspension_bloqueo), asi el timeout corre por-proceso y no serializado.
 void* planificador_mediano_plazo(void* arg)
 {
-    //leemos el archivo de configuracion una sola vez, no cambia durante la prueba
-    int suspension_timeout = config_get_int_value(config, "SUSPENSION_TIMEOUT");
-
     while (1) {
-        log_debug(logger, "Planificador mediano plazo esperando procesos en BLOCK");
+        log_debug(logger, "Planificador mediano plazo esperando avisos de NUEVA_MEMORIA");
 
-        //semaforo para indicar que hay un proceso bloqueado para vigilar
+        //semaforo para indicar que hay un aviso para atender
         sem_wait(&sem_hay_bloqueado_a_vigilar);
 
-        //mutex para controlar el acceso a la cola de bloqueados a vigilar
+        //vaciamos el aviso de la cola (siempre es NULL = NUEVA_MEMORIA)
         pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
-        //obtenemos el aviso de la cola
-        t_vigilancia* aviso = queue_pop(cola_bloqueados_a_vigilar);
+        queue_pop(cola_bloqueados_a_vigilar);
         pthread_mutex_unlock(&mutex_cola_bloqueados_a_vigilar);
 
-        if (aviso == NULL) {
-            //NULL es el aviso de que llego NUEVA_MEMORIA: revisamos si algun
-            //proceso suspendido puede volver a READY, y volvemos a esperar
-            intentar_desuspender_suspendidos();
-            continue;
+        //llego NUEVA_MEMORIA: revisamos si algun proceso suspendido puede volver a READY
+        intentar_desuspender_suspendidos();
+    }
+
+    return NULL;
+}
+
+//hilo detached que vigila UN bloqueo: espera el timeout y, si el proceso sigue
+//en BLOCK con el mismo instante de bloqueo, solicita su suspension. Trabaja con
+//PID + instante (no con el puntero al PCB) para no leer memoria liberada.
+void* vigilar_suspension_bloqueo(void* arg)
+{
+    t_bloqueo_a_vigilar* bloqueo = arg;
+
+    int suspension_timeout = config_get_int_value(config, "SUSPENSION_TIMEOUT");
+
+    usleep((useconds_t) suspension_timeout * 1000);
+
+    //revalidamos: buscamos el PCB en lista_block por PID, y verificamos que siga
+    //en BLOCK y que sea el MISMO bloqueo (mismo instante). Asi un aviso viejo no
+    //puede suspender un bloqueo posterior del mismo proceso.
+    pthread_mutex_lock(&mutex_block);
+    t_pcb* proceso = NULL;
+    for (int i = 0; i < list_size(lista_block); i++) {
+        t_pcb* candidato = list_get(lista_block, i);
+        if (candidato != NULL &&
+            candidato->PID == bloqueo->pid &&
+            candidato->estado == ESTADO_BLOCK &&
+            candidato->instante_suspendido_ms == bloqueo->instante_bloqueo_ms) {
+            proceso = candidato;
+            break;
         }
+    }
+    pthread_mutex_unlock(&mutex_block);
 
-        //nos quedamos con PID e instante y liberamos el aviso: de aca en mas
-        //no dependemos del PCB (que pudo ser liberado por un EXIT)
-        uint32_t pid_a_vigilar = aviso->pid;
-        uint64_t instante_bloqueo = aviso->instante_suspendido_ms;
-        free(aviso);
+    free(bloqueo);
 
-        // esperamos solo lo que falta del timeout, no el timeout completo de
-        // nuevo: si este proceso esperó en la cola porque el hilo estaba
-        // ocupado con otro, ya paso tiempo desde que entro a BLOCK
-        uint64_t tiempo_ya_esperado = obtener_tiempo_actual_ms() - instante_bloqueo;
-        int64_t tiempo_restante = (int64_t) suspension_timeout - (int64_t) tiempo_ya_esperado;
+    if (proceso == NULL) {
+        return NULL;
+    }
 
-        if (tiempo_restante > 0) {
-            usleep((useconds_t) tiempo_restante * 1000);
-        }
+    if (solicitar_suspension_kernel_memory(proceso)) {
+        log_debug(logger, "## (%u) - Bloqueo excedió el timeout y pasa a SUSP. BLOCK", proceso->PID);
+        pasar_block_a_susp_block(proceso);
 
-        //revalidamos buscando el PCB en lista_block por PID: si ya no esta
-        //(se desbloqueó o finalizó), no lo tocamos. Esto evita el use-after-free
-        //de leer un PCB liberado tras dormir el timeout
-        pthread_mutex_lock(&mutex_block);
-        t_pcb* proceso = NULL;
-        for (int i = 0; i < list_size(lista_block); i++) {
-            t_pcb* p = list_get(lista_block, i);
-            if (p != NULL && p->PID == pid_a_vigilar) {
-                proceso = p;
-                break;
-            }
-        }
-        bool sigue_en_block = (proceso != NULL && proceso->estado == ESTADO_BLOCK);
-        pthread_mutex_unlock(&mutex_block);
-
-        //si el proceso ya no esta en block, no hacemos nada
-        if (!sigue_en_block) {
-            continue;
-        }
-
-        //si el proceso sigue en block, solicitamos a kernel memory que lo suspenda
-        if (solicitar_suspension_kernel_memory(proceso)) {
-            //si kernel memory acepto la suspensión, pasamos el proceso a SUSP. BLOCK
-            log_debug(logger, "## (%u) - Bloqueo excedió el timeout y pasa a SUSP. BLOCK", proceso->PID);
-            //pasamos el proceso a SUSP. BLOCK
-            pasar_block_a_susp_block(proceso);
-        }
+        // suspender movió los segmentos del proceso a SWAP: se liberó memoria
+        // principal, así que avisamos para revisar si algún proceso en SUSP.READY
+        // puede volver a READY (el enunciado lo pide "cuando se libere memoria")
+        avisar_nueva_memoria();
     }
 
     return NULL;
