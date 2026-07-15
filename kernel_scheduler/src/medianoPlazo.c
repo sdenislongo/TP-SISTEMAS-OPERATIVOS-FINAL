@@ -8,8 +8,16 @@ bool comparar_suspendidos(void* a, void* b);
 bool solicitar_suspension_kernel_memory(t_pcb* proceso);
 bool solicitar_desuspension_kernel_memory(t_pcb* proceso);
 
-//cola de avisos para el hilo de mediano plazo: puede traer un proceso que
-//acaba de entrar a BLOCK (hay que vigilarlo), o NULL como aviso de que
+// aviso liviano para la cola de vigilancia: guardamos PID + instante en vez
+// del puntero al PCB. Asi el hilo de mediano plazo no dereferencia un PCB que
+// pudo ser liberado por un EXIT mientras dormia el timeout (use-after-free).
+typedef struct {
+    uint32_t pid;
+    uint64_t instante_suspendido_ms;
+} t_vigilancia;
+
+//cola de avisos para el hilo de mediano plazo: puede traer un aviso de proceso
+//que acaba de entrar a BLOCK (hay que vigilarlo), o NULL como aviso de que
 //llego NUEVA_MEMORIA y hay que revisar los suspendidos (mismo patron que cola_new/sem_new)
 t_queue* cola_bloqueados_a_vigilar;
 pthread_mutex_t mutex_cola_bloqueados_a_vigilar;
@@ -46,8 +54,14 @@ void iniciar_hilo_suspension_bloqueo(t_pcb* proceso)
     // de suspension real, que es lo que usa comparar_suspendidos para desempatar
     proceso->instante_suspendido_ms = obtener_tiempo_actual_ms();
 
+    // encolamos solo PID + instante (no el puntero al PCB) para evitar el
+    // use-after-free si el proceso finaliza mientras el hilo duerme el timeout
+    t_vigilancia* aviso = malloc(sizeof(t_vigilancia));
+    aviso->pid = proceso->PID;
+    aviso->instante_suspendido_ms = proceso->instante_suspendido_ms;
+
     pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
-    queue_push(cola_bloqueados_a_vigilar, proceso);
+    queue_push(cola_bloqueados_a_vigilar, aviso);
     pthread_mutex_unlock(&mutex_cola_bloqueados_a_vigilar);
 
     sem_post(&sem_hay_bloqueado_a_vigilar);
@@ -155,30 +169,46 @@ void* planificador_mediano_plazo(void* arg)
 
         //mutex para controlar el acceso a la cola de bloqueados a vigilar
         pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
-        //obtenemos el proceso de la cola
-        t_pcb* proceso = queue_pop(cola_bloqueados_a_vigilar);
+        //obtenemos el aviso de la cola
+        t_vigilancia* aviso = queue_pop(cola_bloqueados_a_vigilar);
         pthread_mutex_unlock(&mutex_cola_bloqueados_a_vigilar);
 
-        if (proceso == NULL) {
+        if (aviso == NULL) {
             //NULL es el aviso de que llego NUEVA_MEMORIA: revisamos si algun
             //proceso suspendido puede volver a READY, y volvemos a esperar
             intentar_desuspender_suspendidos();
             continue;
         }
 
+        //nos quedamos con PID e instante y liberamos el aviso: de aca en mas
+        //no dependemos del PCB (que pudo ser liberado por un EXIT)
+        uint32_t pid_a_vigilar = aviso->pid;
+        uint64_t instante_bloqueo = aviso->instante_suspendido_ms;
+        free(aviso);
+
         // esperamos solo lo que falta del timeout, no el timeout completo de
         // nuevo: si este proceso esperó en la cola porque el hilo estaba
         // ocupado con otro, ya paso tiempo desde que entro a BLOCK
-        uint64_t tiempo_ya_esperado = obtener_tiempo_actual_ms() - proceso->instante_suspendido_ms;
+        uint64_t tiempo_ya_esperado = obtener_tiempo_actual_ms() - instante_bloqueo;
         int64_t tiempo_restante = (int64_t) suspension_timeout - (int64_t) tiempo_ya_esperado;
 
         if (tiempo_restante > 0) {
             usleep((useconds_t) tiempo_restante * 1000);
         }
 
+        //revalidamos buscando el PCB en lista_block por PID: si ya no esta
+        //(se desbloqueó o finalizó), no lo tocamos. Esto evita el use-after-free
+        //de leer un PCB liberado tras dormir el timeout
         pthread_mutex_lock(&mutex_block);
-        //revisamos si el proceso sigue en block
-        bool sigue_en_block = (proceso->estado == ESTADO_BLOCK);
+        t_pcb* proceso = NULL;
+        for (int i = 0; i < list_size(lista_block); i++) {
+            t_pcb* p = list_get(lista_block, i);
+            if (p != NULL && p->PID == pid_a_vigilar) {
+                proceso = p;
+                break;
+            }
+        }
+        bool sigue_en_block = (proceso != NULL && proceso->estado == ESTADO_BLOCK);
         pthread_mutex_unlock(&mutex_block);
 
         //si el proceso ya no esta en block, no hacemos nada
