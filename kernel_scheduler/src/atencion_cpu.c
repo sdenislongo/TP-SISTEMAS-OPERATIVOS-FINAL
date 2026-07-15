@@ -260,6 +260,11 @@ void atender_exit(t_pcb* proceso){
     
     finalizar_proceso(cpu, "EXIT");
 
+    // el proceso liberó toda su memoria al finalizar: avisamos a mediano plazo
+    // para revisar si algún proceso en SUSP.READY puede volver a READY (el
+    // enunciado pide revisar "cuando se libere memoria"
+        avisar_nueva_memoria();
+
     //Se marco la CPU como libre para que el planificador pueda usarla para otro proceso
     agregar_cpu_libre(cpu);
 }
