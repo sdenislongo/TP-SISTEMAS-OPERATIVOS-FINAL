@@ -219,30 +219,3 @@ void* obtener_prioridad_mayor(void* a, void* b){
     return proceso_a->prioridad_original >= proceso_b->prioridad_original ? proceso_b : proceso_a;
     // Retorna el primero si es verdad, retorna el segundo si es falso
 }
-
-char* estado_a_texto(estado_proceso estado){
-    switch(estado){
-        case ESTADO_NEW:{
-            return "NEW";
-        }
-        case ESTADO_READY:{
-            return "READY";
-        }
-        case ESTADO_EXEC:{
-            return "EXECUTING";
-        }
-        case ESTADO_BLOCK:{
-            return "BLOCKED";
-        }
-        case ESTADO_SUSP_BLOCK:{
-            return "SUSP BLOCKED";
-        }
-        case ESTADO_SUSP_READY:{
-            return "SUSP READY";
-        }
-        case ESTADO_EXIT:{
-            return "EXIT";  
-        }
-    }
-    return "ERROR";
-}

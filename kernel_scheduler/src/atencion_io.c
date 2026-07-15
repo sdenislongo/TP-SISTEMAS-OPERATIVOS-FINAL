@@ -69,9 +69,9 @@ void atender_IO(tipo_de_io tipo_io, int socket_io){
                 }
 
             eliminar_paquete(paquete_respuesta_km);
-            free(cadena_escrita);   
+            free(cadena_escrita);
 
-            estado_a_texto(data_stdin->proceso->estado);
+            estado_to_string(data_stdin->proceso->estado);
 
             //Al finalizar la IO se desbloquea el proceso
             estado_proceso estado_final = finalizar_bloqueo_proceso(data_stdin->proceso);
