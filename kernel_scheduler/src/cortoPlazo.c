@@ -280,22 +280,7 @@ void* controlar_quantum_rr(void* arg)
         }
     }
 
-    /*bool disparar = false;
-    if (proceso_actual_pcb != NULL && !proceso_actual_pcb->desalojo_en_curso) {
-        proceso_actual_pcb->desalojo_en_curso = true;
-        disparar = true;
-    } else if (proceso_actual_pcb != NULL) {
-        proceso_actual_pcb->requiere_replanificar = true;  // Fuerza la replanificacion aunque ya haya sido desalojado, porque termino su Quantum
-        log_info(logger, "## (%u) - Desalojado por fin de quantum", args->pid);
-    }
-
     pthread_mutex_unlock(&mutex_exec);
-
-    if (disparar) {
-        log_info(logger, "## (%u) - Desalojado por fin de quantum", args->pid);
-        enviar_interrupcion_fin_quantum(args->pid, args->socket_cpu);
-    }
-    Lo hago en las siguientes cortas lineas todo esto, reutilizando para otras funciones*/
 
     if(proceso_actual_pcb!=NULL){
         log_info(logger, "## (%u) - Desalojado por fin de quantum", args->pid);
@@ -330,33 +315,6 @@ bool proceso_sigue_en_exec(uint32_t pid, int socket_cpu)
 
     return sigue_en_exec;
 }
-
-/*void enviar_interrupcion_fin_quantum(uint32_t pid, int socket_cpu)
-{
-    //validamos que el socket CPU no sea invalido
-    if (socket_cpu == -1) {
-        log_warning(logger, "No se puede enviar interrupción RR: socket CPU inválido para PID %u", pid);
-        return;
-    }
-
-    //creamos el paquete para enviar la interrupción de fin de quantum a la CPU
-    t_paquete* paquete = crear_paquete(DESALOJO_CPU);
-
-    //agregamos el PID del proceso al paquete
-    agregar_a_paquete(paquete, &pid, sizeof(uint32_t));
-
-    log_debug(logger, "Enviando interrupción FIN_QUANTUM a CPU - PID %u - Socket CPU %d", pid, socket_cpu);
-
-    //enviamos el paquete a la CPU para que desaloje el proceso por el socket
-    enviar_paquete(paquete, socket_cpu);
-
-    //liberamos la memoria del paquete
-    eliminar_paquete(paquete);
-}
-
-// No me hace falta esta funcion, repite logica de enviar paquete
-
-*/
 
 void desalojar_toda_cpu(t_pcb* proceso_solicitante){
     /* Marco y mando los DESALOJO_CPU bajo mutex_exec, pero NO reencolo yo:

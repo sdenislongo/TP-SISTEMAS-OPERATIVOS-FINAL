@@ -18,8 +18,6 @@ void iniciar_quantum_rr(t_pcb* proceso);
 
 void* controlar_quantum_rr(void* arg);
 
-void enviar_interrupcion_fin_quantum(uint32_t pid, int socket_cpu);
-
 bool proceso_sigue_en_exec(uint32_t pid, int socket_cpu);
 
 //----------------- Desalojo -----------------
