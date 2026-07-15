@@ -27,7 +27,6 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
     nuevoPCB->desalojo_en_curso = false;
     nuevoPCB->desalojo_por_compactacion = false;
     nuevoPCB->requiere_replanificar = true;
-    nuevoPCB->mutex_con_bloqueo_pendiente = NULL;
 
     if (nuevoPCB -> path_proceso == NULL) {
         log_error(logger, "No se pudo copiar el path del proceso");

@@ -37,7 +37,6 @@ struct t_pcb{
     bool desalojo_en_curso;                      // false en crear_pcb
     bool desalojo_por_compactacion;              // false en crear_pcb
     bool requiere_replanificar;                  // true en crear_pcb
-    pseudo_mutex_t* mutex_con_bloqueo_pendiente; // NULL en crear_pcb. Puntero a mutex que esta esperando el proceso, se utiliza para bloquear por mutex
 };
 
 typedef struct {

@@ -200,16 +200,10 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                     bool va_directo = !proceso_actual->requiere_replanificar;
 
                     proceso_actual->desalojo_por_compactacion = false;
-                    proceso_actual->mutex_con_bloqueo_pendiente = NULL;
                     proceso_actual->requiere_replanificar = true;
                     proceso_actual->desalojo_en_curso = false;
 
-                    if (mutex_pendiente != NULL) {
-                        pasar_exec_a_block(proceso_actual);
-                        setear_herencia_de_prioridades(mutex_pendiente, mutex_pendiente->proceso_act);
-                        agregar_cpu_libre(socket_cpu);
-                    }
-                    else if (va_directo) {
+                    if (va_directo) {
                         enviar_proceso_a_cpu(proceso_actual, socket_cpu);
                     }
                     else {
@@ -410,7 +404,7 @@ int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
 
 void atender_iniciar_proceso(t_pcb* proceso, char* path_instrucciones, uint32_t prioridad){
     if(crear_proceso(path_instrucciones, prioridad, socket_km_servidor)) return;
-    else exit(EXIT_FAILURE);
+    else log_warning(logger, "No se ha podido crear el proceso con path de instrucciones %s", path_instrucciones);
     
 }
 
@@ -453,6 +447,11 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
 
     if(se_bloquea){
         log_debug(logger, "El proceso (%u) se bloquea en el mutex %s", proceso->PID, mutex->nombre);
+
+        pasar_exec_a_block(proceso);
+        agregar_cpu_libre(cpu);
+        setear_herencia_de_prioridades(mutex, mutex->proceso_act);
+
         pthread_mutex_lock(&mutex_exec);
         bool ya_en_desalojo = proceso->desalojo_en_curso;
         if (!ya_en_desalojo) proceso->desalojo_en_curso = true;
