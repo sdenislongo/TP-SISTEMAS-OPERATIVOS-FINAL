@@ -160,9 +160,9 @@ t_pcb* buscar_pcb_por_socket_cpu(int socket_cpu)
     return NULL;
 }
 
-void finalizar_proceso(int socket, char* motivo){
+void finalizar_proceso(t_pcb* proceso, char* motivo){
     //Buscamos el proceso que se esta ejecutando en la CPU que nos informo que finalizo
-    t_pcb* proceso = buscar_pcb_por_socket_cpu(socket);
+    int socket = proceso->socket_cpu;
 
     //Si no encontramos el proceso, no podemos finalizarlo, por lo que logueamos un error
     if (proceso == NULL) {
