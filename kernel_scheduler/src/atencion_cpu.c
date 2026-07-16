@@ -24,7 +24,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
             t_pcb* proceso = buscar_pcb_por_socket_cpu(socket_cpu);
             if (proceso != NULL) {
                 int pid = proceso->PID;
-                finalizar_proceso(socket_cpu, "DESCONEXION_CPU");
+                finalizar_proceso(proceso, "DESCONEXION_CPU");
                 log_warning(logger, "## (%d) finalizado forzosamente por desconexión de CPU %d", pid, id_cpu);
             }
             break;
@@ -52,8 +52,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 int pid = proceso_actual->PID; // Guardo el pid para utilizarlo despues en el logger
 
                 atender_exit(proceso_actual);
-                log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", pid, motivo_exit);
-
+                
                 free(motivo_exit);
                 break;
             }
@@ -255,7 +254,7 @@ void atender_exit(t_pcb* proceso){
     //Se finalizo el proceso
     int cpu = proceso->socket_cpu;
     
-    finalizar_proceso(cpu, "EXIT");
+    finalizar_proceso(proceso, "EXIT");
 
     // el proceso liberó toda su memoria al finalizar: avisamos a mediano plazo
     // para revisar si algún proceso en SUSP.READY puede volver a READY (el
@@ -362,7 +361,7 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
         }
         case HANDSHAKE_FAIL:{
             int cpu = proceso_solicitante->socket_cpu;
-            finalizar_proceso(cpu, "OUT OF MEMORY");
+            finalizar_proceso(proceso_solicitante, "OUT OF MEMORY");
             agregar_cpu_libre(cpu);
             break;
         }
@@ -449,11 +448,6 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
         log_debug(logger, "El proceso (%u) se bloquea en el mutex %s", proceso->PID, mutex->nombre);
 
         pasar_exec_a_block(proceso);
-        agregar_cpu_libre(cpu);
-    
-        pthread_mutex_lock(&mutex_lista_pseudo_mutex);
-        setear_herencia_de_prioridades(mutex, mutex->proceso_act);
-        pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
         pthread_mutex_lock(&mutex_exec);
         bool ya_en_desalojo = proceso->desalojo_en_curso;
@@ -466,6 +460,12 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
             enviar_paquete(paquete, cpu);
             eliminar_paquete(paquete);
         }
+
+        pthread_mutex_lock(&mutex_lista_pseudo_mutex);
+        setear_herencia_de_prioridades(mutex, mutex->proceso_act);
+        pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
+
+        agregar_cpu_libre(cpu);
     }
     else {
         log_info(logger, "## (%u) Toma el Mutex %s", proceso->PID, nombre_mutex);
