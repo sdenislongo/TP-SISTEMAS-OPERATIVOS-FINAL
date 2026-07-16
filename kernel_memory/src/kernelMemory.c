@@ -323,7 +323,6 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* 
     pthread_mutex_unlock(&mutex_memoria);
 
     log_info(logger, "## Memory Stick de %u bytes Conectada", ms->tamanio);
-    log_info(logger, "## Memory Stick %d conectado - Base: %u", ms->id, ms->base_global);
 
     // Avisar al Kernel Scheduler que hay más memoria disponible
     pthread_mutex_lock(&mutex_socket_ks);

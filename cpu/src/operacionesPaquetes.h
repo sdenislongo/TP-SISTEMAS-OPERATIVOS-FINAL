@@ -11,13 +11,15 @@ extern t_queue* cola_interrupts;
 extern pthread_mutex_t mutex_cola_interrupts;
 extern pthread_mutex_t mutex_lista_memoria;
 extern pthread_mutex_t mutex_lista_segmentos;
+extern pthread_mutex_t mutex_estado_cpu;
 extern t_list* lista_de_segmentos;
 extern t_list* lista_de_memory_sticks; 
 extern uint32_t TAM_MAX_SEGMENTO;
 extern uint32_t numero_cpu;
 extern t_paquete* instruccion_fetch;
 extern sem_t semaforo_fetch;
-extern sem_t semaforo_contexto;
+extern sem_t semaforo_pedir_contexto;
+extern sem_t semaforo_guardar_contexto;
 extern bool desalojada;
 
 void desalojar_cpu();

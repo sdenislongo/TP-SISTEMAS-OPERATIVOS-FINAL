@@ -3,11 +3,16 @@
 
 void desalojar_cpu(){
     guardar_contexto();
+    sem_wait(&semaforo_guardar_contexto);
+    pthread_mutex_lock(&mutex_estado_cpu);
     desalojada = true;
+    pthread_mutex_unlock(&mutex_estado_cpu);
 }
 
 void alojar_cpu(){
+    pthread_mutex_lock(&mutex_estado_cpu);
     desalojada = false;
+    pthread_mutex_unlock(&mutex_estado_cpu);
 }
 
 void desempaquetar_contexto(t_paquete* paquete){
@@ -100,7 +105,7 @@ void* recibir_interrupts(void* puntero_kernel_scheduler){
         log_error(logger, "Se cayó Kernel Scheduler");
         return NULL;
     }
-   log_info(logger, "## Interrupción recibida %u", interrupcion->codigo_operacion);
+   log_info(logger, "## Interrupción recibida");
    pthread_mutex_lock(&mutex_cola_interrupts);
    queue_push(cola_interrupts, (void*)interrupcion);
    pthread_mutex_unlock(&mutex_cola_interrupts);
@@ -143,12 +148,10 @@ void enviar_acknowledgement(){
 }
 
 void context_switch(t_paquete* paquete_interrupt){
-    printf("%u", PID);
     void* stream = paquete_interrupt->buffer->stream;
     memcpy(&PID, stream, sizeof(uint32_t));
-    printf("%u", PID);
     pedir_contexto();
-    sem_wait(&semaforo_contexto);
+    sem_wait(&semaforo_pedir_contexto);
 }
 
 void recibir_pid_inicial(){
@@ -179,7 +182,7 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
             pthread_mutex_lock(&mutex_lista_segmentos);
             actualizar_contexto(paquete_km);
             pthread_mutex_unlock(&mutex_lista_segmentos);
-            sem_post(&semaforo_contexto);
+            sem_post(&semaforo_pedir_contexto);
             break;
         }
         case LISTA_MS:{
@@ -193,7 +196,12 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
             sem_post(&semaforo_fetch);
             break;
         }
-        case MEMORIA_OK: //habria que hacer algo aca
+        case MEMORIA_OK:
+            sem_post(&semaforo_guardar_contexto);
+            break;
+        case HANDSHAKE_FAIL:
+            log_error(logger, "Error al guardar contexto del PID %u", PID);
+            sem_post(&semaforo_guardar_contexto);
             break;
         default:{
         log_warning(logger, "PAQUETE DESCONOCIDO KM %u", paquete_km->codigo_operacion);
@@ -237,7 +245,7 @@ void desempaquetar_lista_ms(t_paquete* lista_ms){
             ms_para_lista->puerto = puerto;
         ms_para_lista->socket = iniciar_cliente(ms_para_lista->ip, ms_para_lista->puerto);
          if (handshake_cliente(ms_para_lista->socket, ID_CPU) == true){
-        log_info(logger, "Conexion con Memory Stick #%u exitosa", ms_para_lista->id);
+        log_debug(logger, "Conexion con Memory Stick #%u exitosa", ms_para_lista->id);
         send(ms_para_lista->socket, &numero_cpu, sizeof(int32_t), 0);
     } else{
         log_error(logger, "Error de conexion con Memory Stick #%u", ms_para_lista->id);
