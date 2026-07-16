@@ -22,7 +22,7 @@ t_list* cargar_instrucciones(const char* path) {
     char linea[256];
 
     while (fgets(linea, sizeof(linea), f)) {
-        linea[strcspn(linea, "\n")] = '\0';
+        linea[strcspn(linea, "\r\n")] = '\0';
         if (strlen(linea) == 0) continue;
         list_add(instrucciones, strdup(linea));
     }
