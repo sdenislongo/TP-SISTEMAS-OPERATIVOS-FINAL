@@ -42,24 +42,24 @@ void atender_stdin(uint32_t pid, uint32_t cantidad_caracteres, int socket){
     char* leido = NULL;
     while(leido == NULL){
         leido = readline("> ");
-        if (leido!=NULL){
+        if (leido != NULL){
             uint32_t longitud_escrito = strlen(leido);
-            uint32_t longitud_a_enviar;
-            if (longitud_escrito>=cantidad_caracteres){
-                for(int i = cantidad_caracteres; i < longitud_escrito; i++) leido[i] = '\0';
-                longitud_a_enviar = cantidad_caracteres+1;
+
+            // Buffer del tamaño pedido, ya todo en '\0'
+            char* buffer = calloc(cantidad_caracteres, sizeof(char));
+
+            // Copio byte a byte: si el input es más corto, corto ahí (el resto queda en '\0');
+            // si es más largo corto en cantidad_caracteres (trunco). Nunca me paso de ninguno.
+            for(uint32_t i = 0; i < cantidad_caracteres && i < longitud_escrito; i++){
+                buffer[i] = leido[i];
             }
-            else
-            {
-                longitud_a_enviar = longitud_escrito + 1;
-            }
-            agregar_a_paquete(paquete_a_enviar, &longitud_a_enviar, sizeof(uint32_t));
-            agregar_a_paquete(paquete_a_enviar, leido, longitud_a_enviar);
+            
+            agregar_a_paquete(paquete_a_enviar, &cantidad_caracteres, sizeof(uint32_t));
+            agregar_a_paquete(paquete_a_enviar, buffer, cantidad_caracteres);
+
+            free(buffer);
             free(leido);
-        }
-        else{
-            log_error(logger, "Lo envíado por teclado no ha llegado correctamente");
-        }      
+        } 
     }    
 
     enviar_paquete(paquete_a_enviar, socket);

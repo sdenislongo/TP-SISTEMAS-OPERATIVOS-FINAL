@@ -29,7 +29,7 @@ void destruir_pcb(t_pcb* proceso);
 
 t_pcb* buscar_pcb_por_socket_cpu(int socket_cpu);
 
-void finalizar_proceso(int socket_cpu, char* motivo);
+void finalizar_proceso(t_pcb* proceso, char* motivo);
 
 void* obtener_prioridad_mayor(void* a, void* b);
 
