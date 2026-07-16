@@ -75,7 +75,7 @@ void liberar_recursos_mutex(t_pcb* proceso){ // Funcion para liberar mutex en un
         if(mutex->proceso_act == proceso){
             t_pcb* proceso_desbloqueado = signal_pseudo_mutex(mutex);
             if(proceso_desbloqueado != NULL){
-                log_info(logger, "## (%u) Toma el Mutex %s", siguiente->PID, mutex->nombre);
+                log_info(logger, "## (%u) Toma el Mutex %s", proceso_desbloqueado->PID, mutex->nombre);
                 setear_herencia_de_prioridades(mutex, proceso_desbloqueado);
                 list_add(desbloqueados, proceso_desbloqueado);
             }

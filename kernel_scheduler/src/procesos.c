@@ -175,6 +175,9 @@ void finalizar_proceso(int socket, char* motivo){
     list_remove_element(lista_exec, proceso);
     pthread_mutex_unlock(&mutex_exec);
 
+    //Liberamos todos los recursos q pedia el proceso
+    liberar_recursos_mutex(proceso);
+
     //Enviamos a KM el mensaje de que el proceso finalizo para que libere los recursos asociados al proceso
     t_paquete* paquete = crear_paquete(FINALIZAR_PROCESO);
 
@@ -198,7 +201,6 @@ void finalizar_proceso(int socket, char* motivo){
         log_error(logger, "No se encontró proceso ejecutando en CPU socket %d: KM no pudo eliminar el proceso (%d)", socket, proceso->PID);
     }
 
-    liberar_mutexs(proceso);
 
     destruir_pcb(proceso); // libera path, mutex de estado y el PCB
     eliminar_paquete(respuesta);

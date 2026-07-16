@@ -197,7 +197,6 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 deserializar_numero(&stream, &pid);
                 if(pid == proceso_actual->PID){
                     bool era_compactacion = proceso_actual->desalojo_por_compactacion;
-                    pseudo_mutex_t* mutex_pendiente = proceso_actual->mutex_con_bloqueo_pendiente;
                     bool va_directo = !proceso_actual->requiere_replanificar;
 
                     proceso_actual->desalojo_por_compactacion = false;
@@ -451,7 +450,10 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
 
         pasar_exec_a_block(proceso);
         agregar_cpu_libre(cpu);
+    
+        pthread_mutex_lock(&mutex_lista_pseudo_mutex);
         setear_herencia_de_prioridades(mutex, mutex->proceso_act);
+        pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
         pthread_mutex_lock(&mutex_exec);
         bool ya_en_desalojo = proceso->desalojo_en_curso;
@@ -496,10 +498,12 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
     if(proceso_desbloqueado != NULL){ 
+        pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
+        setear_herencia_de_prioridades(mutex, proceso_desbloqueado);
+        pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
         finalizar_bloqueo_proceso(proceso_desbloqueado); 
         log_info(logger, "## (%u) Toma el Mutex %s", proceso_desbloqueado->PID, nombre_mutex);
         quitear_herencia_de_prioridades(proceso);
-        setear_herencia_de_prioridades(mutex, proceso_desbloqueado);
     }
     return;
 }
