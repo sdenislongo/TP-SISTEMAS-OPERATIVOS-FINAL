@@ -149,14 +149,11 @@ void op_pedir_contexto(int socket_cliente, t_paquete* paquete) {
 void op_guardar_contexto(int socket_cliente, t_paquete* paquete) {
     
     int offset = 0;
-
-    // Leer PID
     
     uint32_t pid;
     memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
-    // Deserializar registros
     t_registros regs = deserializar_registros(paquete, &offset);
 
 
