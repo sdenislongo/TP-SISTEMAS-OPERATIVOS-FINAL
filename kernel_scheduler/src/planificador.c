@@ -214,16 +214,19 @@ void cambiar_de_cola_ready(t_pcb* proceso){
 
     pthread_mutex_lock(&mutex_ready);
 
-    uint32_t tamanio_cola = queue_size(cola_ready[proceso->prioridad_original]);
+    for(int prio = 0; prio < cantidad_colas_ready; prio++){ // Reviso cola por cola
+        t_queue* cola_final = queue_create();
+        int tamanio_cola = queue_size(cola_ready[prio]);
 
-    for(int i = 0; i<tamanio_cola; i++){
-        t_pcb* proceso_quitado = queue_pop(cola_ready[proceso->prioridad_original]);
-        if(proceso_quitado == proceso) continue;
-        queue_push(cola_final, proceso_quitado);
+        for(int i = 0; i < tamanio_cola; i++){ // Reviso todos los procesos de la cola
+            t_pcb* proceso_quitado = queue_pop(cola_ready[prio]);
+            if(proceso_quitado == proceso) continue;   // lo descarto de este nivel, no lo quiero en esta cola
+            queue_push(cola_final, proceso_quitado); // Lo meto devuelta
+        }
+
+        queue_destroy(cola_ready[prio]);
+        cola_ready[prio] = cola_final; // Reemplazo la cola por la que me quedo
     }
-
-    queue_destroy(cola_ready[proceso->prioridad_original]);
-    cola_ready[proceso->prioridad_original] = cola_final;
 
     pthread_mutex_unlock(&mutex_ready);
 

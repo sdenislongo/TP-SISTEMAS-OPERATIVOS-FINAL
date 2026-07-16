@@ -52,8 +52,9 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 int pid = proceso_actual->PID; // Guardo el pid para utilizarlo despues en el logger
 
                 atender_exit(proceso_actual);
-                
-                log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", pid, motivo_exit);            
+                log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", pid, motivo_exit);
+
+                free(motivo_exit);
                 break;
             }
             //REVISAAARR HAY QUE PASAAR EL PROCESO A READY?
@@ -455,7 +456,6 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
         pthread_mutex_lock(&mutex_exec);
         bool ya_en_desalojo = proceso->desalojo_en_curso;
         if (!ya_en_desalojo) proceso->desalojo_en_curso = true;
-        proceso->mutex_con_bloqueo_pendiente = mutex; // se pide siempre, gane o no la carrera
         pthread_mutex_unlock(&mutex_exec);
 
         if (!ya_en_desalojo) {
@@ -499,6 +499,7 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
         finalizar_bloqueo_proceso(proceso_desbloqueado); 
         log_info(logger, "## (%u) Toma el Mutex %s", proceso_desbloqueado->PID, nombre_mutex);
         quitear_herencia_de_prioridades(proceso);
+        setear_herencia_de_prioridades(mutex, proceso_desbloqueado);
     }
     return;
 }
@@ -509,6 +510,8 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
 // Funciones auxiliares
 
 void setear_herencia_de_prioridades(pseudo_mutex_t* mutex, t_pcb* proceso){
+    if(proceso == NULL || list_is_empty(mutex->lista)) return; // Si no hay procesos esperando, no hacer nada
+
     t_pcb* proceso_con_prioridad_maxima = list_get_maximum(mutex->lista, obtener_prioridad_mayor);
     uint16_t mayor_prioridad = proceso_con_prioridad_maxima->prioridad_original;
     if(proceso->prioridad_actual > mayor_prioridad) {

@@ -2,6 +2,7 @@
 #include "schedulerMain.h"
 #include "planificador.h"
 #include "atencion_km.h"
+#include "mutex.h"
 
 uint32_t contador_procesos = 0;
 
@@ -196,6 +197,8 @@ void finalizar_proceso(int socket, char* motivo){
     else{
         log_error(logger, "No se encontró proceso ejecutando en CPU socket %d: KM no pudo eliminar el proceso (%d)", socket, proceso->PID);
     }
+
+    liberar_mutexs(proceso);
 
     destruir_pcb(proceso); // libera path, mutex de estado y el PCB
     eliminar_paquete(respuesta);
