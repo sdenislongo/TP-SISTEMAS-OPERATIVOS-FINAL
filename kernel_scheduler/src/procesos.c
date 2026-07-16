@@ -214,6 +214,8 @@ void finalizar_proceso(t_pcb* proceso, char* motivo){
 
     if (respuesta == NULL) {
         log_error(logger, "## (%d) - No hubo respuesta de KM al finalizar", proceso->PID);
+        destruir_pcb(proceso);
+        return;
     }
 
     if(respuesta->codigo_operacion == MEMORIA_OK){
@@ -226,6 +228,7 @@ void finalizar_proceso(t_pcb* proceso, char* motivo){
 
     destruir_pcb(proceso); // libera path, mutex de estado y el PCB
     eliminar_paquete(respuesta);
+    return;
 }
 
 void destruir_pcb(t_pcb* proceso)
