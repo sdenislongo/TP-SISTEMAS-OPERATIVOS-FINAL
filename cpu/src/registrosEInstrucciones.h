@@ -27,7 +27,7 @@ void jnz(void *reg, size_t size, uint32_t instruccion);
 
 void mutex(void *nombre, size_t size, op_code operacion);
 
-void io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio, op_code operacion);
+bool io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio, op_code operacion);
 
 void mem_alloc(uint32_t idsegmento, uint32_t tamaniosegmento);
 
