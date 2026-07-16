@@ -196,7 +196,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 uint32_t pid;
                 deserializar_numero(&stream, &pid);
                 if(pid == proceso_actual->PID){
-                    bool era_compactacion = proceso_actual->desalojo_por_compactacion;
+                    bool era_compactacion = tomar_ack_compactacion_pendiente(proceso_actual);
                     bool va_directo = !proceso_actual->requiere_replanificar;
 
                     proceso_actual->desalojo_por_compactacion = false;
@@ -511,7 +511,7 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
 
 
 
-// Funciones auxiliares
+// Funciones auxiliares --------------------------------------------------------------------------------------------------------------------------------------
 
 void setear_herencia_de_prioridades(pseudo_mutex_t* mutex, t_pcb* proceso){
     if(proceso == NULL || list_is_empty(mutex->lista)) return; // Si no hay procesos esperando, no hacer nada
@@ -601,4 +601,12 @@ void devolver_cpu_libre(int socket_cpu)
     }
 
     agregar_cpu_libre(socket_cpu);
+}
+
+bool tomar_ack_compactacion_pendiente(t_pcb* proceso){
+    if(proceso != NULL && proceso->desalojo_por_compactacion){
+        proceso->desalojo_por_compactacion = false;
+        return true;
+    }
+    return false;
 }

@@ -3,6 +3,7 @@
 #include "planificador.h"
 #include "atencion_km.h"
 #include "mutex.h"
+#include "atencion_cpu.h"
 
 uint32_t contador_procesos = 0;
 
@@ -173,7 +174,9 @@ void finalizar_proceso(int socket, char* motivo){
     pthread_mutex_lock(&mutex_exec);
     //removemos el proceso de la lista de exec
     list_remove_element(lista_exec, proceso);
+    bool debia_ack = tomar_ack_compactacion_pendiente(proceso);   // Esto por si el proceso finaliza justo en el instante de compactacion
     pthread_mutex_unlock(&mutex_exec);
+    if(debia_ack) sem_post(&sem_ack_compactacion);
 
     //Liberamos todos los recursos q pedia el proceso
     liberar_recursos_mutex(proceso);

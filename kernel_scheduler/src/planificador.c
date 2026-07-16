@@ -230,7 +230,12 @@ void cambiar_de_cola_ready(t_pcb* proceso){
 
     pthread_mutex_unlock(&mutex_ready);
 
-    agregar_ready(proceso);
+    //No utilizo agregar_ready() porque me hace un post al semaforo de ready
+    queue_push(cola_ready[proceso->prioridad_actual], proceso);
+    log_debug(logger,"PID %u agregado a READY[%u] - Tamaño READY[%u]: %d", proceso->PID,proceso->prioridad_actual,proceso->prioridad_actual,queue_size(cola_ready[proceso->prioridad_actual]));
+    if(esCMN && hay_desalojo_entre_colas) {
+            intentar_desalojo_por_prioridad(proceso);
+        }
 
 }
 
@@ -298,7 +303,9 @@ void pasar_exec_a_block(t_pcb* proceso)
     pthread_mutex_lock(&mutex_exec);
     //removemos el proceso de la lista de exec
     list_remove_element(lista_exec, proceso);
+    bool debia_ack = tomar_ack_compactacion_pendiente(proceso);
     pthread_mutex_unlock(&mutex_exec);
+    if(debia_ack) sem_post(&sem_ack_compactacion); // Esto sirve si el proceso se bloquea por otra syscall en el instante de compactar
 
     //cambiamos el estado del proceso a block
     cambiar_estado(proceso, ESTADO_BLOCK);

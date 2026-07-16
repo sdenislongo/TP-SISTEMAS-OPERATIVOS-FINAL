@@ -38,4 +38,6 @@ void quitear_herencia_de_prioridades(t_pcb* proceso);
 int obtener_cpu_libre(void);
 void devolver_cpu_libre(int socket_cpu);
 
+bool tomar_ack_compactacion_pendiente(t_pcb* proceso);
+
 #endif // ATENCION_CPU_H
