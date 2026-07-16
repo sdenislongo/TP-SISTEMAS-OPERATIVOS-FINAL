@@ -89,11 +89,22 @@ void mutex(void *nombre, size_t size, op_code operacion){
 
 bool io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio, op_code operacion){
     t_paquete* paquete = crear_paquete(operacion);
+    uint32_t bytes = 0;
+    switch(sizetamanio){
+            case 1:{
+                bytes = *(uint8_t*)regtamanio;
+                break;
+            }
+            case 4:{
+                bytes = *(uint32_t*)regtamanio;
+                break;
+            }
+        }
     switch(sizedir){
         case 1:{
             uint8_t* dirlogica = regdirlogica;
-            uint32_t loquesemanda = *dirlogica;
-            segfaultcheck* dir_fisica_8 = mmu(loquesemanda, 0);
+            uint32_t conversion_a_32 = *dirlogica;
+            segfaultcheck* dir_fisica_8 = mmu(conversion_a_32, bytes);
             if (dir_fisica_8->hubo_segfault){
                 exit_syscall("SEGMENTATION FAULT");
                 free (dir_fisica_8);
@@ -105,7 +116,7 @@ bool io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio
             break;}
         case 4:{
             uint32_t* dirlogica32 = regdirlogica;
-            segfaultcheck* dir_fisica_32 = mmu(*dirlogica32, 0);
+            segfaultcheck* dir_fisica_32 = mmu(*dirlogica32, bytes);
             if (dir_fisica_32->hubo_segfault){
                 exit_syscall("SEGMENTATION FAULT");
                 free (dir_fisica_32);

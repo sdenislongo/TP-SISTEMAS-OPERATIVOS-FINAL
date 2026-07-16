@@ -105,7 +105,7 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
         case MOV_IN:
         case MOV_OUT:
         case STDOUT:
-        case STDIN:
+        case STDIN: {
             char* operandoreg1 = malloc(strlen(instruccionstring)+1);
             j=0;
             for(;instruccionstring[i] != ' ' && instruccionstring[i] != '\0' ; j++){
@@ -118,9 +118,10 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
             instruccion->puedofreear1 = false;
             free(operandoreg1);
             break;
+        }
         case MEM_ALLOC:
         case MEM_FREE:
-        case SLEEP:
+        case SLEEP: {
             uint32_t* operandonum1 = malloc(sizeof(uint32_t));
             char* operandotemp1 = malloc(strlen(instruccionstring)+1);
             j=0;
@@ -136,10 +137,11 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
             instruccion->puedofreear1 = true;
             free(operandotemp1);
             break;
+        }
         case MUTEX_CREATE:
         case MUTEX_LOCK:
         case MUTEX_UNLOCK:
-        case INIT_PROC:
+        case INIT_PROC:{
             char* operandostring1 = malloc(strlen(instruccionstring)+1);
             j = 0;
             for(;instruccionstring[i] != ' ' && instruccionstring[i] != '\0'; j++){
@@ -152,6 +154,7 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
             instruccion->size1 = (strlen(operandostring1)+1);
             instruccion->puedofreear1 = true;
             break;
+        }
         default:
             break;
         
@@ -172,7 +175,7 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
         case SUM:
         case SUB:
         case STDOUT:
-        case STDIN:
+        case STDIN:{
             char* operandoreg2 = malloc(strlen(instruccionstring)+1);
             j = 0;
             for(;instruccionstring[i] != '\0'; j++){
@@ -185,10 +188,11 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
             instruccion->puedofreear2 = false;
             free(operandoreg2);
             break;
+        }
         case SET:    
         case MEM_ALLOC:
         case JNZ:
-        case INIT_PROC:
+        case INIT_PROC:{
             uint32_t* operandonum2 = malloc(sizeof(uint32_t));
 
             char* operandotemp2 = malloc(strlen(instruccionstring)+1);
@@ -205,6 +209,7 @@ char* decode(t_instruccion* instruccion, char* instruccionstring){
             free(operandotemp2);
             instruccion->puedofreear2 = true;
             break;
+        }
         default:
             break;   
     }
