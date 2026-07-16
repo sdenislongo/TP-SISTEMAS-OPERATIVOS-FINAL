@@ -161,29 +161,51 @@ t_pcb* buscar_pcb_por_socket_cpu(int socket_cpu)
 }
 
 void finalizar_proceso(t_pcb* proceso, char* motivo){
-    //Buscamos el proceso que se esta ejecutando en la CPU que nos informo que finalizo
-    int socket = proceso->socket_cpu;
 
     //Si no encontramos el proceso, no podemos finalizarlo, por lo que logueamos un error
     if (proceso == NULL) {
-        log_error(logger, "No se encontró proceso ejecutando en CPU socket %d", socket);
+        log_error(logger, "No se puede finalizar un proceso NULL");
         return;
     }
 
-    //semaforo para controlar el acceso a la lista de exec
-    pthread_mutex_lock(&mutex_exec);
-    //removemos el proceso de la lista de exec
-    list_remove_element(lista_exec, proceso);
-    bool debia_ack = tomar_ack_compactacion_pendiente(proceso);   // Esto por si el proceso finaliza justo en el instante de compactacion
-    pthread_mutex_unlock(&mutex_exec);
-    if(debia_ack) sem_post(&sem_ack_compactacion);
+    // Sacar el proceso del estado en el que esté
+    switch(proceso->estado){
+        case ESTADO_EXEC:{
+            pthread_mutex_lock(&mutex_exec);
+            list_remove_element(lista_exec, proceso);
+            bool debia_ack = tomar_ack_compactacion_pendiente(proceso); // por si finaliza justo en una compactación
+            pthread_mutex_unlock(&mutex_exec);
+            if(debia_ack) sem_post(&sem_ack_compactacion);
+            break;
+        }
+        case ESTADO_BLOCK:{
+            pthread_mutex_lock(&mutex_block);
+            list_remove_element(lista_block, proceso);
+            pthread_mutex_unlock(&mutex_block);
+            break;
+        }
+        case ESTADO_SUSP_BLOCK:{
+            pthread_mutex_lock(&mutex_suspension);
+            list_remove_element(lista_susp_block, proceso);
+            pthread_mutex_unlock(&mutex_suspension);
+            break;
+        }
+        case ESTADO_SUSP_READY:{
+            pthread_mutex_lock(&mutex_suspension);
+            list_remove_element(lista_susp_ready, proceso);
+            pthread_mutex_unlock(&mutex_suspension);
+            break;
+        }
+        default:
+            // NEW y READY son colas (no listas) y no deberían llegar acá.
+            log_warning(logger, "## (%d) finalizado desde un estado inesperado (%s)", proceso->PID, estado_to_string(proceso->estado));
+            break;
+    }
 
     //Liberamos todos los recursos q pedia el proceso
     liberar_recursos_mutex(proceso);
-
     //Enviamos a KM el mensaje de que el proceso finalizo para que libere los recursos asociados al proceso
     t_paquete* paquete = crear_paquete(FINALIZAR_PROCESO);
-
     //agregamos el PID del proceso al paquete para que KM sepa cual proceso finalizo
     agregar_a_paquete(paquete, &(proceso->PID), sizeof(uint32_t));
 
@@ -191,19 +213,16 @@ void finalizar_proceso(t_pcb* proceso, char* motivo){
     t_paquete* respuesta = enviar_y_esperar_km(paquete);
 
     if (respuesta == NULL) {
-        log_error(logger, "No se encontró proceso ejecutando en CPU socket %d: no hubo respuesta de KM al finalizarlo", socket);
-        destruir_pcb(proceso); // igual liberamos el PCB del lado del scheduler para no dejarlo huérfano
-        return;
+        log_error(logger, "## (%d) - No hubo respuesta de KM al finalizar", proceso->PID);
     }
 
     if(respuesta->codigo_operacion == MEMORIA_OK){
         cambiar_estado(proceso, ESTADO_EXIT);
         log_info(logger, "## (%d) finalizó su ejecución con motivo de %s", proceso->PID, motivo);
     }
-    else{
-        log_error(logger, "No se encontró proceso ejecutando en CPU socket %d: KM no pudo eliminar el proceso (%d)", socket, proceso->PID);
+    else {
+        log_error(logger, "## (%d) - KM no pudo eliminar el proceso", proceso->PID);
     }
-
 
     destruir_pcb(proceso); // libera path, mutex de estado y el PCB
     eliminar_paquete(respuesta);

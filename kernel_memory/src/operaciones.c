@@ -564,11 +564,13 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
 
         log_info(logger, "## PID: %u - Segmento Creado %u - Tamaño: %u", pid, id_segmento, tamanio);
 
+        pthread_mutex_lock(&mutex_socket_ks);
         t_paquete* resp = crear_paquete(MEMORIA_OK);
         agregar_a_paquete(resp, &seg->base,   sizeof(uint32_t));
         agregar_a_paquete(resp, &seg->limite, sizeof(uint32_t));
         enviar_paquete(resp, socket_cliente);
         eliminar_paquete(resp);
+        pthread_mutex_unlock(&mutex_socket_ks);
 
     } else {
         // No hay espacio suficiente
