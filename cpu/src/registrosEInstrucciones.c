@@ -100,8 +100,8 @@ bool io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio
                 eliminar_paquete(paquete);
                 return true;
             }
-            free (dir_fisica_8);
             agregar_a_paquete(paquete, &dir_fisica_8->direccion_fisica, sizeof(uint32_t));
+            free (dir_fisica_8);
             break;}
         case 4:{
             uint32_t* dirlogica32 = regdirlogica;
@@ -112,8 +112,8 @@ bool io(void* regdirlogica, size_t sizedir, void* regtamanio, size_t sizetamanio
                 eliminar_paquete(paquete);
                 return true;
             }
-            free (dir_fisica_32);
             agregar_a_paquete(paquete, &dir_fisica_32->direccion_fisica, sizeof(uint32_t));
+            free (dir_fisica_32);
             break;}
     }
     switch(sizetamanio){
@@ -188,9 +188,9 @@ bool mov_in(void *reg, size_t size){
                 return true;
             }
             *(uint8_t*) reg = *buffer_lectura8;
-            free(buffer_lectura8);
             for(int tam = 1; tam>0; tam--){
             log_info(logger, "PID: %u - Acción: LEER - Dirección Física: %u - Valor: %hhu", PID, dir_fisica->direccion_fisica + desplazamiento, *(char*)buffer_lectura8+desplazamiento);
+            free(buffer_lectura8);
             desplazamiento++;
             }
             break;}
@@ -201,9 +201,9 @@ bool mov_in(void *reg, size_t size){
                 return true;
             }
             *(uint32_t*) reg = *buffer_lectura32;
-            free(buffer_lectura32);
             for(int tam = 4; tam>0; tam--){
             log_info(logger, "PID: %u - Acción: LEER - Dirección Física: %u - Valor: %hhu", PID, dir_fisica->direccion_fisica + desplazamiento, *(char*)buffer_lectura32+desplazamiento);
+            free(buffer_lectura32);
             desplazamiento++;
             }
             break;}
