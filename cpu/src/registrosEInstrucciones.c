@@ -232,18 +232,26 @@ bool mov_out(void *reg, size_t size){
     int desplazamiento = 0;
     switch(size){
         case 1:{
-            if (!escribir_en_memoria(dir_fisica->direccion_fisica, reg, 1)) return true;
+            if (!escribir_en_memoria(dir_fisica->direccion_fisica, reg, 1)){
+                free (dir_fisica);
+                return true;
+            }
             for(int tam = 1; tam>0; tam--){
             log_info(logger, "PID: %u - Acción: ESCRIBIR - Dirección Física: %u - Valor: %hhu", PID, dir_fisica->direccion_fisica + desplazamiento, *(char*)reg+desplazamiento);
             desplazamiento++;
             }
+            free(dir_fisica);
             break;}
         case 4:{
-            if (!escribir_en_memoria(dir_fisica->direccion_fisica, reg, 4)) return true;
+            if (!escribir_en_memoria(dir_fisica->direccion_fisica, reg, 4)){
+                free (dir_fisica);
+                return true;
+            }
             for(int tam = 4; tam>0; tam--){
             log_info(logger, "PID: %u - Acción: ESCRIBIR - Dirección Física: %u - Valor: %hhu", PID, dir_fisica->direccion_fisica + desplazamiento, *(char*)reg+desplazamiento);
             desplazamiento++;
             }
+            free (dir_fisica);
             break;}
     }
     return false;
