@@ -13,8 +13,10 @@ t_queue* cola_interrupts;
 pthread_mutex_t mutex_cola_interrupts;
 pthread_mutex_t mutex_lista_memoria;
 pthread_mutex_t mutex_lista_segmentos;
+pthread_mutex_t mutex_estado_cpu;
 sem_t semaforo_fetch;
-sem_t semaforo_contexto;
+sem_t semaforo_pedir_contexto;
+sem_t semaforo_guardar_contexto;
 t_list* lista_de_segmentos;
 t_list* lista_de_memory_sticks; 
 uint32_t TAM_MAX_SEGMENTO;
@@ -234,7 +236,7 @@ void execute(t_instruccion* instruccion){
             break;
         case STDIN:
         case STDOUT:
-            io(instruccion->valor1, instruccion->size1, instruccion->valor2, instruccion->size2,instruccion->opcode);
+            exiteo = io(instruccion->valor1, instruccion->size1, instruccion->valor2, instruccion->size2,instruccion->opcode);
             break;
         case MEM_ALLOC:
             mem_alloc(*(uint32_t*)instruccion->valor1, *(uint32_t*)instruccion->valor2);
@@ -264,12 +266,16 @@ void execute(t_instruccion* instruccion){
         default:
             break;
     };
-
+    // desalojo desde mi lado para prevenir
     if (instruccion->opcode >= MUTEX_CREATE){
+        pthread_mutex_lock(&mutex_estado_cpu);
         desalojada = true;
+        pthread_mutex_unlock(&mutex_estado_cpu);
     } //es una syscall
     if (exiteo){
+        pthread_mutex_lock(&mutex_estado_cpu);
         desalojada = true;
+        pthread_mutex_unlock(&mutex_estado_cpu);
     }
 }
 
@@ -288,7 +294,7 @@ int main(int argc, char* argv[]) {
     conexion_kernel_scheduler = iniciar_cliente(config_get_string_value(config_cpu, "IP_KERNEL_SCHEDULER"), config_get_string_value(config_cpu, "PUERTO_KERNEL_SCHEDULER"));
 
     if (handshake_cliente(conexion_kernel_scheduler, ID_CPU) == true){
-        log_info(logger, "Conexion con Kernel Scheduler exitosa");
+        log_debug(logger, "Conexion con Kernel Scheduler exitosa");
         send(conexion_kernel_scheduler, &numero_cpu, sizeof(int32_t), 0);
     } else{
         log_error(logger, "Error de conexion con Kernel Scheduler");
@@ -298,7 +304,7 @@ int main(int argc, char* argv[]) {
    conexion_kernel_memory = iniciar_cliente(config_get_string_value(config_cpu, "IP_KERNEL_MEMORY"), config_get_string_value(config_cpu, "PUERTO_KERNEL_MEMORY"));
 
     if (handshake_cliente(conexion_kernel_memory, ID_CPU) == true){
-        log_info(logger, "Conexion con Kernel Memory exitosa");
+        log_debug(logger, "Conexion con Kernel Memory exitosa");
         send(conexion_kernel_memory, &numero_cpu, sizeof(int32_t), 0);
 
     } else{
@@ -320,8 +326,10 @@ int main(int argc, char* argv[]) {
         pthread_mutex_init(&mutex_cola_interrupts, NULL);
         pthread_mutex_init(&mutex_lista_memoria, NULL);
         pthread_mutex_init(&mutex_lista_segmentos, NULL);
+        pthread_mutex_init(&mutex_estado_cpu, NULL);
         sem_init(&semaforo_fetch, 0, 0);
-        sem_init(&semaforo_contexto, 0, 0);
+        sem_init(&semaforo_pedir_contexto, 0, 0);
+        sem_init(&semaforo_guardar_contexto, 0, 0);
 
 
     //inicializar hilos
@@ -336,16 +344,13 @@ int main(int argc, char* argv[]) {
         pthread_create(&hilo_atender_paquetes_km, NULL, atender_paquetes_km, (void*) puntero_kernel_memory);
 
     pedir_contexto(conexion_kernel_memory);
-    sem_wait(&semaforo_contexto);
+    sem_wait(&semaforo_pedir_contexto);
 
     t_instruccion* instruccion_siguiente = malloc(sizeof(t_instruccion));
     char* instruccion_string;
     char* opcode_string;
 
     while (1){
-        //int res_km = pthread_tryjoin_np(hilo_atender_paquetes_km, NULL);
-        //int res_ks = pthread_tryjoin_np(hilo_recibir_interrupts, NULL);
-        //if (res_km == 0 || res_ks == 0) break; //finalizo el hilo de atencion, significa que murio kernel memory o kernel scheduler
         if(!desalojada){
         instruccion_string = fetch();
         log_info(logger, "## PID: %u - FETCH - Program Counter: %u", PID, registros->PC);
