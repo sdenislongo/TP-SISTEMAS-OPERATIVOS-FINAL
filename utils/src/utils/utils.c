@@ -108,6 +108,11 @@ int iniciar_servidor(char* puerto)
     // Creamos el socket de escucha del servidor
     socket_servidor = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
 
+    // Marcamos la IP y el puerto como reusables: evita el "Address already in use"
+    // cuando se reinicia el modulo antes de que el puerto salga de TIME_WAIT (~30s).
+    int activado = 1;
+    setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEADDR, &activado, sizeof(activado));
+
     // Asociamos el socket a un puerto
     bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen);
 

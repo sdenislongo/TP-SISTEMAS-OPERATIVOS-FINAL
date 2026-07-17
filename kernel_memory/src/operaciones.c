@@ -5,8 +5,6 @@ void op_crear_proceso(int socket_cliente, t_paquete* paquete) {
     
     int offset = 0;
 
-    // Leer PID
-
     uint32_t pid;
     memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
@@ -15,12 +13,9 @@ void op_crear_proceso(int socket_cliente, t_paquete* paquete) {
     memcpy(&len_path, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
-    // Leer path relativo
     char* path_relativo = malloc(len_path);
     memcpy(path_relativo, paquete->buffer->stream + offset, len_path);
 
-
-    // Construir path absoluto
     char path_absoluto[512];
     snprintf(path_absoluto, sizeof(path_absoluto), "%s/%s", path_pseudocodigos, path_relativo);
     free(path_relativo);
@@ -55,19 +50,13 @@ void op_fetch_instruccion(int socket_cliente, t_paquete* paquete) {
     
     int offset = 0;
 
-
-    // Leer PID
-
     uint32_t pid;
     memcpy(&pid, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
 
-    // Leer PC
-    
     uint32_t pc;
     memcpy(&pc, paquete->buffer->stream + offset, sizeof(uint32_t));
     offset += sizeof(uint32_t);
-
 
     if (instruction_delay_ms > 0){
         usleep(instruction_delay_ms * 1000);
@@ -80,7 +69,7 @@ void op_fetch_instruccion(int socket_cliente, t_paquete* paquete) {
     if (!proc || pc >= (uint32_t)list_size(proc->instrucciones)) {
         pthread_mutex_unlock(&mutex_procesos);
         log_error(logger, "## PID: %d - PC %u fuera de rango", pid, pc);
-        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);  //capaz usar otro codigo de error como INSTRUCCION_INVALIDA
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL); 
         enviar_paquete(resp, socket_cliente);
         eliminar_paquete(resp);
         return;
@@ -288,7 +277,7 @@ void op_escribir_memoria(int socket_cliente, t_paquete* paquete) {
         return;
     }
 
-    // Verificar que no se excede el límite del segmento
+    
     if (dir_fisica + tamanio_a_escribir > seg->base + seg->limite) {
         pthread_mutex_unlock(&mutex_procesos);
         pthread_mutex_unlock(&mutex_memoria);
@@ -301,7 +290,6 @@ void op_escribir_memoria(int socket_cliente, t_paquete* paquete) {
 
     pthread_mutex_unlock(&mutex_procesos);
 
-    // Escribir en los Memory Sticks
     if (!escribir_en_memoria(dir_fisica, datos_a_escribir, tamanio_a_escribir)) {
         pthread_mutex_unlock(&mutex_memoria);
 
@@ -346,7 +334,6 @@ void op_finalizar_proceso(int socket_cliente, t_paquete* paquete){
         return;
     }
 
-    // Liberar cada segmento → crear huecos y actualizar memoria libre
     pthread_mutex_lock(&mutex_huecos);
     for (int i = 0; i < list_size(proc->tabla_segmentos); i++) {
         t_segmento* seg = list_get(proc->tabla_segmentos, i);
@@ -362,7 +349,6 @@ void op_finalizar_proceso(int socket_cliente, t_paquete* paquete){
     consolidar_huecos(tabla_huecos);
     pthread_mutex_unlock(&mutex_huecos);
 
-    // Eliminar el proceso de la lista y liberar todas sus estructuras
     list_remove_element(lista_procesos, proc);
     liberar_proceso(proc);
 
@@ -404,7 +390,6 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
         return;
     }
 
-    // Tomamos mutex_memoria para bloquear otras asignaciones/liberaciones
     pthread_mutex_lock(&mutex_memoria);
     pthread_mutex_lock(&mutex_procesos);
 
@@ -420,12 +405,11 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
         return;
     }
 
-    // Buscar hueco
     pthread_mutex_lock(&mutex_huecos);
     t_hueco* hueco = buscar_hueco(tamanio);
 
     if (hueco) {
-        // Hay hueco contiguo → asignar
+        // Hay hueco contiguo, entonces asignar
         t_segmento* seg = malloc(sizeof(t_segmento));
         seg->id_segmento = id_segmento;
         seg->base        = hueco->base;
@@ -454,13 +438,11 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
         eliminar_paquete(resp);
 
     } else if (memoria_libre_total >= tamanio) {
-        // No hay hueco contiguo pero hay espacio total → compactar
+        // No hay hueco contiguo pero hay espacio total, entonces compactar
 
         pthread_mutex_unlock(&mutex_huecos);
         pthread_mutex_unlock(&mutex_procesos);
-        // mutex_memoria sigue tomado para bloquear otros alloc/free
 
-        // Avisar al KS que necesitamos compactar
         pthread_mutex_lock(&mutex_socket_ks);
         t_paquete* aviso = crear_paquete(INICIAR_COMPACTACION);
         enviar_paquete(aviso, socket_kernel_scheduler);
@@ -507,14 +489,12 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
         }
         log_info(logger, "## Fin de compactación");
 
-        // Avisar al KS que terminó
         pthread_mutex_lock(&mutex_socket_ks);
         t_paquete* fin = crear_paquete(FIN_COMPACTACION);
         enviar_paquete(fin, socket_kernel_scheduler);
         eliminar_paquete(fin);
         pthread_mutex_unlock(&mutex_socket_ks);
 
-        // Buscar hueco después de compactar
         pthread_mutex_lock(&mutex_huecos);
         t_hueco* hueco_nuevo = buscar_hueco(tamanio);
 
@@ -542,7 +522,7 @@ void op_mem_alloc(int socket_cliente, t_paquete* paquete){
         pthread_mutex_unlock(&mutex_huecos);
 
         pthread_mutex_lock(&mutex_procesos);
-        proc = buscar_proceso(pid); // re-buscar porque puede haber desaparecido
+        proc = buscar_proceso(pid); 
         if (!proc) {
             pthread_mutex_unlock(&mutex_procesos);
             pthread_mutex_unlock(&mutex_memoria);
@@ -609,7 +589,6 @@ void op_mem_free(int socket_cliente, t_paquete* paquete){
         return;
     }
 
-    // Buscar el segmento en la tabla del proceso
     t_segmento* seg = NULL;
     int indice = -1;
 
@@ -634,11 +613,9 @@ void op_mem_free(int socket_cliente, t_paquete* paquete){
         return;
     }
 
-    // Guardar base y limite antes de liberar
     uint32_t base_liberada   = seg->base;
     uint32_t tamanio_liberado = seg->limite;
 
-    // Eliminar el segmento de la tabla del proceso
     list_remove(proc->tabla_segmentos, indice);
     free(seg);
 
@@ -654,7 +631,6 @@ void op_mem_free(int socket_cliente, t_paquete* paquete){
     consolidar_huecos(tabla_huecos);
     pthread_mutex_unlock(&mutex_huecos);
 
-    // Actualizar memoria libre
     memoria_libre_total += tamanio_liberado;
 
     pthread_mutex_unlock(&mutex_memoria);
@@ -696,7 +672,6 @@ void op_suspender_proceso(int socket_cliente, t_paquete* paquete){
         bloques_necesarios += (seg->limite + swap_block_size - 1) / swap_block_size;
     }
 
-    // Tomar el mutex y verificar + reservar bloques
     pthread_mutex_lock(&mutex_bloques_swap);
 
     if (list_size(lista_bloques_libres_swap) < bloques_necesarios) {
@@ -728,7 +703,6 @@ void op_suspender_proceso(int socket_cliente, t_paquete* paquete){
 
         uint32_t cant_bloques = (seg->limite + swap_block_size - 1) / swap_block_size;
 
-        // Crear entrada en tabla_swap temporal
         t_segmento_swap* seg_swap = malloc(sizeof(t_segmento_swap));
         seg_swap->pid = pid;
         seg_swap->id_segmento = seg->id_segmento;
@@ -750,15 +724,13 @@ void op_suspender_proceso(int socket_cliente, t_paquete* paquete){
             uint32_t* nro_bloque = list_remove(bloques_reservados, 0);
             list_add(seg_swap->bloques, nro_bloque);
 
-            // Calcular cuantos bytes van en este bloque
+            
             uint32_t bytes_offset  = j * swap_block_size;
             uint32_t bytes_a_escribir = (seg->limite - bytes_offset < swap_block_size) ? seg->limite - bytes_offset : swap_block_size;
             
-            // Armar buffer del tamaño de un bloque (rellenar con 0 si es el ultimo)
             void* bloque_buffer = calloc(1, swap_block_size);
             memcpy(bloque_buffer, (char*)buffer + bytes_offset, bytes_a_escribir);
 
-            // Mandar al SWAP
             pthread_mutex_lock(&mutex_socket_swap);
             t_paquete* pedido = crear_paquete(ESCRIBIR_BLOQUE);
             agregar_a_paquete(pedido, nro_bloque,   sizeof(uint32_t));
@@ -766,7 +738,6 @@ void op_suspender_proceso(int socket_cliente, t_paquete* paquete){
             enviar_paquete(pedido, socket_swap);
             eliminar_paquete(pedido);
 
-            // Esperar confirmacion
             t_paquete* resp_swap = recibir_paquete(socket_swap);
             pthread_mutex_unlock(&mutex_socket_swap);
 
@@ -833,7 +804,7 @@ void op_suspender_proceso(int socket_cliente, t_paquete* paquete){
 
     list_destroy(bloques_reservados);
 
-    // Agregar a tabla_swap recien cuando todo el SWAP salio bien
+    
     pthread_mutex_lock(&mutex_swap);
 
     while (list_size(segmentos_swap_temporales) > 0) {
@@ -844,7 +815,6 @@ void op_suspender_proceso(int socket_cliente, t_paquete* paquete){
     pthread_mutex_unlock(&mutex_swap);
     list_destroy(segmentos_swap_temporales);
 
-    // Liberar los segmentos de memoria una vez copiados todos
     for (int i = 0; i < list_size(proc->tabla_segmentos); i++) {
         t_segmento* seg = list_get(proc->tabla_segmentos, i);
 
@@ -863,7 +833,6 @@ void op_suspender_proceso(int socket_cliente, t_paquete* paquete){
         memoria_libre_total += tamanio_liberado;
     }
 
-    // Vaciar la tabla de segmentos del proceso (ya estan en SWAP)
     list_destroy_and_destroy_elements(proc->tabla_segmentos, free);
     proc->tabla_segmentos = list_create();
 
@@ -886,7 +855,7 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
     offset += sizeof(uint32_t);
 
     pthread_mutex_lock(&mutex_memoria);
-    pthread_mutex_lock(&mutex_procesos);                //CAPAZ CONVIENE ACHICAR SECCION CRITICA, ES IMPORTANTE ESO
+    pthread_mutex_lock(&mutex_procesos);         
 
     t_proceso_km* proc = buscar_proceso(pid);
     if (!proc) {
@@ -899,7 +868,6 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
         return;
     }
 
-    // Buscar todos los segmentos del proceso en tabla_swap
     pthread_mutex_lock(&mutex_swap);
     t_list* segs_swap_proceso = list_create();
     for (int i = 0; i < list_size(tabla_swap); i++) {
@@ -910,8 +878,7 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
     }
     pthread_mutex_unlock(&mutex_swap);
 
-    // Verificar y reservar huecos para todos los segmentos
-    t_list* huecos_reservados = list_create(); // lista de t_hueco* ya asignados
+    t_list* huecos_reservados = list_create(); 
     bool hay_espacio = true;
 
     pthread_mutex_lock(&mutex_huecos);
@@ -924,13 +891,10 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
             break;
         }
 
-        // Reservar el hueco: crear uno nuevo con lo que se va a usar
-        // y actualizar el hueco original
         t_hueco* hueco_reservado = malloc(sizeof(t_hueco));
         hueco_reservado->base    = hueco->base;
         hueco_reservado->tamanio = seg_swap->tamanio;
 
-        // Reducir o eliminar el hueco original
         hueco->base    += seg_swap->tamanio;
         hueco->tamanio -= seg_swap->tamanio;
         if (hueco->tamanio == 0) {
@@ -942,7 +906,7 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
     }
 
     if (!hay_espacio) {
-        // Devolver todos los huecos reservados a la tabla
+        
         for (int i = 0; i < list_size(huecos_reservados); i++) {
             t_hueco* h = list_get(huecos_reservados, i);
             list_add(tabla_huecos, h);
@@ -964,11 +928,9 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
 
     pthread_mutex_unlock(&mutex_huecos);
 
-    // Restaurar cada segmento
     for (int i = 0; i < list_size(segs_swap_proceso); i++){
         t_segmento_swap* seg_swap = list_get(segs_swap_proceso, i);
 
-        // Leer todos los bloques del segmento desde SWAP
         void* buffer = calloc(1, seg_swap->tamanio);
         uint32_t bytes_leidos = 0;
 
@@ -1008,7 +970,6 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
                 return;
             }
 
-            // Calcular cuántos bytes van en este bloque
             uint32_t bytes_en_bloque = (seg_swap->tamanio - bytes_leidos < swap_block_size)
                                         ? seg_swap->tamanio - bytes_leidos
                                         : swap_block_size;
@@ -1018,7 +979,6 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
             bytes_leidos += bytes_en_bloque;
         }
 
-        //Usar huecos previamente reservados
         t_hueco* hueco_reservado = list_remove(huecos_reservados, 0);
 
         t_segmento* seg = malloc(sizeof(t_segmento));
@@ -1026,7 +986,6 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
         seg->base        = hueco_reservado->base;
         seg->limite      = seg_swap->tamanio;
 
-        // Escribir el segmento en memoria principal
         if (!escribir_en_memoria(seg->base, buffer, seg->limite)) {
             free(buffer);
             free(seg);
@@ -1059,11 +1018,9 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
         free(buffer);
         free(hueco_reservado);
 
-        // Agregar el segmento a la tabla del proceso
         list_add(proc->tabla_segmentos, seg);
         memoria_libre_total -= seg->limite;
 
-        // Liberar los bloques de SWAP
         pthread_mutex_lock(&mutex_bloques_swap);
         while (list_size(seg_swap->bloques) > 0) {
             uint32_t* nro_bloque = list_remove(seg_swap->bloques, 0);
@@ -1071,7 +1028,6 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
         }
         pthread_mutex_unlock(&mutex_bloques_swap);
 
-        // Eliminar de tabla_swap
         pthread_mutex_lock(&mutex_swap);
         list_remove_element(tabla_swap, seg_swap);
         list_destroy(seg_swap->bloques);

@@ -4,15 +4,15 @@
 #include <utils/utils.h>
 
 extern t_log* logger;
-extern char*   path_pseudocodigos;
-extern int     instruction_delay_ms;
+extern char* path_pseudocodigos;
+extern int  instruction_delay_ms;
 extern uint32_t segment_max_size;
-extern char*            log_level_str;
+extern char*  log_level_str;
 
 // Memoria global
 extern uint32_t memoria_total;
 extern uint32_t memoria_libre_total;
-extern uint32_t proxima_base_global; //donde comienza el proximo stick cuando se conecta
+extern uint32_t proxima_base_global; 
 
 // Procesos
 extern t_list* lista_procesos;
@@ -20,7 +20,7 @@ extern pthread_mutex_t mutex_procesos;
 
 // Memory sticks
 extern t_list* lista_memory_sticks;
-extern pthread_mutex_t mutex_memory_sticks;     //TENGO QUE PONERLES EXTERN A ESTAS VARIABLES Y DECLARARLAS AFUERA DEL MAIN DE KERNELMEMORY.C? o ASI ESTA BIEN???
+extern pthread_mutex_t mutex_memory_sticks;     
 
 // Huecos libres
 extern t_list* tabla_huecos;
@@ -29,40 +29,40 @@ extern pthread_mutex_t mutex_huecos;
 extern int socket_kernel_scheduler;
 extern pthread_mutex_t mutex_socket_ks;
 
-extern pthread_mutex_t mutex_memoria; // protege memoria_libre_total y operaciones
+extern pthread_mutex_t mutex_memoria; 
 
-extern int             compaction_delay_ms;
+extern int compaction_delay_ms;
 
 extern char* allocation_strategy;
-extern t_list*          lista_sockets_cpu;
+extern t_list* lista_sockets_cpu;
 extern pthread_mutex_t  mutex_sockets_cpu;
 
 
-extern t_list*          tabla_swap;
+extern t_list* tabla_swap;
 extern pthread_mutex_t  mutex_swap;
-extern int              socket_swap;
-extern uint32_t         swap_block_size;
-extern uint32_t         swap_total_size;
-extern t_list*          lista_bloques_libres_swap; // lista de uint32_t*
+extern int socket_swap;
+extern uint32_t swap_block_size;
+extern uint32_t swap_total_size;
+extern t_list* lista_bloques_libres_swap;
 extern pthread_mutex_t  mutex_bloques_swap;
 extern pthread_mutex_t mutex_socket_swap;
 
 typedef struct {
-    uint32_t          PID;
+    uint32_t PID;
     t_registros registros;
-    t_list*       tabla_segmentos;  // lista de t_segmento
-    t_list*       instrucciones;    // lista de strings (char*)
+    t_list* tabla_segmentos; 
+    t_list* instrucciones; 
 } t_proceso_km;
 
 typedef struct {
     uint32_t pid;
     uint32_t id_segmento;
     uint32_t tamanio;
-    t_list*  bloques; // lista de uint32_t*
+    t_list*  bloques; 
 } t_segmento_swap;
 
 
-// Hueco libre en memoria global
+
 typedef struct {
     uint32_t base;
     uint32_t tamanio;
