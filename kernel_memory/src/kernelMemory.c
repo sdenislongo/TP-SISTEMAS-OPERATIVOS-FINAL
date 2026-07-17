@@ -209,7 +209,7 @@ void atender_kernel_scheduler(int socket_cliente) {
         t_paquete* paquete = recibir_paquete(socket_cliente);
         if (!paquete) {
             log_warning(logger, "Kernel Scheduler desconectado");
-            break;
+            exit(1);
         }
 
         switch (paquete->codigo_operacion) {
@@ -368,7 +368,7 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* 
             free(ms);
             break;
         }
-        usleep(1000);
+        usleep(3000);
     }
 
 }

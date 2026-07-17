@@ -26,7 +26,7 @@ segfaultcheck* mmu(uint32_t dir_logica, uint32_t bytes){
     if (desplazamiento_segmento >= segmento->limite || bytes > segmento->limite - desplazamiento_segmento) {
         char strsegfault[70];
         snprintf(strsegfault, sizeof(strsegfault),
-                 "Acceso fuera del limite en %u", dir_fisica + bytes);
+                 "Acceso fuera del limite en %u", dir_fisica + bytes - 1);
         segfault(strsegfault);
         returnvalue->hubo_segfault = true;
     }
