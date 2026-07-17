@@ -2,7 +2,7 @@
 
 bool handshake_cliente(int socket_cliente, op_code codigo_modulo){
 
-    size_t bytes; 
+
     int32_t result;
 
     if (send_all(socket_cliente, &codigo_modulo, sizeof(int32_t)) <= 0) {
@@ -26,7 +26,6 @@ bool handshake_cliente(int socket_cliente, op_code codigo_modulo){
 
 int handshake_servidor(int socket_servidor){
 
-    size_t bytes; //Falta añadir casos de error
 
     int32_t handshake;
     const int32_t handshake_ok = HANDSHAKE_OK;
