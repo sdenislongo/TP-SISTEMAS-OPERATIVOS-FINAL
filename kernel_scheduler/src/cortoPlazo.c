@@ -260,6 +260,7 @@ void iniciar_quantum_rr(t_pcb* proceso)
     log_debug(logger, "Quantum RR iniciado para PID %u", proceso->PID);
 }
 
+//Hilo que controla el quantum de un proceso en RR, cuando se cumple el quantum, desalojamos al proceso si sigue en exec
 void* controlar_quantum_rr(void* arg)
 {
     t_quantum_rr* args = (t_quantum_rr*) arg;
@@ -270,7 +271,8 @@ void* controlar_quantum_rr(void* arg)
     pthread_mutex_lock(&mutex_exec);
 
     t_pcb* proceso_actual_pcb = NULL;
-    
+
+    //Recorre la lista exec para encontrar el proceso que corresponde al PID y socket de CPU del hilo de control de quantum
     for (int i = 0; i < list_size(lista_exec); i++) {
         t_pcb* p = list_get(lista_exec, i);
         if (p->PID == args->pid && p->socket_cpu == args->socket_cpu && p->estado == ESTADO_EXEC) {
@@ -289,7 +291,7 @@ void* controlar_quantum_rr(void* arg)
     free(args);
     return NULL;
 }
-//controlamos el quantum
+
 bool proceso_sigue_en_exec(uint32_t pid, int socket_cpu)
 {
     //validamos que el proceso siga en exec después de que se cumpla el quantum
