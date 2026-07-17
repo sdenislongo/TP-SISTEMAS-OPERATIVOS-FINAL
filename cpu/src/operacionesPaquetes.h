@@ -41,7 +41,7 @@ void* recibir_interrupts(void* puntero_kernel_scheduler);
 
 void enviar_acknowledgement();
 
-void check_interrupts();
+bool check_interrupts();
 
 void atender_interrupts(t_paquete* paquete_interrupt);
 

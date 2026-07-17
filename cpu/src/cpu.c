@@ -358,6 +358,9 @@ int main(int argc, char* argv[]) {
     char* opcode_string;
 
     while (1){
+        
+        if (check_interrupts()) continue;
+
         if(!desalojada){
         instruccion_string = fetch();
         log_info(logger, "## PID: %u - FETCH - Program Counter: %u", PID, registros->PC);
@@ -369,7 +372,6 @@ int main(int argc, char* argv[]) {
         if (instruccion_siguiente->puedofreear1 == true) free(instruccion_siguiente->valor1);
         if (instruccion_siguiente->puedofreear2 == true) free(instruccion_siguiente->valor2);
         }
-        check_interrupts();
     }
 
     log_destroy(logger);

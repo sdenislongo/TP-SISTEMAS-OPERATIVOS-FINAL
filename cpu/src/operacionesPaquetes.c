@@ -115,16 +115,23 @@ void* recibir_interrupts(void* puntero_kernel_scheduler){
    
 }
 
-void check_interrupts(){
+bool check_interrupts(){
+
     if (desalojada) sem_wait(&semaforo_interrupciones);
-    while(!queue_is_empty(cola_interrupts)){
-        if (!desalojada) sem_wait(&semaforo_interrupciones);
-        pthread_mutex_lock(&mutex_cola_interrupts);
-        t_paquete* paquete_interrupt = queue_pop(cola_interrupts);
+
+    pthread_mutex_lock(&mutex_cola_interrupts);
+
+    if (queue_is_empty(cola_interrupts)){
         pthread_mutex_unlock(&mutex_cola_interrupts);
-        atender_interrupts(paquete_interrupt);
-        if (desalojada && !queue_is_empty(cola_interrupts)) sem_wait(&semaforo_interrupciones);
+        return false;
     }
+    
+    t_paquete* paquete_interrupt = queue_pop(cola_interrupts);
+    pthread_mutex_unlock(&mutex_cola_interrupts);
+    if (!desalojada) sem_wait(&semaforo_interrupciones);
+    atender_interrupts(paquete_interrupt);
+    return true;
+    
 }
 
 void atender_interrupts(t_paquete* paquete_interrupt){
