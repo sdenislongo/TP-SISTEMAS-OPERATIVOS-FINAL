@@ -215,6 +215,7 @@ int buscar_cpu_victima(t_pcb* proceso_nuevo){
         if (proceso_ejecutando->prioridad_actual > peor_prioridad) {
             peor_prioridad = proceso_ejecutando->prioridad_actual;
             socket_victima = proceso_ejecutando->socket_cpu; // O como sea que obtengas su socket
+            //Elige al cpu que ejecute el proceso con la peor prioridad
         }
     }
 
