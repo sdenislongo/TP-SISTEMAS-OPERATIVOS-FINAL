@@ -215,7 +215,6 @@ void cambiar_de_cola_ready(t_pcb* proceso){
     pthread_mutex_lock(&mutex_ready);
 
     for(int prio = 0; prio < cantidad_colas_ready; prio++){ // Reviso cola por cola
-        t_queue* cola_final = queue_create();
         int tamanio_cola = queue_size(cola_ready[prio]);
 
         for(int i = 0; i < tamanio_cola; i++){ // Reviso todos los procesos de la cola

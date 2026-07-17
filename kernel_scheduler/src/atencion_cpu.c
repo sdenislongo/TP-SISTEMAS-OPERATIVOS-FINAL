@@ -12,6 +12,24 @@ t_queue* cola_cpus_libres;
 sem_t sem_cpus_libres; 
 pthread_mutex_t mutex_cpus_libres;
 
+/* La CPU de 'socket_cpu' mandó algo, cedió por lo que dejó de ejecutar). La marco quieta
+y, si esta compactando, confirmo la compactacion aca, antes de procesar el
+paquete (que podría trabarse hablando con Kernel Memory). */
+static void marcar_cpu_quieta_y_confirmar(int socket_cpu){
+    pthread_mutex_lock(&mutex_exec);
+    for (int i = 0; i < list_size(lista_exec); i++) {
+        t_pcb* p = list_get(lista_exec, i);
+        if (p->socket_cpu == socket_cpu) {
+            p->cpu_quieta = true;
+            bool debia = tomar_ack_compactacion_pendiente(p);   // compare-and-clear
+            pthread_mutex_unlock(&mutex_exec);
+            if (debia) sem_post(&sem_ack_compactacion);
+            return;
+        }
+    }
+    pthread_mutex_unlock(&mutex_exec);
+}
+
 int atender_CPU(int32_t id_cpu, int socket_cpu){
     agregar_cpu_libre(socket_cpu);
 
@@ -502,7 +520,7 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
     if(proceso_desbloqueado != NULL){ 
-        pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
+        pthread_mutex_lock(&mutex_lista_pseudo_mutex);
         setear_herencia_de_prioridades(mutex, proceso_desbloqueado);
         pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
         finalizar_bloqueo_proceso(proceso_desbloqueado); 
@@ -622,20 +640,3 @@ bool tomar_ack_compactacion_pendiente(t_pcb* proceso){
     return false;
 }
 
-/* La CPU de 'socket_cpu' mandó algo, cedió por lo que dejó de ejecutar). La marco quieta
-y, si esta compactando, confirmo la compactacion aca, antes de procesar el
-paquete (que podría trabarse hablando con Kernel Memory). */
-static void marcar_cpu_quieta_y_confirmar(int socket_cpu){
-    pthread_mutex_lock(&mutex_exec);
-    for (int i = 0; i < list_size(lista_exec); i++) {
-        t_pcb* p = list_get(lista_exec, i);
-        if (p->socket_cpu == socket_cpu) {
-            p->cpu_quieta = true;
-            bool debia = tomar_ack_compactacion_pendiente(p);   // compare-and-clear
-            pthread_mutex_unlock(&mutex_exec);
-            if (debia) sem_post(&sem_ack_compactacion);
-            return;
-        }
-    }
-    pthread_mutex_unlock(&mutex_exec);
-}
