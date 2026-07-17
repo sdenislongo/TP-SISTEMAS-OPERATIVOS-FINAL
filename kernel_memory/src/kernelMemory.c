@@ -35,7 +35,7 @@ pthread_mutex_t mutex_socket_swap;
 
 
 int main(int argc, char* argv[]) {
-    //saludar("kernel_memory");
+
     if (argc < 2) {
         printf("Uso: ./bin/kernel_memory [Archivo Config]\n");
         return EXIT_FAILURE;
@@ -51,7 +51,6 @@ int main(int argc, char* argv[]) {
 
     log_level_str = config_get_string_value(config, "LOG_LEVEL");
 
-    //Iniciamos el logger
     logger = log_create("kernel_memory.log", "KERNEL_MEMORY", true, log_level_from_string(log_level_str));
       if (logger == NULL) {
         printf("No se pudo crear el logger\n");
@@ -116,7 +115,6 @@ int main(int argc, char* argv[]) {
 
     while(1){
         int socket_cliente = esperar_cliente(socket_servidor);
-        // Por cada cliente crear un hilo
 
         int* socket_puntero = malloc(sizeof(int));
         *socket_puntero = socket_cliente;
@@ -218,11 +216,11 @@ void atender_kernel_scheduler(int socket_cliente) {
             case CREAR_PROCESO: op_crear_proceso(socket_cliente, paquete); break;
             case LECTURA_STDOUT: op_leer_memoria(socket_cliente, paquete);      break;
             case ESCRITURA_STDIN:  op_escribir_memoria(socket_cliente, paquete);  break;
-            case MEM_ALLOC: op_mem_alloc(socket_cliente, paquete); break; //Nuevo segmento
-            case MEM_FREE: op_mem_free(socket_cliente, paquete); break; //Eliminación de un segmento
+            case MEM_ALLOC: op_mem_alloc(socket_cliente, paquete); break;
+            case MEM_FREE: op_mem_free(socket_cliente, paquete); break; 
             case FINALIZAR_PROCESO: op_finalizar_proceso(socket_cliente, paquete); break;
             case SUSPENDER_PROCESO: op_suspender_proceso(socket_cliente, paquete); break;
-            case DES_SUSPENDER_PROCESO: op_des_suspender_proceso(socket_cliente, paquete); break;//Para mas adelante
+            case DES_SUSPENDER_PROCESO: op_des_suspender_proceso(socket_cliente, paquete); break;
             default:
                 log_warning(logger, "Operación desconocida del KS: %d", paquete->codigo_operacion);
                 break;
@@ -235,20 +233,17 @@ void atender_kernel_scheduler(int socket_cliente) {
 
 void atender_cpu(int socket_cliente, int32_t id_cpu) {
 
-     // Registrar el socket de esta CPU
     int* sock_ptr = malloc(sizeof(int));
     *sock_ptr = socket_cliente;
     pthread_mutex_lock(&mutex_sockets_cpu);
     list_add(lista_sockets_cpu, sock_ptr);
     pthread_mutex_unlock(&mutex_sockets_cpu);
 
-    // Mandar segment_max_size
     t_paquete* config_paquete = crear_paquete(TAM_MAX);
     agregar_a_paquete(config_paquete, &segment_max_size, sizeof(uint32_t));
     enviar_paquete(config_paquete, socket_cliente);
     eliminar_paquete(config_paquete);
 
-    // Mandar lista de MS actual
     enviar_lista_ms(socket_cliente);
 
     while (1) {
@@ -270,7 +265,6 @@ void atender_cpu(int socket_cliente, int32_t id_cpu) {
         eliminar_paquete(paquete);
     }
 
-    // Al desconectarse, sacar el socket de la lista
     pthread_mutex_lock(&mutex_sockets_cpu);
     list_remove_element(lista_sockets_cpu, sock_ptr);
     free(sock_ptr);
@@ -293,8 +287,6 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* 
     ms->ip = ip;
     ms->puerto = puerto;
 
-    //Fijarse si esta bien esto del ip y puerto
-
     list_add(lista_memory_sticks, ms);
 
     proxima_base_global += tamanio;
@@ -304,8 +296,6 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* 
     memoria_libre_total += tamanio;
 
     pthread_mutex_unlock(&mutex_memory_sticks);
-
-    // Nuevo hueco libre generado por el stick
 
     t_hueco* hueco = malloc(sizeof(t_hueco));
 
@@ -324,7 +314,6 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* 
 
     log_info(logger, "## Memory Stick de %u bytes Conectada", ms->tamanio);
 
-    // Avisar al Kernel Scheduler que hay más memoria disponible
     pthread_mutex_lock(&mutex_socket_ks);
     t_paquete* aviso = crear_paquete(NUEVA_MEMORIA);
     agregar_a_paquete(aviso, &ms->tamanio, sizeof(uint32_t));
@@ -334,7 +323,6 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* 
     eliminar_paquete(aviso);
     pthread_mutex_unlock(&mutex_socket_ks);
 
-    // Notificar a todas las CPUs el nuevo MS
     pthread_mutex_lock(&mutex_sockets_cpu);
     for (int i = 0; i < list_size(lista_sockets_cpu); i++) {
         int* socket_cpu = list_get(lista_sockets_cpu, i);
@@ -365,8 +353,6 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* 
 
             log_warning(logger, "Memory Stick %d desconectado - memoria corrupta", ms->id);
 
-            // Avisar al Kernel Scheduler que la memoria quedó corrupta
-
             pthread_mutex_lock(&mutex_memory_sticks);
             list_remove_element(lista_memory_sticks, ms);
             pthread_mutex_unlock(&mutex_memory_sticks);
@@ -391,7 +377,6 @@ void atender_memory_stick(int socket_cliente, uint32_t tamanio, char* ip, char* 
 
 void atender_swap(int socket_cliente) {
 
-    // Recibir block_size y swap_file_size del SWAP
     t_paquete* paquete = recibir_paquete(socket_cliente);
     if (!paquete) {
         log_error(logger, "Error al recibir info del SWAP");
@@ -405,11 +390,8 @@ void atender_swap(int socket_cliente) {
     memcpy(&swap_total_size, paquete->buffer->stream + offset, sizeof(uint32_t));
     eliminar_paquete(paquete);
 
-    // Guardar socket del SWAP
     socket_swap = socket_cliente;
 
-
-    // Inicializar lista de bloques libres
     uint32_t cant_bloques = swap_total_size / swap_block_size;
     pthread_mutex_lock(&mutex_bloques_swap);
     for (int i = 0; i < cant_bloques; i++) {

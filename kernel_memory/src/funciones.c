@@ -127,7 +127,7 @@ t_hueco* buscar_hueco(uint32_t tamanio) {
 
     for (int i = 0; i < list_size(tabla_huecos); i++) {
         t_hueco* h = list_get(tabla_huecos, i);
-        if (h->tamanio < tamanio) continue;  //Continue salta a la siguiente iteración
+        if (h->tamanio < tamanio) continue;  
 
         if (!elegido) {
             elegido = h;
@@ -135,12 +135,12 @@ t_hueco* buscar_hueco(uint32_t tamanio) {
         }
 
         if (strcmp(allocation_strategy, "BEST") == 0) {
-            // Best Fit: el más chico que entre
+
             if (h->tamanio < elegido->tamanio){
                 elegido = h;
             }
         } else {
-            // Worst Fit: el más grande
+            
             if (h->tamanio > elegido->tamanio){
                 elegido = h;
             }
@@ -173,7 +173,6 @@ bool compactar_memoria() {
     pthread_mutex_lock(&mutex_procesos);
     pthread_mutex_lock(&mutex_huecos);
 
-    // Primero recolecto todos los segmentos de todos los procesos
     t_list* todos_los_segmentos = list_create();
     for (int i = 0; i < list_size(lista_procesos); i++) {
         t_proceso_km* proc = list_get(lista_procesos, i);
@@ -182,10 +181,8 @@ bool compactar_memoria() {
         }
     }
 
-    // Ordenar por base de menor a mayor
     list_sort(todos_los_segmentos, (void*)comparar_base);
 
-    // Ahora compactar en orden correcto
     for (int i = 0; i < list_size(todos_los_segmentos); i++) {
         t_segmento* seg = list_get(todos_los_segmentos, i);
         if (seg->base != cursor) {
@@ -201,9 +198,8 @@ bool compactar_memoria() {
         cursor += seg->limite;
     }
 
-    list_destroy(todos_los_segmentos); // solo destruir la lista, no los elementos
+    list_destroy(todos_los_segmentos); 
 
-    // Reconstruir tabla de huecos
     list_destroy_and_destroy_elements(tabla_huecos, free);
     tabla_huecos = list_create();
 
@@ -219,9 +215,8 @@ bool compactar_memoria() {
 }
 
 
-// Mueve datos de una base a otra en los Memory Sticks
 bool mover_segmento(uint32_t base_origen, uint32_t base_destino, uint32_t tamanio) {
-    // Leer del origen
+    
     void* buffer = leer_de_memoria(base_origen, tamanio);
 
     if (!buffer){
@@ -229,7 +224,6 @@ bool mover_segmento(uint32_t base_origen, uint32_t base_destino, uint32_t tamani
         return false;
     }
 
-    // Escribir en el destino
     if (!escribir_en_memoria(base_destino, buffer, tamanio)) {
         log_error(logger, "Error al escribir segmento en base %u", base_destino);
         free(buffer);
@@ -241,7 +235,6 @@ bool mover_segmento(uint32_t base_origen, uint32_t base_destino, uint32_t tamani
 }
 
 
-// Devuelve el Memory Stick al que pertenece una dirección física global
 t_memory_stick* buscar_memory_stick(uint32_t dir_fisica_global) {
     for (int i = 0; i < list_size(lista_memory_sticks); i++) {
 
@@ -257,7 +250,7 @@ t_memory_stick* buscar_memory_stick(uint32_t dir_fisica_global) {
     return NULL;
 }
 
-t_segmento* buscar_segmento(t_proceso_km* proc, uint32_t dir_fisica){   //Para op_leer_memoria y op_ecribir_memoria
+t_segmento* buscar_segmento(t_proceso_km* proc, uint32_t dir_fisica){  
     for(int i = 0; i < list_size(proc->tabla_segmentos); i++){
         t_segmento* seg = list_get(proc->tabla_segmentos, i);
 
@@ -298,21 +291,17 @@ void* leer_de_memoria(uint32_t base_global, uint32_t tamanio) {
 
         pthread_mutex_unlock(&mutex_memory_sticks);
 
-        // Dirección local dentro del MS
         uint32_t dir_local = dir_actual - base_ms;
 
-        // Cuántos bytes puedo leer de este MS sin pasarme
         uint32_t bytes_disponibles = tamanio_ms - dir_local;
         uint32_t bytes_a_leer = (tamanio - bytes_leidos < bytes_disponibles) ? tamanio - bytes_leidos : bytes_disponibles;
 
-        // Mandar pedido de lectura al MS
         t_paquete* pedido = crear_paquete(LEER_MS);
         agregar_a_paquete(pedido, &dir_local,    sizeof(uint32_t));
         agregar_a_paquete(pedido, &bytes_a_leer, sizeof(uint32_t));
         enviar_paquete(pedido, socket_ms);
         eliminar_paquete(pedido);
 
-        // Recibir respuesta
         t_paquete* respuesta = recibir_paquete(socket_ms);
         if (!respuesta || respuesta->codigo_operacion != MEMORIA_OK) {
             log_error(logger, "Error al leer del Memory Stick %d", id_ms);
@@ -368,7 +357,6 @@ bool escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
                                     ? tamanio - bytes_escritos
                                     : bytes_disponibles;
 
-        // Mandar pedido de escritura al MS
         t_paquete* pedido = crear_paquete(ESCRIBIR_MS);
         agregar_a_paquete(pedido, &dir_local,       sizeof(uint32_t));
         agregar_a_paquete(pedido, &bytes_a_escribir, sizeof(uint32_t));
@@ -376,7 +364,6 @@ bool escribir_en_memoria(uint32_t base_destino, void* datos, uint32_t tamanio) {
         enviar_paquete(pedido, socket_ms);
         eliminar_paquete(pedido);
 
-        // Recibir confirmación
         t_paquete* respuesta = recibir_paquete(socket_ms);
         if (!respuesta || respuesta->codigo_operacion != MEMORIA_OK) {
             log_error(logger, "Error al escribir en Memory Stick %d", id_ms);
