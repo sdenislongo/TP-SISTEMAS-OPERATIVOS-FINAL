@@ -98,9 +98,10 @@ void actualizar_contexto(t_paquete* elcontexto){
 }
 
 void* recibir_interrupts(void* puntero_kernel_scheduler){
-    int conexion_kernel_scheduler = *(int*) puntero_kernel_scheduler;
+    int socket_ks = *(int*) puntero_kernel_scheduler;
+    free(puntero_kernel_scheduler);
     while(1){
-   t_paquete* interrupcion = recibir_paquete(conexion_kernel_scheduler);
+   t_paquete* interrupcion = recibir_paquete(socket_ks);
    if (interrupcion == NULL){
         log_error(logger, "Se cayó Kernel Scheduler");
         return NULL;
@@ -115,12 +116,14 @@ void* recibir_interrupts(void* puntero_kernel_scheduler){
 }
 
 void check_interrupts(){
+    if (desalojada) sem_wait(&semaforo_interrupciones);
     while(!queue_is_empty(cola_interrupts)){
         if (!desalojada) sem_wait(&semaforo_interrupciones);
         pthread_mutex_lock(&mutex_cola_interrupts);
         t_paquete* paquete_interrupt = queue_pop(cola_interrupts);
         pthread_mutex_unlock(&mutex_cola_interrupts);
         atender_interrupts(paquete_interrupt);
+        if (desalojada && !queue_is_empty(cola_interrupts)) sem_wait(&semaforo_interrupciones);
     }
 }
 
@@ -173,8 +176,10 @@ void recibir_tam_max_seg(){
 
 
 void* atender_paquetes_km(void* puntero_kernel_memory){
+    int socket_km = *(int*)puntero_kernel_memory;
+    free(puntero_kernel_memory);
     while(1){
-    t_paquete* paquete_km = recibir_paquete(*(int*)puntero_kernel_memory);
+    t_paquete* paquete_km = recibir_paquete(socket_km);
     if (paquete_km == NULL){
         log_error(logger, "Se cayo Kernel Memory");
         return NULL;

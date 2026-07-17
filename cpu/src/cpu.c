@@ -369,9 +369,6 @@ int main(int argc, char* argv[]) {
         if (instruccion_siguiente->puedofreear1 == true) free(instruccion_siguiente->valor1);
         if (instruccion_siguiente->puedofreear2 == true) free(instruccion_siguiente->valor2);
         }
-        if(desalojada){
-            sem_wait(&semaforo_interrupciones);
-        }
         check_interrupts();
     }
 

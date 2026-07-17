@@ -260,8 +260,8 @@ bool mov_out(void *reg, size_t size){
 
 
 bool copy_mem(void *reg, size_t size){
-    segfaultcheck* dir_fisica_leer;
-    segfaultcheck* dir_fisica_escribir;
+    segfaultcheck* dir_fisica_leer = NULL;
+    segfaultcheck* dir_fisica_escribir = NULL;
     switch(size){
 
         case 1:{
