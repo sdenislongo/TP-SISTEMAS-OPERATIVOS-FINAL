@@ -34,9 +34,11 @@ struct t_pcb{
     size_t tamanio_path;                         // Tamaño del path del proceso
     pthread_mutex_t mutex_estado;                // Mutex para proteger el acceso al estado del proceso
     uint64_t instante_suspendido_ms;             // Timestamp de cuando entro a SUSP. BLOCK, para desempate en mediano plazo
+
     bool desalojo_en_curso;                      // false en crear_pcb
     bool desalojo_por_compactacion;              // false en crear_pcb
     bool requiere_replanificar;                  // true en crear_pcb
+    bool cpu_quieta;                             // true en crear_pcb
 };
 
 typedef struct {

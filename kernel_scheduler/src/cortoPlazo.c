@@ -335,7 +335,8 @@ void desalojar_toda_cpu(t_pcb* proceso_solicitante){
             continue;
         }
 
-        if (proceso == proceso_solicitante) continue;
+        if (proceso == proceso_solicitante) continue;   // Es el proceso que llamo al MEM_ALLOC, no lo espero.
+        if (proceso->cpu_quieta) continue;              // Ya cedio, no esta ejecutando, no espero su confirmacion.
 
         proceso->desalojo_por_compactacion = true;
         list_add(victimas,proceso);

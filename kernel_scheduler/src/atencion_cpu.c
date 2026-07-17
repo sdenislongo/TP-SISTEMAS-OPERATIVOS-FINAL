@@ -30,6 +30,11 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
             break;
         }
 
+        // Cuando la cpu te manda cualquier cosa, esta detiene su ejecucion por esos instantes
+        // Ademas aca confirmo la compactacion, entonces si la cpu justo me mando alguna syscall de mem_free o o lo que sea
+        // se traba la ejecucion y no permite que lo haga para que pueda compactar
+        marcar_cpu_quieta_y_confirmar(socket_cpu); 
+
         op_code tipo_syscall = syscall->codigo_operacion;
 
         void* stream = syscall->buffer->stream;
@@ -335,7 +340,7 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
             desalojar_toda_cpu(proceso_solicitante);
 
             t_paquete* paquete_cpus_desalojadas = crear_paquete(CPUS_DESALOJADAS);
-            t_paquete* respuesta_km_compactacion = enviar_y_esperar_km(paquete_cpus_desalojadas);
+            t_paquete* respuesta_km_compactacion = enviar_cpus_desalojadas_y_esperar(paquete_cpus_desalojadas);
 
             if(respuesta_km_compactacion->codigo_operacion == MEMORIA_OK){
                 // Devolvemos el permiso: corto plazo puede volver a planificar
@@ -529,6 +534,8 @@ void setear_herencia_de_prioridades(pseudo_mutex_t* mutex, t_pcb* proceso){
 }
 
 void quitear_herencia_de_prioridades(t_pcb* proceso){
+    uint32_t prioridad_anterior = proceso->prioridad_actual;
+    
     if(proceso->prioridad_actual != proceso->prioridad_original) proceso->prioridad_actual = proceso->prioridad_original;
 
     pthread_mutex_lock(&mutex_lista_pseudo_mutex); //Activar mutex
@@ -552,6 +559,11 @@ void quitear_herencia_de_prioridades(t_pcb* proceso){
 
     if(proceso->prioridad_actual > mejor_prioridad_pendiente) proceso->prioridad_actual = mejor_prioridad_pendiente;
     list_destroy(lista_pseudo_mutex_con_mi_proceso);
+
+    if(proceso->prioridad_actual != prioridad_anterior){
+        log_info(logger, "## %u Cambio de prioridad: %u - %u", proceso->PID, prioridad_anterior, proceso->prioridad_actual);
+    }
+
 }
 
 void agregar_cpu_libre(int socket_cpu){
@@ -608,4 +620,22 @@ bool tomar_ack_compactacion_pendiente(t_pcb* proceso){
         return true;
     }
     return false;
+}
+
+/* La CPU de 'socket_cpu' mandó algo, cedió por lo que dejó de ejecutar). La marco quieta
+y, si esta compactando, confirmo la compactacion aca, antes de procesar el
+paquete (que podría trabarse hablando con Kernel Memory). */
+static void marcar_cpu_quieta_y_confirmar(int socket_cpu){
+    pthread_mutex_lock(&mutex_exec);
+    for (int i = 0; i < list_size(lista_exec); i++) {
+        t_pcb* p = list_get(lista_exec, i);
+        if (p->socket_cpu == socket_cpu) {
+            p->cpu_quieta = true;
+            bool debia = tomar_ack_compactacion_pendiente(p);   // compare-and-clear
+            pthread_mutex_unlock(&mutex_exec);
+            if (debia) sem_post(&sem_ack_compactacion);
+            return;
+        }
+    }
+    pthread_mutex_unlock(&mutex_exec);
 }

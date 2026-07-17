@@ -404,6 +404,8 @@ void enviar_proceso_a_cpu(t_pcb* proceso, int socket_cpu)
         return;
     }
 
+    proceso->cpu_quieta = false;   // lo mando a la CPU, empieza a ejecutar
+
     //creamos el paquete para enviar el proceso a la CPU
     t_paquete* paquete = crear_paquete(EXEC_PROCESO);
 
