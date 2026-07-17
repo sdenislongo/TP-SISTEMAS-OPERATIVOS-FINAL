@@ -20,6 +20,7 @@ extern t_paquete* instruccion_fetch;
 extern sem_t semaforo_fetch;
 extern sem_t semaforo_pedir_contexto;
 extern sem_t semaforo_guardar_contexto;
+extern sem_t semaforo_interrupciones;
 extern bool desalojada;
 
 void desalojar_cpu();

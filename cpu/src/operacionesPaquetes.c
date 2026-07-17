@@ -109,12 +109,14 @@ void* recibir_interrupts(void* puntero_kernel_scheduler){
    pthread_mutex_lock(&mutex_cola_interrupts);
    queue_push(cola_interrupts, (void*)interrupcion);
    pthread_mutex_unlock(&mutex_cola_interrupts);
+   sem_post(&semaforo_interrupciones);
    }
    
 }
 
 void check_interrupts(){
     while(!queue_is_empty(cola_interrupts)){
+        if (!desalojada) sem_wait(&semaforo_interrupciones);
         pthread_mutex_lock(&mutex_cola_interrupts);
         t_paquete* paquete_interrupt = queue_pop(cola_interrupts);
         pthread_mutex_unlock(&mutex_cola_interrupts);
@@ -200,7 +202,7 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
             sem_post(&semaforo_guardar_contexto);
             break;
         case HANDSHAKE_FAIL:
-            log_error(logger, "Error al guardar contexto del PID %u", PID);
+            log_warning(logger, "No se guardo el contexto del PID %u porque ya habia finalizado", PID);
             sem_post(&semaforo_guardar_contexto);
             break;
         default:{

@@ -17,6 +17,7 @@ pthread_mutex_t mutex_estado_cpu;
 sem_t semaforo_fetch;
 sem_t semaforo_pedir_contexto;
 sem_t semaforo_guardar_contexto;
+sem_t semaforo_interrupciones;
 t_list* lista_de_segmentos;
 t_list* lista_de_memory_sticks; 
 uint32_t TAM_MAX_SEGMENTO;
@@ -333,6 +334,7 @@ int main(int argc, char* argv[]) {
         pthread_mutex_init(&mutex_lista_segmentos, NULL);
         pthread_mutex_init(&mutex_estado_cpu, NULL);
         sem_init(&semaforo_fetch, 0, 0);
+        sem_init(&semaforo_interrupciones, 0, 0);
         sem_init(&semaforo_pedir_contexto, 0, 0);
         sem_init(&semaforo_guardar_contexto, 0, 0);
 
@@ -366,6 +368,9 @@ int main(int argc, char* argv[]) {
         free(opcode_string);
         if (instruccion_siguiente->puedofreear1 == true) free(instruccion_siguiente->valor1);
         if (instruccion_siguiente->puedofreear2 == true) free(instruccion_siguiente->valor2);
+        }
+        if(desalojada){
+            sem_wait(&semaforo_interrupciones);
         }
         check_interrupts();
     }
