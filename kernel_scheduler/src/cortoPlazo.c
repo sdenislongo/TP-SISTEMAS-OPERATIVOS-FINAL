@@ -9,12 +9,12 @@ void* planificador_corto_plazo(void* arg)
     log_debug(logger, "Hilo de corto plazo iniciado");
 
     // El algoritmo se lee una vez al iniciar el hilo.
-    // Según el enunciado, no cambia durante la prueba.
     char* algoritmo = config_get_string_value(config, "PLANIFICATION_ALGORITHM");
 
     // Leo todo lo referente a CMN
     char** lista_algoritmos_CMN = NULL;
 
+    // Si el algoritmo es CMN, leo la lista de algoritmos de las colas
     if(strcmp(algoritmo, "CMN") == 0 ){
         lista_algoritmos_CMN = config_get_array_value(config, "QUEUES_ALGORITHMS");
     }
@@ -36,9 +36,7 @@ void* planificador_corto_plazo(void* arg)
             continue;
         }
 
-        // Tomamos el permiso de planificar: si hay una compactacion en curso,
-        // quien la inicio ya tomo este semaforo y nos quedamos esperando aca
-        // hasta que la libere al terminar.
+        // Semaforo para controlar el acceso a la planificacion, si hay compactacion espera hasta que termine
         sem_wait(&sem_puede_planificar);
 
         // Seleccionamos el próximo proceso según el algoritmo configurado.
@@ -70,7 +68,7 @@ bool planificar_FIFO(int socket_cpu, uint16_t prioridad, bool liberar_cpu){
 
     //si no hay procesos en ready, devolvemos la CPU libre y seguimos esperando
     if (proceso == NULL) {
-        log_warning(logger, "No se pudo planificar FIFO: no hay procesos en la cola de READY de prioridad %d", prioridad);
+        log_debug(logger, "No se pudo planificar FIFO: no hay procesos en la cola de READY de prioridad %d", prioridad);
         // Se devuelve solo si se lo permito con el booleano, el booleano es false cuando lo planifica CMN
         if(liberar_cpu){
             devolver_cpu_libre(socket_cpu);
@@ -272,6 +270,7 @@ void* controlar_quantum_rr(void* arg)
     pthread_mutex_lock(&mutex_exec);
 
     t_pcb* proceso_actual_pcb = NULL;
+    
     for (int i = 0; i < list_size(lista_exec); i++) {
         t_pcb* p = list_get(lista_exec, i);
         if (p->PID == args->pid && p->socket_cpu == args->socket_cpu && p->estado == ESTADO_EXEC) {
