@@ -261,7 +261,7 @@ t_pcb* sacar_de_ready(uint16_t prioridad)
     pthread_mutex_unlock(&mutex_ready);
 
     if (proceso == NULL) {
-        log_warning(logger, "Se intentó sacar de READY[%u], pero estaba vacía", prioridad);
+        log_debug(logger, "Se intentó sacar de READY[%u], pero estaba vacía", prioridad);
         return NULL;
     }
 
@@ -434,7 +434,7 @@ void pasar_exec_a_ready(t_pcb* proceso)
     pthread_mutex_unlock(&mutex_exec);
 
     if (!removido) {
-        log_warning(logger, "PID %u: ACK de desalojo tardío, proceso ya reencolado", proceso->PID);
+        log_debug(logger, "PID %u: ACK de desalojo tardío, proceso ya reencolado", proceso->PID);
         return;
     }
 

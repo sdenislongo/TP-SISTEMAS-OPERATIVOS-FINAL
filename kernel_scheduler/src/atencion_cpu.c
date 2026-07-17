@@ -37,13 +37,13 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
         t_paquete* syscall = recibir_paquete(socket_cpu);
 
         if (syscall == NULL) {
-            log_warning(logger, "CPU %d desconectada", id_cpu);
+            log_debug(logger, "CPU %d desconectada", id_cpu);
 
             t_pcb* proceso = buscar_pcb_por_socket_cpu(socket_cpu);
             if (proceso != NULL) {
                 int pid = proceso->PID;
                 finalizar_proceso(proceso, "DESCONEXION_CPU");
-                log_warning(logger, "## (%d) finalizado forzosamente por desconexión de CPU %d", pid, id_cpu);
+                log_debug(logger, "## (%d) finalizado forzosamente por desconexión de CPU %d", pid, id_cpu);
             }
             break;
         }
@@ -62,7 +62,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
         // Puede pasar legitimamente: un ACK de desalojo que llega tarde, cuando el proceso
         // ya salio de EXEC por una syscall (SLEEP, EXIT). Se ignora, no se corta la conexion.
         if(proceso_actual == NULL){
-            log_warning(logger, "No hay proceso ejecutando en CPU %d, se descarta el paquete", id_cpu);
+            log_debug(logger, "No hay proceso ejecutando en CPU %d, se descarta el paquete", id_cpu);
             eliminar_paquete(syscall);
             continue;
         }
@@ -235,12 +235,12 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
                 }
                 else{
-                    log_warning(logger, "ACK de desalojo obsoleto para CPU %d: PID %d ya no está ahí (ahora está %d)", id_cpu, pid, proceso_actual->PID);
+                    log_debug(logger, "ACK de desalojo obsoleto para CPU %d: PID %d ya no está ahí (ahora está %d)", id_cpu, pid, proceso_actual->PID);
                 }
                 break;
             }
             default:{
-                log_warning(logger, "SYSCALL no valida o CPU %d desconectada", id_cpu);
+                log_debug(logger, "SYSCALL no valida o CPU %d desconectada", id_cpu);
                 break;
             }
         
@@ -425,7 +425,7 @@ int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
 
 void atender_iniciar_proceso(t_pcb* proceso, char* path_instrucciones, uint32_t prioridad){
     if(crear_proceso(path_instrucciones, prioridad, socket_km_servidor)) return;
-    else log_warning(logger, "No se ha podido crear el proceso con path de instrucciones %s", path_instrucciones);
+    else log_debug(logger, "No se ha podido crear el proceso con path de instrucciones %s", path_instrucciones);
     
 }
 
@@ -434,7 +434,7 @@ void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){
     
     if(buscar_mutex(nombre_mutex) != NULL){
         pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
-        log_warning(logger, "Mutex %s ya existe", nombre_mutex);
+        log_debug(logger, "Mutex %s ya existe", nombre_mutex);
         return;
     }
     
@@ -458,7 +458,7 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
     pseudo_mutex_t* mutex = buscar_mutex(nombre_mutex);
     if(mutex == NULL){
         pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
-        log_warning(logger, "Mutex %s no existe", nombre_mutex);
+        log_debug(logger, "Mutex %s no existe", nombre_mutex);
         return;
     }
 
@@ -504,13 +504,13 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
     pseudo_mutex_t* mutex = buscar_mutex(nombre_mutex);
     if(mutex == NULL){
         pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
-        log_warning(logger, "Mutex %s no existe", nombre_mutex);
+        log_debug(logger, "Mutex %s no existe", nombre_mutex);
         return;
     }
 
     if(mutex->proceso_act != proceso){ // VERIFICO SI NO HUBO NINGUN ERROR Y UN PROCESO ENTRO A LA ZONA CRITICA SIN MI PERMISO UWU
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
-    log_warning(logger, "Proceso %d no es dueño del mutex %s", proceso->PID, nombre_mutex);
+    log_debug(logger, "Proceso %d no es dueño del mutex %s", proceso->PID, nombre_mutex);
     return;
     }
 

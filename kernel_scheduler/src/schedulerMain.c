@@ -173,7 +173,7 @@ void aceptar_cliente() {
         // Por cada cliente crear un hilo
 
         if (socket_cliente == -1) {
-            log_warning(logger, "Error al aceptar un cliente");
+            log_debug(logger, "Error al aceptar un cliente");
             continue;
         }
 
@@ -215,7 +215,7 @@ void* atender_cliente(void* socket_recibido) {
             break;
         }
         case -1:{
-            log_warning(logger, "Handshake inválido");
+            log_debug(logger, "Handshake inválido");
             break;
         }
     }

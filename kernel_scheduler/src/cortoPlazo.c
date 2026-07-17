@@ -32,7 +32,7 @@ void* planificador_corto_plazo(void* arg)
         int socket_cpu = obtener_cpu_libre();
 
         if (socket_cpu == -1) {
-            log_warning(logger, "No hay CPU libre aunque sem_cpus_libres fue liberado");
+            log_debug(logger, "No hay CPU libre aunque sem_cpus_libres fue liberado");
             continue;
         }
 
@@ -78,7 +78,7 @@ bool planificar_FIFO(int socket_cpu, uint16_t prioridad, bool liberar_cpu){
 
     //si no hay CPU libre, agregamos el proceso de nuevo a ready y seguimos esperando
     if (socket_cpu == -1) {
-        log_warning(logger, "No se pudo planificar FIFO: no hay CPU libre");
+        log_debug(logger, "No se pudo planificar FIFO: no hay CPU libre");
         agregar_ready(proceso);
         return false; 
     }
@@ -95,7 +95,7 @@ bool planificar_RR(int socket_cpu, uint16_t prioridad, bool liberar_cpu)
     t_pcb* proceso = sacar_de_ready(prioridad);
     
     if (proceso == NULL) {
-        log_warning(logger, "No se pudo planificar RR: no hay procesos en la cola de READY de prioridad %d", prioridad);
+        log_debug(logger, "No se pudo planificar RR: no hay procesos en la cola de READY de prioridad %d", prioridad);
         // Se devuelve solo si se lo permito con el booleano, el booleano es false cuando lo planifica CMN
         if(liberar_cpu){
             devolver_cpu_libre(socket_cpu);
@@ -104,7 +104,7 @@ bool planificar_RR(int socket_cpu, uint16_t prioridad, bool liberar_cpu)
     }
 
     if (socket_cpu == -1) {
-        log_warning(logger, "No se pudo planificar RR: no hay CPU libre");
+        log_debug(logger, "No se pudo planificar RR: no hay CPU libre");
         agregar_ready(proceso);
         return false;
     }

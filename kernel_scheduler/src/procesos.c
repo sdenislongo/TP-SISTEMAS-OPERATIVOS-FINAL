@@ -200,7 +200,7 @@ void finalizar_proceso(t_pcb* proceso, char* motivo){
         }
         default:
             // NEW y READY son colas (no listas) y no deberían llegar acá.
-            log_warning(logger, "## (%d) finalizado desde un estado inesperado (%s)", proceso->PID, estado_to_string(proceso->estado));
+            log_debug(logger, "## (%d) finalizado desde un estado inesperado (%s)", proceso->PID, estado_to_string(proceso->estado));
             break;
     }
 
