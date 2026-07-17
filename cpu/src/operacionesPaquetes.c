@@ -200,13 +200,16 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
         }
         case MEMORIA_OK:
             sem_post(&semaforo_guardar_contexto);
+            eliminar_paquete(paquete_km);
             break;
         case HANDSHAKE_FAIL:
             log_warning(logger, "No se guardo el contexto del PID %u porque ya habia finalizado", PID);
             sem_post(&semaforo_guardar_contexto);
+            eliminar_paquete(paquete_km);
             break;
         default:{
         log_warning(logger, "PAQUETE DESCONOCIDO KM %u", paquete_km->codigo_operacion);
+        eliminar_paquete(paquete_km);
         break;
     }
     }   
