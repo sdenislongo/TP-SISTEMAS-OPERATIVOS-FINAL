@@ -3,15 +3,15 @@
 xterm -hold -e "./kernel_memory/bin/kernel_memory ./kernel_memory/KMBasePHP.config" &
 sleep 1
 
-xterm -hold -e "./kernel_scheduler/bin/kernel_scheduler ./kernel_scheduler/KSPHP.config PHP.prc" &
+xterm -hold -e "./kernel_scheduler/bin/kernel_scheduler ./kernel_scheduler/KSBase.config ES3_1.prc" &
 sleep 1
 
 xterm -hold -e "./swap/bin/swap ./swap/swap.config" &
 sleep 1
 
-xterm -hold -e "./memory_stick/bin/memory_stick ./memory_stick/MS1.config 16" &
+xterm -hold -e "./memory_stick/bin/memory_stick ./memory_stick/MS1.config 256" &
 sleep 1
-xterm -hold -e "./memory_stick/bin/memory_stick ./memory_stick/MS1.config 16" &
+xterm -hold -e "./memory_stick/bin/memory_stick ./memory_stick/MS1.config 256" &
 sleep 1
 
 
