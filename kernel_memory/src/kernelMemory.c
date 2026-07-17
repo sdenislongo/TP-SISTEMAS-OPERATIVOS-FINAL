@@ -167,7 +167,7 @@ void* atender_cliente(void* socket_recibido) {
         if (!paquete) {
             log_error(logger, "Error al recibir información del Memory Stick");
             close(socket_cliente);
-        return;
+        return NULL;
         }
 
         uint32_t tamanio;

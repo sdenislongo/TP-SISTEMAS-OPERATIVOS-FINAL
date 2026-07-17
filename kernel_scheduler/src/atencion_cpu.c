@@ -46,14 +46,9 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
             case EXIT:{
-                char* motivo_exit;
-                deserializar_cadena(&stream, &motivo_exit);
-
-                int pid = proceso_actual->PID; // Guardo el pid para utilizarlo despues en el logger
-
+                
                 atender_exit(proceso_actual);
                 
-                free(motivo_exit);
                 break;
             }
             //REVISAAARR HAY QUE PASAAR EL PROCESO A READY?
@@ -202,7 +197,12 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                     proceso_actual->requiere_replanificar = true;
                     proceso_actual->desalojo_en_curso = false;
 
-                    if (va_directo) {
+                    if(era_compactacion) {
+                        sem_post(&sem_ack_compactacion);
+                        pasar_exec_a_ready(proceso_actual);
+                        agregar_cpu_libre(socket_cpu);
+                    }
+                    else if (va_directo) {
                         enviar_proceso_a_cpu(proceso_actual, socket_cpu);
                     }
                     else {
@@ -210,7 +210,6 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                         agregar_cpu_libre(socket_cpu);
                     }
 
-                    if(era_compactacion) sem_post(&sem_ack_compactacion);
                 }
                 else{
                     log_warning(logger, "ACK de desalojo obsoleto para CPU %d: PID %d ya no está ahí (ahora está %d)", id_cpu, pid, proceso_actual->PID);
@@ -259,7 +258,7 @@ void atender_exit(t_pcb* proceso){
     // el proceso liberó toda su memoria al finalizar: avisamos a mediano plazo
     // para revisar si algún proceso en SUSP.READY puede volver a READY (el
     // enunciado pide revisar "cuando se libere memoria"
-        avisar_nueva_memoria();
+    avisar_nueva_memoria();
 
     //Se marco la CPU como libre para que el planificador pueda usarla para otro proceso
     agregar_cpu_libre(cpu);
