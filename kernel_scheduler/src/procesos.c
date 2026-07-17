@@ -38,6 +38,7 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
         return NULL;
     }
 
+    //asignamos el tamaño del path al PCB
     nuevoPCB->tamanio_path = strlen(nuevoPCB->path_proceso) + 1;
     
     pthread_mutex_init(&nuevoPCB->mutex_estado, NULL);

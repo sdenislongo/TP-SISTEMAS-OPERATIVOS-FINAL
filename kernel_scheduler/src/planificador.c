@@ -205,7 +205,7 @@ void agregar_ready(t_pcb* proceso){
 
     if(esCMN && hay_desalojo_entre_colas) {
             intentar_desalojo_por_prioridad(proceso);
-        }
+    }
 
 }
 
@@ -251,7 +251,9 @@ t_pcb* sacar_de_ready(uint16_t prioridad)
 
     pthread_mutex_lock(&mutex_ready);
 
-    if(!queue_is_empty(cola_ready[prioridad])) proceso = queue_pop(cola_ready[prioridad]);
+    if(!queue_is_empty(cola_ready[prioridad])) {
+        proceso = queue_pop(cola_ready[prioridad]);
+    }
 
     if (proceso != NULL) {
         log_debug(logger, "PID %u sacado de READY[%u] - Tamaño READY[%u]: %d", proceso->PID, prioridad, prioridad, queue_size(cola_ready[prioridad]));
