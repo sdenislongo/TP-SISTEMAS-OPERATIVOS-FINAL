@@ -12,6 +12,24 @@ t_queue* cola_cpus_libres;
 sem_t sem_cpus_libres; 
 pthread_mutex_t mutex_cpus_libres;
 
+/* La CPU de 'socket_cpu' mandó algo, cedió por lo que dejó de ejecutar). La marco quieta
+y, si esta compactando, confirmo la compactacion aca, antes de procesar el
+paquete (que podría trabarse hablando con Kernel Memory). */
+static void marcar_cpu_quieta_y_confirmar(int socket_cpu){
+    pthread_mutex_lock(&mutex_exec);
+    for (int i = 0; i < list_size(lista_exec); i++) {
+        t_pcb* p = list_get(lista_exec, i);
+        if (p->socket_cpu == socket_cpu) {
+            p->cpu_quieta = true;
+            bool debia = tomar_ack_compactacion_pendiente(p);   // compare-and-clear
+            pthread_mutex_unlock(&mutex_exec);
+            if (debia) sem_post(&sem_ack_compactacion);
+            return;
+        }
+    }
+    pthread_mutex_unlock(&mutex_exec);
+}
+
 int atender_CPU(int32_t id_cpu, int socket_cpu){
     agregar_cpu_libre(socket_cpu);
 
@@ -19,16 +37,21 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
         t_paquete* syscall = recibir_paquete(socket_cpu);
 
         if (syscall == NULL) {
-            log_warning(logger, "CPU %d desconectada", id_cpu);
+            log_debug(logger, "CPU %d desconectada", id_cpu);
 
             t_pcb* proceso = buscar_pcb_por_socket_cpu(socket_cpu);
             if (proceso != NULL) {
                 int pid = proceso->PID;
                 finalizar_proceso(proceso, "DESCONEXION_CPU");
-                log_warning(logger, "## (%d) finalizado forzosamente por desconexión de CPU %d", pid, id_cpu);
+                log_debug(logger, "## (%d) finalizado forzosamente por desconexión de CPU %d", pid, id_cpu);
             }
             break;
         }
+
+        // Cuando la cpu te manda cualquier cosa, esta detiene su ejecucion por esos instantes
+        // Ademas aca confirmo la compactacion, entonces si la cpu justo me mando alguna syscall de mem_free o o lo que sea
+        // se traba la ejecucion y no permite que lo haga para que pueda compactar
+        marcar_cpu_quieta_y_confirmar(socket_cpu); 
 
         op_code tipo_syscall = syscall->codigo_operacion;
 
@@ -39,7 +62,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
         // Puede pasar legitimamente: un ACK de desalojo que llega tarde, cuando el proceso
         // ya salio de EXEC por una syscall (SLEEP, EXIT). Se ignora, no se corta la conexion.
         if(proceso_actual == NULL){
-            log_warning(logger, "No hay proceso ejecutando en CPU %d, se descarta el paquete", id_cpu);
+            log_debug(logger, "No hay proceso ejecutando en CPU %d, se descarta el paquete", id_cpu);
             eliminar_paquete(syscall);
             continue;
         }
@@ -212,12 +235,12 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
                 }
                 else{
-                    log_warning(logger, "ACK de desalojo obsoleto para CPU %d: PID %d ya no está ahí (ahora está %d)", id_cpu, pid, proceso_actual->PID);
+                    log_debug(logger, "ACK de desalojo obsoleto para CPU %d: PID %d ya no está ahí (ahora está %d)", id_cpu, pid, proceso_actual->PID);
                 }
                 break;
             }
             default:{
-                log_warning(logger, "SYSCALL no valida o CPU %d desconectada", id_cpu);
+                log_debug(logger, "SYSCALL no valida o CPU %d desconectada", id_cpu);
                 break;
             }
         
@@ -335,7 +358,7 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
             desalojar_toda_cpu(proceso_solicitante);
 
             t_paquete* paquete_cpus_desalojadas = crear_paquete(CPUS_DESALOJADAS);
-            t_paquete* respuesta_km_compactacion = enviar_y_esperar_km(paquete_cpus_desalojadas);
+            t_paquete* respuesta_km_compactacion = enviar_cpus_desalojadas_y_esperar(paquete_cpus_desalojadas);
 
             if(respuesta_km_compactacion->codigo_operacion == MEMORIA_OK){
                 // Devolvemos el permiso: corto plazo puede volver a planificar
@@ -402,7 +425,7 @@ int atender_mem_free(t_pcb* proceso_solicitante, uint32_t id_segmento){
 
 void atender_iniciar_proceso(t_pcb* proceso, char* path_instrucciones, uint32_t prioridad){
     if(crear_proceso(path_instrucciones, prioridad, socket_km_servidor)) return;
-    else log_warning(logger, "No se ha podido crear el proceso con path de instrucciones %s", path_instrucciones);
+    else log_debug(logger, "No se ha podido crear el proceso con path de instrucciones %s", path_instrucciones);
     
 }
 
@@ -411,7 +434,7 @@ void atender_creacion_mutex(t_pcb* proceso, char* nombre_mutex){
     
     if(buscar_mutex(nombre_mutex) != NULL){
         pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
-        log_warning(logger, "Mutex %s ya existe", nombre_mutex);
+        log_debug(logger, "Mutex %s ya existe", nombre_mutex);
         return;
     }
     
@@ -435,7 +458,7 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
     pseudo_mutex_t* mutex = buscar_mutex(nombre_mutex);
     if(mutex == NULL){
         pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
-        log_warning(logger, "Mutex %s no existe", nombre_mutex);
+        log_debug(logger, "Mutex %s no existe", nombre_mutex);
         return;
     }
 
@@ -481,13 +504,13 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
     pseudo_mutex_t* mutex = buscar_mutex(nombre_mutex);
     if(mutex == NULL){
         pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
-        log_warning(logger, "Mutex %s no existe", nombre_mutex);
+        log_debug(logger, "Mutex %s no existe", nombre_mutex);
         return;
     }
 
     if(mutex->proceso_act != proceso){ // VERIFICO SI NO HUBO NINGUN ERROR Y UN PROCESO ENTRO A LA ZONA CRITICA SIN MI PERMISO UWU
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
-    log_warning(logger, "Proceso %d no es dueño del mutex %s", proceso->PID, nombre_mutex);
+    log_debug(logger, "Proceso %d no es dueño del mutex %s", proceso->PID, nombre_mutex);
     return;
     }
 
@@ -497,7 +520,7 @@ void atender_unlock_mutex(char* nombre_mutex, t_pcb* proceso){
     pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
 
     if(proceso_desbloqueado != NULL){ 
-        pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
+        pthread_mutex_lock(&mutex_lista_pseudo_mutex);
         setear_herencia_de_prioridades(mutex, proceso_desbloqueado);
         pthread_mutex_unlock(&mutex_lista_pseudo_mutex);
         finalizar_bloqueo_proceso(proceso_desbloqueado); 
@@ -529,6 +552,8 @@ void setear_herencia_de_prioridades(pseudo_mutex_t* mutex, t_pcb* proceso){
 }
 
 void quitear_herencia_de_prioridades(t_pcb* proceso){
+    uint32_t prioridad_anterior = proceso->prioridad_actual;
+    
     if(proceso->prioridad_actual != proceso->prioridad_original) proceso->prioridad_actual = proceso->prioridad_original;
 
     pthread_mutex_lock(&mutex_lista_pseudo_mutex); //Activar mutex
@@ -552,6 +577,11 @@ void quitear_herencia_de_prioridades(t_pcb* proceso){
 
     if(proceso->prioridad_actual > mejor_prioridad_pendiente) proceso->prioridad_actual = mejor_prioridad_pendiente;
     list_destroy(lista_pseudo_mutex_con_mi_proceso);
+
+    if(proceso->prioridad_actual != prioridad_anterior){
+        log_info(logger, "## %u Cambio de prioridad: %u - %u", proceso->PID, prioridad_anterior, proceso->prioridad_actual);
+    }
+
 }
 
 void agregar_cpu_libre(int socket_cpu){
@@ -609,3 +639,4 @@ bool tomar_ack_compactacion_pendiente(t_pcb* proceso){
     }
     return false;
 }
+

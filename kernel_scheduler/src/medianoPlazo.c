@@ -255,7 +255,7 @@ bool solicitar_desuspension_kernel_memory(t_pcb* proceso)
 
     bool exito = respuesta->codigo_operacion == MEMORIA_OK;
     if (!exito) {
-        log_warning(logger, "KM rechazó la des-suspensión de PID %u", proceso->PID);
+        log_debug(logger, "KM rechazó la des-suspensión de PID %u", proceso->PID);
     }
 
     eliminar_paquete(respuesta);
@@ -282,7 +282,7 @@ bool solicitar_suspension_kernel_memory(t_pcb* proceso)
 
     bool exito = respuesta->codigo_operacion == MEMORIA_OK;
     if (!exito) {
-        log_warning(logger, "KM rechazó la suspensión de PID %u", proceso->PID);
+        log_debug(logger, "KM rechazó la suspensión de PID %u", proceso->PID);
     }
 
     eliminar_paquete(respuesta);

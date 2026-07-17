@@ -44,10 +44,24 @@ t_paquete* enviar_y_esperar_km(t_paquete* paquete)
 
     t_paquete* respuesta = respuesta_km_pendiente;
     respuesta_km_pendiente = NULL;
+    
+    if (respuesta != NULL && respuesta->codigo_operacion == INICIAR_COMPACTACION) {
+        return respuesta;             // mutex_km queda tomado a propósito, para que no se meta un MEM_FREE o EXIT de otra CPU
+    }
 
     pthread_mutex_unlock(&mutex_km);
 
     return respuesta;
+}
+
+t_paquete* enviar_cpus_desalojadas_y_esperar(t_paquete* paquete){
+    enviar_paquete(paquete, socket_km_servidor);
+    eliminar_paquete(paquete);
+    sem_wait(&sem_respuesta_km);
+    t_paquete* r = respuesta_km_pendiente;
+    respuesta_km_pendiente = NULL;
+    pthread_mutex_unlock(&mutex_km);
+    return r;
 }
 
 //hilo que lee el socket de km 

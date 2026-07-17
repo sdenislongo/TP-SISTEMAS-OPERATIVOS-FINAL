@@ -19,7 +19,7 @@ void* planificador_largo_plazo(void* arg)
         pthread_mutex_unlock(&mutex_new);
 
         if (proceso == NULL) {
-            log_warning(logger, "sem_new despertó, pero cola_new estaba vacía");
+            log_debug(logger, "sem_new despertó, pero cola_new estaba vacía");
             continue;
         }
         

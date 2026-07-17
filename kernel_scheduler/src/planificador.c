@@ -215,7 +215,6 @@ void cambiar_de_cola_ready(t_pcb* proceso){
     pthread_mutex_lock(&mutex_ready);
 
     for(int prio = 0; prio < cantidad_colas_ready; prio++){ // Reviso cola por cola
-        t_queue* cola_final = queue_create();
         int tamanio_cola = queue_size(cola_ready[prio]);
 
         for(int i = 0; i < tamanio_cola; i++){ // Reviso todos los procesos de la cola
@@ -262,7 +261,7 @@ t_pcb* sacar_de_ready(uint16_t prioridad)
     pthread_mutex_unlock(&mutex_ready);
 
     if (proceso == NULL) {
-        log_warning(logger, "Se intentó sacar de READY[%u], pero estaba vacía", prioridad);
+        log_debug(logger, "Se intentó sacar de READY[%u], pero estaba vacía", prioridad);
         return NULL;
     }
 
@@ -406,6 +405,8 @@ void enviar_proceso_a_cpu(t_pcb* proceso, int socket_cpu)
         return;
     }
 
+    proceso->cpu_quieta = false;   // lo mando a la CPU, empieza a ejecutar
+
     //creamos el paquete para enviar el proceso a la CPU
     t_paquete* paquete = crear_paquete(EXEC_PROCESO);
 
@@ -433,7 +434,7 @@ void pasar_exec_a_ready(t_pcb* proceso)
     pthread_mutex_unlock(&mutex_exec);
 
     if (!removido) {
-        log_warning(logger, "PID %u: ACK de desalojo tardío, proceso ya reencolado", proceso->PID);
+        log_debug(logger, "PID %u: ACK de desalojo tardío, proceso ya reencolado", proceso->PID);
         return;
     }
 

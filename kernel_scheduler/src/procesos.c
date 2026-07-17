@@ -29,6 +29,7 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
     nuevoPCB->desalojo_en_curso = false;
     nuevoPCB->desalojo_por_compactacion = false;
     nuevoPCB->requiere_replanificar = true;
+    nuevoPCB->cpu_quieta = true;
 
     if (nuevoPCB -> path_proceso == NULL) {
         log_error(logger, "No se pudo copiar el path del proceso");
@@ -199,7 +200,7 @@ void finalizar_proceso(t_pcb* proceso, char* motivo){
         }
         default:
             // NEW y READY son colas (no listas) y no deberían llegar acá.
-            log_warning(logger, "## (%d) finalizado desde un estado inesperado (%s)", proceso->PID, estado_to_string(proceso->estado));
+            log_debug(logger, "## (%d) finalizado desde un estado inesperado (%s)", proceso->PID, estado_to_string(proceso->estado));
             break;
     }
 
