@@ -202,6 +202,8 @@ void* atender_cliente(void* socket_recibido) {
             tipo_de_io tipo_io;
             memcpy(&tipo_io, paquete_tipo_io->buffer->stream, sizeof(tipo_de_io));
 
+            eliminar_paquete(paquete_tipo_io);
+
             log_debug(logger, "## IO %d Conectado", tipo_io);
 
             atender_IO(tipo_io, socket_cliente);
