@@ -9,26 +9,19 @@ bool comparar_suspendidos(void* a, void* b);
 bool solicitar_suspension_kernel_memory(t_pcb* proceso);
 bool solicitar_desuspension_kernel_memory(t_pcb* proceso);
 
-// aviso liviano para vigilar un bloqueo: guardamos PID + instante del bloqueo
-// (no el puntero al PCB). Asi el hilo que vigila no dereferencia un PCB que pudo
-// ser liberado por un EXIT mientras duerme el timeout (use-after-free), y ademas
-// puede distinguir un bloqueo viejo de uno nuevo del mismo proceso por el instante.
+// vigilar un bloqueo: guardamos PID + instante del bloqueo
 typedef struct {
     uint32_t pid;
     uint64_t instante_bloqueo_ms;
 } t_bloqueo_a_vigilar;
 
-//cola de avisos para el hilo de mediano plazo: puede traer un aviso de proceso
-//que acaba de entrar a BLOCK (hay que vigilarlo), o NULL como aviso de que
-//llego NUEVA_MEMORIA y hay que revisar los suspendidos (mismo patron que cola_new/sem_new)
+//Cola de bloqueados a vigilar acaba de entrar en BLOCK y hay que vigilarlos
 t_queue* cola_bloqueados_a_vigilar;
 pthread_mutex_t mutex_cola_bloqueados_a_vigilar;
 sem_t sem_hay_bloqueado_a_vigilar;
 
-// Pone en marcha el hilo unico de mediano plazo (mismo patron que
-// planificador_largo_plazo y planificador_corto_plazo).
-void iniciar_hilo_mediano_plazo(void)
-{
+// Pone en marcha el hilo unico de mediano plazo 
+void iniciar_hilo_mediano_plazo(void) {
     cola_bloqueados_a_vigilar = queue_create();
     pthread_mutex_init(&mutex_cola_bloqueados_a_vigilar, NULL);
     sem_init(&sem_hay_bloqueado_a_vigilar, 0, 0);
@@ -40,35 +33,37 @@ void iniciar_hilo_mediano_plazo(void)
     log_debug(logger, "Planificador de mediano plazo iniciado");
 }
 
-//se llama cuando un proceso entra a BLOCK: crea un hilo detached por cada
-//bloqueo que espera el timeout de forma independiente (como pide el enunciado,
-//el timeout corre por-proceso y no serializado detras de otros bloqueos)
-void iniciar_hilo_suspension_bloqueo(t_pcb* proceso)
-{
+//proceso entra a  BLOCK: crea un hilo por cada bloqueo que espera el timeout de forma independiente 
+void iniciar_hilo_suspension_bloqueo(t_pcb* proceso) {
     if (proceso == NULL) {
         log_error(logger, "No se puede vigilar la suspensión de un proceso NULL");
         return;
     }
 
-    // marcamos el instante del bloqueo. Nos aseguramos de que sea estrictamente
-    // distinto del valor anterior para poder distinguir este bloqueo de uno
-    // previo del mismo proceso (asi un aviso viejo no suspende un bloqueo nuevo)
+    //tomamos el instante en que se bloqueo el proceso
     uint64_t instante_bloqueo = obtener_tiempo_actual_ms();
+
+    // si el proceso ya estaba suspendido, no lo volvemos a suspender, pero actualizamos el instante de bloqueo para que el hilo de mediano plazo no lo suspenda antes de tiempo
     if (instante_bloqueo <= proceso->instante_suspendido_ms) {
         instante_bloqueo = proceso->instante_suspendido_ms + 1;
     }
+
+    // guardamos el instante de bloqueo en el PCB para que el hilo de mediano plazo pueda usarlo para decidir si suspender o no
     proceso->instante_suspendido_ms = instante_bloqueo;
 
-    // pasamos solo PID + instante (no el puntero al PCB) para evitar el
-    // use-after-free si el proceso finaliza mientras el hilo duerme el timeout
+    // Reservamos memoria para la estructura de aviso de suspensión
     t_bloqueo_a_vigilar* bloqueo = malloc(sizeof(t_bloqueo_a_vigilar));
+    
     if (bloqueo == NULL) {
         log_error(logger, "No se pudo reservar el aviso de suspension para el PID %u", proceso->PID);
         return;
     }
+
+    // guardamos el PID y el instante de bloqueo en la estructura de aviso
     bloqueo->pid = proceso->PID;
     bloqueo->instante_bloqueo_ms = proceso->instante_suspendido_ms;
 
+    //Creamos un hilo para vigilar el bloqueo del proceso, que esperará el timeout y luego avisará al planificador de mediano plazo si el proceso sigue bloqueado
     pthread_t hilo_suspension;
     if (pthread_create(&hilo_suspension, NULL, vigilar_suspension_bloqueo, bloqueo) != 0) {
         log_error(logger, "No se pudo crear el hilo de suspension para el PID %u", bloqueo->pid);
@@ -78,12 +73,8 @@ void iniciar_hilo_suspension_bloqueo(t_pcb* proceso)
     pthread_detach(hilo_suspension);
 }
 
-//se llama cuando KM avisa que hay mas memoria disponible (NUEVA_MEMORIA):
-//en vez de revisar los suspendidos ahi mismo, se lo dejamos como aviso al
-//hilo de mediano plazo. Si lo hiciera el hilo que lee el socket de KM, se
-//quedaria esperando su propia respuesta y todo el TP se cuelga
-void avisar_nueva_memoria(void)
-{
+
+void avisar_nueva_memoria(void) {
     pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
     queue_push(cola_bloqueados_a_vigilar, NULL); // NULL = aviso de "revisar suspendidos", no es un proceso
     pthread_mutex_unlock(&mutex_cola_bloqueados_a_vigilar);
@@ -169,8 +160,7 @@ void intentar_desuspender_suspendidos(void)
 //hilo unico de mediano plazo: ahora se dedica SOLO a los avisos de NUEVA_MEMORIA.
 //La vigilancia del timeout de cada bloqueo la hace un hilo aparte por proceso
 //(vigilar_suspension_bloqueo), asi el timeout corre por-proceso y no serializado.
-void* planificador_mediano_plazo(void* arg)
-{
+void* planificador_mediano_plazo(void* arg) {
     while (1) {
         log_debug(logger, "Planificador mediano plazo esperando avisos de NUEVA_MEMORIA");
 
@@ -189,11 +179,8 @@ void* planificador_mediano_plazo(void* arg)
     return NULL;
 }
 
-//hilo detached que vigila UN bloqueo: espera el timeout y, si el proceso sigue
-//en BLOCK con el mismo instante de bloqueo, solicita su suspension. Trabaja con
-//PID + instante (no con el puntero al PCB) para no leer memoria liberada.
-void* vigilar_suspension_bloqueo(void* arg)
-{
+
+void* vigilar_suspension_bloqueo(void* arg){
     t_bloqueo_a_vigilar* bloqueo = arg;
 
     int suspension_timeout = config_get_int_value(config, "SUSPENSION_TIMEOUT");

@@ -104,7 +104,7 @@ void* recibir_interrupts(void* puntero_kernel_scheduler){
    t_paquete* interrupcion = recibir_paquete(socket_ks);
    if (interrupcion == NULL){
         log_error(logger, "Se cayó Kernel Scheduler");
-        return NULL;
+        exit(1);
     }
    log_info(logger, "## Interrupción recibida");
    pthread_mutex_lock(&mutex_cola_interrupts);
@@ -189,7 +189,7 @@ void* atender_paquetes_km(void* puntero_kernel_memory){
     t_paquete* paquete_km = recibir_paquete(socket_km);
     if (paquete_km == NULL){
         log_error(logger, "Se cayo Kernel Memory");
-        return NULL;
+        exit(1);
     }
     switch (paquete_km->codigo_operacion){
         case CONTEXTO_RESP:{
