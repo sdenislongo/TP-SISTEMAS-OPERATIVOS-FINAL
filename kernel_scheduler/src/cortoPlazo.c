@@ -292,7 +292,7 @@ void* controlar_quantum_rr(void* arg)
     return NULL;
 }
 
-bool proceso_sigue_en_exec(uint32_t pid, int socket_cpu)
+/*bool proceso_sigue_en_exec(uint32_t pid, int socket_cpu)
 {
     //validamos que el proceso siga en exec después de que se cumpla el quantum
     bool sigue_en_exec = false;
@@ -315,7 +315,7 @@ bool proceso_sigue_en_exec(uint32_t pid, int socket_cpu)
     pthread_mutex_unlock(&mutex_exec);
 
     return sigue_en_exec;
-}
+}*/
 
 void desalojar_toda_cpu(t_pcb* proceso_solicitante){
     /* Marco y mando los DESALOJO_CPU bajo mutex_exec, pero NO reencolo yo:
