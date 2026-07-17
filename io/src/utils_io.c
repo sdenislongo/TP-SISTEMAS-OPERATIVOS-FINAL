@@ -40,32 +40,27 @@ void atender_stdin(uint32_t pid, uint32_t cantidad_caracteres, int socket){
     log_info(logger, "## PID: %u - Ingrese %u caracteres:", pid, cantidad_caracteres);
 
     char* leido = NULL;
-    while(leido == NULL){
-        leido = readline("> ");
-        if (leido != NULL){
-            uint32_t longitud_escrito = strlen(leido);
-
-            // Buffer del tamaño pedido, ya todo en '\0'
-            char* buffer = calloc(cantidad_caracteres, sizeof(char));
-
-            // Copio byte a byte: si el input es más corto, corto ahí (el resto queda en '\0');
-            // si es más largo corto en cantidad_caracteres (trunco). Nunca me paso de ninguno.
-            for(uint32_t i = 0; i < cantidad_caracteres && i < longitud_escrito; i++){
-                buffer[i] = leido[i];
-            }
-            
-            agregar_a_paquete(paquete_a_enviar, &cantidad_caracteres, sizeof(uint32_t));
-            agregar_a_paquete(paquete_a_enviar, buffer, cantidad_caracteres);
-
-            free(buffer);
-            free(leido);
-        } 
-    }    
-
+    leido = readline("> ");
+    if (leido == NULL) leido = strdup("");
+    uint32_t longitud_escrito = strlen(leido);
+    // Buffer del tamaño pedido, ya todo en '\0'
+    char* buffer = calloc(cantidad_caracteres, sizeof(char));
+    // Copio byte a byte: si el input es más corto, corto ahí (el resto queda en '\0');
+    // si es más largo corto en cantidad_caracteres (trunco). Nunca me paso de ninguno.
+    for(uint32_t i = 0; i < cantidad_caracteres && i < longitud_escrito; i++){
+        buffer[i] = leido[i];
+    }
+    
+    agregar_a_paquete(paquete_a_enviar, &cantidad_caracteres, sizeof(uint32_t));
+    agregar_a_paquete(paquete_a_enviar, buffer, cantidad_caracteres);
     enviar_paquete(paquete_a_enviar, socket);
-    log_debug(logger, "Se ha envíado el paquete con lo envíado por teclado");
     eliminar_paquete(paquete_a_enviar);
+
+    log_debug(logger, "Se ha envíado el paquete con lo envíado por teclado");
     log_info(logger, "## PID: %d - Fin de IO", pid);
+
+    free(buffer);
+    free(leido);
 };
 
 //-------------------------------------------------------------------------------------

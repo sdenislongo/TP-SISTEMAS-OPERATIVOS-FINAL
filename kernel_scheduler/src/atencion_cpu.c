@@ -69,9 +69,12 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
         switch (tipo_syscall){ //En los casos donde se bloquee o finalice el proceso, deberan haber funciones del planificador que lo hagan
             case EXIT:{
-                
-                atender_exit(proceso_actual);
-                
+                char* motivo;
+                deserializar_cadena(&stream, &motivo);
+
+                atender_exit(proceso_actual, motivo);
+
+                free(motivo);
                 break;
             }
             //REVISAAARR HAY QUE PASAAR EL PROCESO A READY?
@@ -272,11 +275,11 @@ void liberar_cpu_por_syscall(t_pcb* proceso, bool es_bloqueante){
 
 // Funciones de atencion de syscalls --------------------------------------------------------------------------------------------
 
-void atender_exit(t_pcb* proceso){
+void atender_exit(t_pcb* proceso, char* motivo){
     //Se finalizo el proceso
     int cpu = proceso->socket_cpu;
     
-    finalizar_proceso(proceso, "EXIT");
+    finalizar_proceso(proceso, motivo);
 
     // el proceso liberó toda su memoria al finalizar: avisamos a mediano plazo
     // para revisar si algún proceso en SUSP.READY puede volver a READY (el
