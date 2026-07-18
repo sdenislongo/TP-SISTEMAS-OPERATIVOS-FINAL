@@ -399,8 +399,7 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
 
                 log_debug(logger,"## El proceso (%d) creo el segmento %d de tamanio %d", proceso_solicitante->PID, id_segmento, tamanio);
 
-                // Termino la compactacion: avisamos a mediano plazo para que revise
-                // si algun proceso suspendido puede volver a READY (lo pide el enunciado)
+                // Termino la compactacion, avisamos a mediano plazo para que revise si algun proceso suspendido puede volver a READY
                 avisar_nueva_memoria();
             }
             else{
