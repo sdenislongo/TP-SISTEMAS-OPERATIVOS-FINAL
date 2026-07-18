@@ -102,4 +102,8 @@ void enviar_proceso_a_cpu(t_pcb* proceso, int socket_cpu);
 
 bool desalojar_para_replanificar(t_pcb* proceso);
 
+void agregar_ready_al_frente(t_pcb* proceso);
+
+void pasar_exec_al_frente_de_ready(t_pcb* proceso);
+
 #endif

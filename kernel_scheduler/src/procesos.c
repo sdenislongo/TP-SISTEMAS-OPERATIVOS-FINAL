@@ -26,10 +26,13 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
     nuevoPCB->socket_cpu = -1;
     nuevoPCB->instante_suspendido_ms = 0; // se setea cuando pasa a SUSP. BLOCK
     nuevoPCB->path_proceso = strdup(archivo_de_instrucciones);
+
+    //Flags administrativos
     nuevoPCB->desalojo_en_curso = false;
     nuevoPCB->desalojo_por_compactacion = false;
     nuevoPCB->requiere_replanificar = true;
     nuevoPCB->cpu_quieta = true;
+    nuevoPCB->reencolar_al_frente = false;
 
     if (nuevoPCB -> path_proceso == NULL) {
         log_error(logger, "No se pudo copiar el path del proceso");

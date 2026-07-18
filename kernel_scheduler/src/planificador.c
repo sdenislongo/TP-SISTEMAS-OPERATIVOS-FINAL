@@ -485,8 +485,25 @@ bool desalojar_para_replanificar(t_pcb* proceso){
     return realizar_desalojo;
 }
 
+void agregar_ready_al_frente(t_pcb* proceso){
+    pthread_mutex_lock(&mutex_ready);
+    uint32_t prio = esCMN ? proceso->prioridad_actual : 0;
+    list_add_in_index(cola_ready[prio]->elements, 0, proceso);   // al FRENTE
+    log_debug(logger,"PID %u agregado al FRENTE de READY[%u]", proceso->PID, prio);
+    pthread_mutex_unlock(&mutex_ready);
+    sem_post(&sem_ready);
+}
 
-
+void pasar_exec_al_frente_de_ready(t_pcb* proceso){
+    if(proceso == NULL) return;
+    pthread_mutex_lock(&mutex_exec);
+    bool removido = list_remove_element(lista_exec, proceso);
+    pthread_mutex_unlock(&mutex_exec);
+    if(!removido){ log_debug(logger,"PID %u: ACK tardío, ya reencolado", proceso->PID); return; }
+    proceso->socket_cpu = -1;
+    cambiar_estado(proceso, ESTADO_READY);
+    agregar_ready_al_frente(proceso);
+}
 
 
 

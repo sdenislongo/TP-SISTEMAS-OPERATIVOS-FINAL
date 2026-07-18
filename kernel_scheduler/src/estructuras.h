@@ -39,6 +39,7 @@ struct t_pcb{
     bool desalojo_por_compactacion;              // false en crear_pcb
     bool requiere_replanificar;                  // true en crear_pcb
     bool cpu_quieta;                             // true en crear_pcb
+    bool reencolar_al_frente;                    // false en crear_pcb, Para mandarlo al frente de ready en compactacion
 };
 
 typedef struct {
