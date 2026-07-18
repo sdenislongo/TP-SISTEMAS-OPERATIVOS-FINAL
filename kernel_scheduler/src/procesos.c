@@ -25,6 +25,7 @@ t_pcb* crear_pcb(char* archivo_de_instrucciones, uint32_t prioridad)
     nuevoPCB->estado = ESTADO_NEW;
     nuevoPCB->socket_cpu = -1;
     nuevoPCB->instante_suspendido_ms = 0; // se setea cuando pasa a SUSP. BLOCK
+    nuevoPCB->bloqueo_seguro_para_suspension = false;
     nuevoPCB->path_proceso = strdup(archivo_de_instrucciones);
 
     //Flags administrativos

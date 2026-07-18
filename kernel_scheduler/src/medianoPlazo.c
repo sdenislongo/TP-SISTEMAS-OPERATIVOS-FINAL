@@ -99,7 +99,9 @@ void* vigilar_suspension_bloqueo(void* arg){
 
     usleep((useconds_t) suspension_timeout * 1000);
 
-    //Buscamos el proceso en la lista de block 
+    // La verificación, la solicitud a KM y el cambio de estado se hacen con
+    // mutex_block tomado. Así la IO no puede sacar al proceso de BLOCK
+    // mientras KM está procesando la suspensión.
     pthread_mutex_lock(&mutex_block);
     t_pcb* proceso = NULL;
     for (int i = 0; i < list_size(lista_block); i++) {
@@ -112,19 +114,25 @@ void* vigilar_suspension_bloqueo(void* arg){
             break;
         }
     }
+    bool proceso_suspendido = false;
+    if (proceso != NULL && solicitar_suspension_kernel_memory(proceso)) {
+        log_debug(logger, "## (%u) - Bloqueo excedió el timeout y pasa a SUSP. BLOCK", proceso->PID);
+
+        list_remove_element(lista_block, proceso);
+        proceso->instante_suspendido_ms = obtener_tiempo_actual_ms();
+        cambiar_estado(proceso, ESTADO_SUSP_BLOCK);
+
+        pthread_mutex_lock(&mutex_suspension);
+        list_add(lista_susp_block, proceso);
+        pthread_mutex_unlock(&mutex_suspension);
+
+        proceso_suspendido = true;
+    }
     pthread_mutex_unlock(&mutex_block);
 
     free(bloqueo);
 
-    if (proceso == NULL) {
-        return NULL;
-    }
-
-    if (solicitar_suspension_kernel_memory(proceso)) {
-        log_debug(logger, "## (%u) - Bloqueo excedió el timeout y pasa a SUSP. BLOCK", proceso->PID);
-        // pasamos el proceso a SUSP. BLOCK y avisamos al planificador de mediano plazo que hay un nuevo proceso en SUSP. BLOCK para vigilar
-        pasar_block_a_susp_block(proceso);
-        // avisamos al planificador de mediano plazo que hay un nuevo proceso en SUSP. BLOCK para vigilar
+    if (proceso_suspendido) {
         avisar_nueva_memoria();
     }
 
@@ -159,6 +167,49 @@ bool solicitar_suspension_kernel_memory(t_pcb* proceso)
     return exito;
 }
 
+// Ante presión de memoria, suspende únicamente bloqueos que no pueden estar
+// leyendo o escribiendo segmentos. La lista queda protegida durante cada
+// solicitud para que la finalización del bloqueo no compita con el cambio de
+// estado.
+bool suspender_bloqueados_para_liberar_memoria(void)
+{
+    bool suspendio_algun_proceso = false;
+
+    pthread_mutex_lock(&mutex_block);
+
+    for (int i = list_size(lista_block) - 1; i >= 0; i--) {
+        t_pcb* proceso = list_get(lista_block, i);
+
+        if (proceso == NULL ||
+            proceso->estado != ESTADO_BLOCK ||
+            !proceso->bloqueo_seguro_para_suspension) {
+            continue;
+        }
+
+        if (!solicitar_suspension_kernel_memory(proceso)) {
+            continue;
+        }
+
+        list_remove(lista_block, i);
+        proceso->instante_suspendido_ms = obtener_tiempo_actual_ms();
+        cambiar_estado(proceso, ESTADO_SUSP_BLOCK);
+
+        pthread_mutex_lock(&mutex_suspension);
+        list_add(lista_susp_block, proceso);
+        pthread_mutex_unlock(&mutex_suspension);
+
+        suspendio_algun_proceso = true;
+    }
+
+    pthread_mutex_unlock(&mutex_block);
+
+    if (suspendio_algun_proceso) {
+        avisar_nueva_memoria();
+    }
+
+    return suspendio_algun_proceso;
+}
+
 void avisar_nueva_memoria(void) {
     pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
     queue_push(cola_bloqueados_a_vigilar, NULL); // NULL = aviso de "revisar suspendidos", no es un proceso
@@ -174,19 +225,30 @@ estado_proceso finalizar_bloqueo_proceso(t_pcb* proceso)
         return NO_STATE;
     }
 
+    // El temporizador usa el mismo mutex. Al obtenerlo sabemos si la IO ganó
+    // la carrera y el proceso sigue en BLOCK, o si el timeout ya completó el
+    // pasaje atómico a SUSP. BLOCK.
+    pthread_mutex_lock(&mutex_block);
+    if (proceso->estado == ESTADO_BLOCK) {
+        list_remove_element(lista_block, proceso);
+        cambiar_estado(proceso, ESTADO_READY);
+        int cantidad_bloqueados = list_size(lista_block);
+        pthread_mutex_unlock(&mutex_block);
+
+        log_debug(logger, "PID %u removido de lista BLOCK - Tamaño lista BLOCK: %d", proceso->PID, cantidad_bloqueados);
+        agregar_ready(proceso);
+        return ESTADO_READY;
+    }
+    pthread_mutex_unlock(&mutex_block);
+
     //caso 1: la io termino pero el proceso no esta en memoria, no se puede ir directo a ready
     if (proceso->estado == ESTADO_SUSP_BLOCK) {
         //pasamos el proceso de SUSP. BLOCK a SUSP. READY, para que cuando haya memoria disponible pueda pasar a ready
         pasar_susp_block_a_susp_ready(proceso);
-        //traemos procesos suspendidos a memoria, si hay memoria disponible
-        intentar_desuspender_suspendidos();
+        //El hilo único de mediano plazo hará la desuspensión. Así evitamos que
+        //dos hilos intenten restaurar y encolar el mismo PCB al mismo tiempo.
+        avisar_nueva_memoria();
         return ESTADO_SUSP_READY;
-    }
-
-    //caso 2: el proceso estaba bloqueado pero nunca fue suspendido, entonces pasa a ready
-    if (proceso->estado == ESTADO_BLOCK) { 
-        pasar_block_a_ready(proceso);
-        return ESTADO_READY;
     }
 
     log_debug(logger, "## (%u) - Finalizó bloqueo pero el proceso no estaba en BLOCK ni SUSP. BLOCK", proceso->PID);

@@ -102,6 +102,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
                 liberar_cpu_por_syscall(proceso_actual, true);
 
+                proceso_actual->bloqueo_seguro_para_suspension = true;
                 pasar_exec_a_block(proceso_actual);
                 agregar_cpu_libre(socket_cpu);
 
@@ -118,6 +119,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
                 liberar_cpu_por_syscall(proceso_actual, true);
 
+                proceso_actual->bloqueo_seguro_para_suspension = false;
                 pasar_exec_a_block(proceso_actual);
                 agregar_cpu_libre(socket_cpu);
                 
@@ -138,6 +140,7 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 liberar_cpu_por_syscall(proceso_actual, true);
 
                 //se bloquea el proceso que hizo la syscall de sleep
+                proceso_actual->bloqueo_seguro_para_suspension = false;
                 pasar_exec_a_block(proceso_actual);
                 agregar_cpu_libre(socket_cpu);
                 
@@ -338,7 +341,7 @@ void atender_stdin(t_pcb* proceso_solicitante, uint32_t tamanio_a_escribir, uint
     sem_post(&sem_hay_io_stdin_en_cola);
 }
 
-int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t tamanio){
+static t_paquete* solicitar_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t tamanio){
     //Se crea y envia el paquete con el pid, el id del segmento a modificar y el tamanio que se aloja
     t_paquete* paquete_mem_alloc = crear_paquete(MEM_ALLOC);
 
@@ -347,7 +350,31 @@ int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t
     agregar_a_paquete(paquete_mem_alloc, &tamanio, sizeof(uint32_t));
 
 
-    t_paquete* respuesta = enviar_y_esperar_km(paquete_mem_alloc);
+    return enviar_y_esperar_km(paquete_mem_alloc);
+}
+
+int atender_mem_alloc(t_pcb* proceso_solicitante, uint32_t id_segmento, uint32_t tamanio){
+    t_paquete* respuesta = solicitar_mem_alloc(proceso_solicitante, id_segmento, tamanio);
+
+    if (respuesta == NULL) {
+        log_error(logger, "No se recibió respuesta al realizar MEM_ALLOC en proceso %d", proceso_solicitante->PID);
+        return EXIT_FAILURE;
+    }
+
+    // Si falta memoria física pero hay procesos bloqueados en una operación que
+    // no usa memoria, los enviamos a SWAP y reintentamos una sola vez. Esto evita
+    // terminar al solicitante por OOM cuando la memoria puede recuperarse sin
+    // interrumpir un STDIN/STDOUT en curso.
+    if (respuesta->codigo_operacion == HANDSHAKE_FAIL &&
+        suspender_bloqueados_para_liberar_memoria()) {
+        eliminar_paquete(respuesta);
+        respuesta = solicitar_mem_alloc(proceso_solicitante, id_segmento, tamanio);
+
+        if (respuesta == NULL) {
+            log_error(logger, "No se recibió respuesta al reintentar MEM_ALLOC en proceso %d", proceso_solicitante->PID);
+            return EXIT_FAILURE;
+        }
+    }
 
     switch(respuesta->codigo_operacion){
         case MEMORIA_OK:{
@@ -475,6 +502,7 @@ void atender_lock_mutex(char* nombre_mutex, t_pcb* proceso, int cpu){
     if(se_bloquea){
         log_debug(logger, "El proceso (%u) se bloquea en el mutex %s", proceso->PID, mutex->nombre);
 
+        proceso->bloqueo_seguro_para_suspension = true;
         pasar_exec_a_block(proceso);
 
         pthread_mutex_lock(&mutex_exec);
