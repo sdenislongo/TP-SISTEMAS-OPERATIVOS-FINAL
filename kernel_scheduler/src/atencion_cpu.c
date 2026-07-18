@@ -22,6 +22,7 @@ static void marcar_cpu_quieta_y_confirmar(int socket_cpu){
         if (p->socket_cpu == socket_cpu) {
             p->cpu_quieta = true;
             bool debia = tomar_ack_compactacion_pendiente(p);   // compare-and-clear
+            if (debia) p->reencolar_al_frente = true;
             pthread_mutex_unlock(&mutex_exec);
             if (debia) sem_post(&sem_ack_compactacion);
             return;
