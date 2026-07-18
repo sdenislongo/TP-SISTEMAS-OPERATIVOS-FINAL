@@ -216,16 +216,16 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
                 uint32_t pid;
                 deserializar_numero(&stream, &pid);
                 if(pid == proceso_actual->PID){
-                    bool era_compactacion = tomar_ack_compactacion_pendiente(proceso_actual);
+                    bool al_frente = proceso_actual->reencolar_al_frente;
                     bool va_directo = !proceso_actual->requiere_replanificar;
 
+                    proceso_actual->reencolar_al_frente   = false;
                     proceso_actual->desalojo_por_compactacion = false;
                     proceso_actual->requiere_replanificar = true;
                     proceso_actual->desalojo_en_curso = false;
 
-                    if(era_compactacion) {
-                        sem_post(&sem_ack_compactacion);
-                        pasar_exec_a_ready(proceso_actual);
+                    if(al_frente) {
+                        pasar_exec_al_frente_de_ready(proceso_actual);
                         agregar_cpu_libre(socket_cpu);
                     }
                     else if (va_directo) {
@@ -255,6 +255,8 @@ int atender_CPU(int32_t id_cpu, int socket_cpu){
 
 void liberar_cpu_por_syscall(t_pcb* proceso, bool es_bloqueante){
     pthread_mutex_lock(&mutex_exec);
+
+    proceso->reencolar_al_frente = false;
 
     bool ya_en_desalojo = proceso->desalojo_en_curso;
     if (!ya_en_desalojo) {
