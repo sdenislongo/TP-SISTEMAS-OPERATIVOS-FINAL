@@ -33,6 +33,25 @@ void iniciar_hilo_mediano_plazo(void) {
     log_debug(logger, "Planificador de mediano plazo iniciado");
 }
 
+void* planificador_mediano_plazo(void* arg) {
+    while (1) {
+        log_debug(logger, "Planificador mediano plazo esperando avisos de NUEVA_MEMORIA");
+
+        //semaforo para indicar que hay un aviso para atender
+        sem_wait(&sem_hay_bloqueado_a_vigilar);
+
+        //vaciamos el aviso de la cola (siempre es NULL = NUEVA_MEMORIA)
+        pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
+        queue_pop(cola_bloqueados_a_vigilar);
+        pthread_mutex_unlock(&mutex_cola_bloqueados_a_vigilar);
+
+        //llego NUEVA_MEMORIA: revisamos si algun proceso suspendido puede volver a READY
+        intentar_desuspender_suspendidos();
+    }
+
+    return NULL;
+}
+
 //proceso entra a  BLOCK: crea un hilo por cada bloqueo que espera el timeout de forma independiente 
 void iniciar_hilo_suspension_bloqueo(t_pcb* proceso) {
     if (proceso == NULL) {
@@ -73,6 +92,72 @@ void iniciar_hilo_suspension_bloqueo(t_pcb* proceso) {
     pthread_detach(hilo_suspension);
 }
 
+void* vigilar_suspension_bloqueo(void* arg){
+    t_bloqueo_a_vigilar* bloqueo = arg;
+
+    int suspension_timeout = config_get_int_value(config, "SUSPENSION_TIMEOUT");
+
+    usleep((useconds_t) suspension_timeout * 1000);
+
+    //Buscamos el proceso en la lista de block 
+    pthread_mutex_lock(&mutex_block);
+    t_pcb* proceso = NULL;
+    for (int i = 0; i < list_size(lista_block); i++) {
+        t_pcb* candidato = list_get(lista_block, i);
+        if (candidato != NULL &&
+            candidato->PID == bloqueo->pid &&
+            candidato->estado == ESTADO_BLOCK &&
+            candidato->instante_suspendido_ms == bloqueo->instante_bloqueo_ms) {
+            proceso = candidato;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_block);
+
+    free(bloqueo);
+
+    if (proceso == NULL) {
+        return NULL;
+    }
+
+    if (solicitar_suspension_kernel_memory(proceso)) {
+        log_debug(logger, "## (%u) - Bloqueo excedió el timeout y pasa a SUSP. BLOCK", proceso->PID);
+        // pasamos el proceso a SUSP. BLOCK y avisamos al planificador de mediano plazo que hay un nuevo proceso en SUSP. BLOCK para vigilar
+        pasar_block_a_susp_block(proceso);
+        // avisamos al planificador de mediano plazo que hay un nuevo proceso en SUSP. BLOCK para vigilar
+        avisar_nueva_memoria();
+    }
+
+    return NULL;
+}
+
+//le solicitamos a kernel memory que suspenda el proceso, si kernel memory acepta la suspensión, pasamos el proceso a SUSP. BLOCK
+bool solicitar_suspension_kernel_memory(t_pcb* proceso)
+{
+    if (proceso == NULL) {
+        return false;
+    }
+
+    //creamos paquete para solicitar la suspensión del proceso a kernel memory
+    t_paquete* paquete = crear_paquete(SUSPENDER_PROCESO);
+    agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
+
+    //enviamos el paquete a kernel memory y esperamos la respuesta
+    t_paquete* respuesta = enviar_y_esperar_km(paquete);
+
+    if (respuesta == NULL) {
+        log_error(logger, "No se recibió respuesta al suspender PID %u", proceso->PID);
+        return false;
+    }
+
+    bool exito = respuesta->codigo_operacion == MEMORIA_OK;
+    if (!exito) {
+        log_debug(logger, "KM rechazó la suspensión de PID %u", proceso->PID);
+    }
+
+    eliminar_paquete(respuesta);
+    return exito;
+}
 
 void avisar_nueva_memoria(void) {
     pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
@@ -157,71 +242,6 @@ void intentar_desuspender_suspendidos(void)
 }
 
 
-//hilo unico de mediano plazo: ahora se dedica SOLO a los avisos de NUEVA_MEMORIA.
-//La vigilancia del timeout de cada bloqueo la hace un hilo aparte por proceso
-//(vigilar_suspension_bloqueo), asi el timeout corre por-proceso y no serializado.
-void* planificador_mediano_plazo(void* arg) {
-    while (1) {
-        log_debug(logger, "Planificador mediano plazo esperando avisos de NUEVA_MEMORIA");
-
-        //semaforo para indicar que hay un aviso para atender
-        sem_wait(&sem_hay_bloqueado_a_vigilar);
-
-        //vaciamos el aviso de la cola (siempre es NULL = NUEVA_MEMORIA)
-        pthread_mutex_lock(&mutex_cola_bloqueados_a_vigilar);
-        queue_pop(cola_bloqueados_a_vigilar);
-        pthread_mutex_unlock(&mutex_cola_bloqueados_a_vigilar);
-
-        //llego NUEVA_MEMORIA: revisamos si algun proceso suspendido puede volver a READY
-        intentar_desuspender_suspendidos();
-    }
-
-    return NULL;
-}
-
-
-void* vigilar_suspension_bloqueo(void* arg){
-    t_bloqueo_a_vigilar* bloqueo = arg;
-
-    int suspension_timeout = config_get_int_value(config, "SUSPENSION_TIMEOUT");
-
-    usleep((useconds_t) suspension_timeout * 1000);
-
-    //revalidamos: buscamos el PCB en lista_block por PID, y verificamos que siga
-    //en BLOCK y que sea el MISMO bloqueo (mismo instante). Asi un aviso viejo no
-    //puede suspender un bloqueo posterior del mismo proceso.
-    pthread_mutex_lock(&mutex_block);
-    t_pcb* proceso = NULL;
-    for (int i = 0; i < list_size(lista_block); i++) {
-        t_pcb* candidato = list_get(lista_block, i);
-        if (candidato != NULL &&
-            candidato->PID == bloqueo->pid &&
-            candidato->estado == ESTADO_BLOCK &&
-            candidato->instante_suspendido_ms == bloqueo->instante_bloqueo_ms) {
-            proceso = candidato;
-            break;
-        }
-    }
-    pthread_mutex_unlock(&mutex_block);
-
-    free(bloqueo);
-
-    if (proceso == NULL) {
-        return NULL;
-    }
-
-    if (solicitar_suspension_kernel_memory(proceso)) {
-        log_debug(logger, "## (%u) - Bloqueo excedió el timeout y pasa a SUSP. BLOCK", proceso->PID);
-        pasar_block_a_susp_block(proceso);
-
-        // suspender movió los segmentos del proceso a SWAP: se liberó memoria
-        // principal, así que avisamos para revisar si algún proceso en SUSP.READY
-        // puede volver a READY (el enunciado lo pide "cuando se libere memoria")
-        avisar_nueva_memoria();
-    }
-
-    return NULL;
-}
 
 //le pide a kernel memory des-suspender el proceso, si kernel memory acepta la des-suspensión, pasamos el proceso a READY
 bool solicitar_desuspension_kernel_memory(t_pcb* proceso)
@@ -249,32 +269,7 @@ bool solicitar_desuspension_kernel_memory(t_pcb* proceso)
     return exito;
 }
 
-//le solicitamos a kernel memory que suspenda el proceso, si kernel memory acepta la suspensión, pasamos el proceso a SUSP. BLOCK
-bool solicitar_suspension_kernel_memory(t_pcb* proceso)
-{
-    if (proceso == NULL) {
-        return false;
-    }
 
-    //creamos paquete para recibir la suspension
-    t_paquete* paquete = crear_paquete(SUSPENDER_PROCESO);
-    agregar_a_paquete(paquete, &proceso->PID, sizeof(uint32_t));
-
-    t_paquete* respuesta = enviar_y_esperar_km(paquete);
-
-    if (respuesta == NULL) {
-        log_error(logger, "No se recibió respuesta al suspender PID %u", proceso->PID);
-        return false;
-    }
-
-    bool exito = respuesta->codigo_operacion == MEMORIA_OK;
-    if (!exito) {
-        log_debug(logger, "KM rechazó la suspensión de PID %u", proceso->PID);
-    }
-
-    eliminar_paquete(respuesta);
-    return exito;
-}
 
 bool comparar_suspendidos(void* a, void* b)
 {
