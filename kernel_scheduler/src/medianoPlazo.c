@@ -109,7 +109,8 @@ void* vigilar_suspension_bloqueo(void* arg){
         if (candidato != NULL &&
             candidato->PID == bloqueo->pid &&
             candidato->estado == ESTADO_BLOCK &&
-            candidato->instante_suspendido_ms == bloqueo->instante_bloqueo_ms) {
+            candidato->instante_suspendido_ms == bloqueo->instante_bloqueo_ms &&
+            candidato->bloqueo_seguro_para_suspension) {
             proceso = candidato;
             break;
         }
