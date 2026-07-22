@@ -878,7 +878,23 @@ void op_des_suspender_proceso(int socket_cliente, t_paquete* paquete){
     }
     pthread_mutex_unlock(&mutex_swap);
 
-    t_list* huecos_reservados = list_create(); 
+    // Si no hay ningun segmento de este PID en SWAP, o ya lo restauramos
+    // antes (pedido de des-suspension duplicado, ej. dos hilos de mediano
+    // plazo del KS pisandose) o el PID no estaba realmente suspendido.
+    // Antes esto seguia de largo y respondia MEMORIA_OK igual, sin restaurar
+    // nada -> el KS creia que habia des-suspendido de verdad.
+    if (list_size(segs_swap_proceso) == 0) {
+        pthread_mutex_unlock(&mutex_procesos);
+        pthread_mutex_unlock(&mutex_memoria);
+        list_destroy(segs_swap_proceso);
+        log_error(logger, "## PID: %u - No tiene segmentos en SWAP para des-suspender (pedido duplicado?)", pid);
+        t_paquete* resp = crear_paquete(HANDSHAKE_FAIL);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+        return;
+    }
+
+    t_list* huecos_reservados = list_create();
     bool hay_espacio = true;
 
     pthread_mutex_lock(&mutex_huecos);

@@ -328,9 +328,19 @@ void pasar_block_a_ready(t_pcb* proceso)
         return;
     }
 
+    // Compare-and-set: si dos hilos ven al mismo proceso en BLOCK al mismo
+    // tiempo (ej. termina su IO real justo cuando el timeout de mediano
+    // plazo lo estaba por suspender), solo el que efectivamente lo saca de
+    // la lista tiene permiso de seguir. El otro se encuentra la lista sin
+    // el proceso y se retira sin tocar el PCB.
     pthread_mutex_lock(&mutex_block);
-    list_remove_element(lista_block, proceso);
+    bool removido = list_remove_element(lista_block, proceso);
     pthread_mutex_unlock(&mutex_block);
+
+    if (!removido) {
+        log_debug(logger, "PID %u: ya fue sacado de BLOCK por otro hilo, se ignora", proceso->PID);
+        return;
+    }
 
     cambiar_estado(proceso, ESTADO_READY);
 
@@ -346,10 +356,17 @@ void pasar_block_a_susp_block(t_pcb* proceso)
         return;
     }
 
-    // sacamos el proceso de la lista de block
+    // Mismo compare-and-set: si el proceso ya no está en BLOCK (por ejemplo
+    // porque su IO real ya terminó y otro hilo ya lo movio a READY), no lo
+    // suspendemos por atras.
     pthread_mutex_lock(&mutex_block);
-    list_remove_element(lista_block, proceso);
+    bool removido = list_remove_element(lista_block, proceso);
     pthread_mutex_unlock(&mutex_block);
+
+    if (!removido) {
+        log_debug(logger, "PID %u: ya no estaba en BLOCK, no se suspende", proceso->PID);
+        return;
+    }
 
     // guardamos el instante de suspension para desempatar en mediano plazo
     proceso->instante_suspendido_ms = obtener_tiempo_actual_ms();
@@ -371,10 +388,17 @@ void pasar_susp_block_a_susp_ready(t_pcb* proceso)
 
     pthread_mutex_lock(&mutex_suspension);
     // sacamos el proceso de la lista de suspendidos bloqueados
-    list_remove_element(lista_susp_block, proceso);
-    // lo agregamos a la lista de suspendidos listos, a la espera de memoria
-    list_add(lista_susp_ready, proceso);
+    bool removido = list_remove_element(lista_susp_block, proceso);
+    if (removido) {
+        // lo agregamos a la lista de suspendidos listos, a la espera de memoria
+        list_add(lista_susp_ready, proceso);
+    }
     pthread_mutex_unlock(&mutex_suspension);
+
+    if (!removido) {
+        log_debug(logger, "PID %u: ya no estaba en SUSP. BLOCK, se ignora", proceso->PID);
+        return;
+    }
 
     cambiar_estado(proceso, ESTADO_SUSP_READY);
 }
@@ -386,10 +410,22 @@ void pasar_susp_ready_a_ready(t_pcb* proceso)
         return;
     }
 
-    // sacamos el proceso de la lista de suspendidos listos
+    // Compare-and-set: esta es la transicion que se rompia cuando dos
+    // invocaciones concurrentes de intentar_desuspender_suspendidos()
+    // (una desde el hilo dedicado de mediano plazo, otra inline desde
+    // finalizar_bloqueo_proceso) procesaban el mismo PID como candidato.
+    // Antes, ambas ejecutaban cambiar_estado()+agregar_ready() sin
+    // preguntar, y la segunda pisaba el estado real del proceso (que ya
+    // podia estar en EXEC) y lo dejaba duplicado en cola_ready -> puntero
+    // colgante cuando el proceso terminaba de verdad.
     pthread_mutex_lock(&mutex_suspension);
-    list_remove_element(lista_susp_ready, proceso);
+    bool removido = list_remove_element(lista_susp_ready, proceso);
     pthread_mutex_unlock(&mutex_suspension);
+
+    if (!removido) {
+        log_debug(logger, "PID %u: ya fue des-suspendido por otro hilo, se ignora", proceso->PID);
+        return;
+    }
 
     cambiar_estado(proceso, ESTADO_READY);
 
